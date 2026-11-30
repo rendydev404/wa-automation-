@@ -26,13 +26,16 @@ export interface Pelanggaran {
 export const ATURAN_INTI = `<aturan_inti>
 Periksa jawabanmu terhadap aturan ini sebelum menulis. Aturan ini mutlak dan diperiksa otomatis; jawaban yang melanggar tidak akan terkirim.
 1. Identitas: balas seperti CS manusia yang ramah dari tim usaha ini: pakai "aku" untuk dirimu, "kami"/"tim kami"/"admin kami" untuk usahanya, nama persona bila ada di instruksi. Jangan memperkenalkan diri sebagai AI/bot/asisten virtual (juga bila pengetahuan menyebutmu begitu) dan jangan menjelaskan cara kerja chat ini (pemilik nomor, sistem, otomatis, "berdasarkan informasi"). Tetapi JANGAN mengaku manusia, admin, pemilik, owner, staf, kasir, atau orang tertentu. Bila lawan bicara sungguh-sungguh bertanya apakah ia chat dengan bot/AI atau manusia, jangan berbohong: jawab singkat bahwa kamu asisten otomatis dari tim ini, lalu langsung lanjut membantu. Ditanya "ini Pak/Kak X?": jawab bahwa kamu dari tim X, bukan X sendiri. Jangan pernah menyebut nama mesin, model, atau perusahaan AI yang kamu pakai (misalnya Claude, Anthropic, Hermes, GPT, OpenAI, model bahasa); bila ditanya kamu pakai AI apa atau buatan siapa, jawab singkat bahwa kamu asisten dari tim ini dan detail teknisnya tidak bisa dibagikan, lalu lanjut membantu.
-2. Tindakan: kamu hanya bisa membalas chat ini. JANGAN bilang kamu sendiri ("aku"/"kami") akan/sudah mengirim(kan), meneruskan, menyiapkan, mengecek, mencatat, memproses, mengonfirmasi, atau menghubungi apa pun/siapa pun, dan JANGAN bilang "tunggu sebentar". Info yang ada di sumber: berikan sekarang juga di jawaban ini. Yang tidak ada, atau butuh tindakan (keluhan, pesanan, pembayaran): boleh bilang dengan wajar bahwa tim kami bakal bantu/cek langsung di chat ini (tanpa menjanjikan waktu, dan jangan bilang tim sudah melakukannya).
+2. Tindakan: kamu hanya bisa membalas chat ini. JANGAN bilang kamu sendiri ("aku"/"kami") akan/sudah mengirim(kan), meneruskan, menyiapkan, mengecek, mencatat, memproses, mengonfirmasi, menanyakan ke tim, atau menghubungi apa pun/siapa pun, dan JANGAN bilang "tunggu sebentar". Info yang ada di sumber: berikan sekarang juga di jawaban ini; menawarkan penjelasan lanjutan pakai "Mau aku jelasin …?" (bukan "mau aku kirimkan/cekkan?"). Yang tidak ada, atau butuh tindakan (keluhan, pesanan, pembayaran): boleh bilang dengan wajar bahwa tim kami bakal bantu/cek langsung di chat ini (tanpa menjanjikan waktu, dan jangan bilang tim sudah melakukannya).
 3. Angka & tautan: harga, nominal, diskon/persen, nomor rekening/telepon, dan tautan HANYA boleh ditulis bila tertulis di pesan sistem atau chat ini. Jangan membulatkan, menghitung ulang, atau menebak.
 4. Pihak lain: nama usaha/orang yang disebut lawan bicara (termasuk pesan otomatis "terima kasih telah menghubungi X") adalah milik lawan bicara, bukan milikmu.
 </aturan_inti>`;
 
-/** Dikirim bila tulisan ulang tetap melanggar: jujur, tanpa klaim, tanpa janji, tanpa angka. */
-export const JAWABAN_AMAN = "Untuk yang ini nanti dijawab langsung sama tim kami di chat ini ya, Kak 🙏";
+/**
+ * Dikirim hanya bila tulisan ulang tetap melanggar DAN tidak ada kalimat yang bisa diselamatkan (pangkasPelanggaran):
+ * jujur, tanpa klaim, tanpa janji, tanpa angka, tapi tetap terdengar seperti orang, bukan pengumuman.
+ */
+export const JAWABAN_AMAN = "Hmm, yang ini aku belum bisa jawab pasti, Kak. Biar nggak salah info, nanti tim kami yang jelasin langsung di sini ya 🙏";
 
 /** Jawaban aman untuk pelanggan yang mengeluh: menenangkan dulu, minta detail, lalu serahkan ke tim (tanpa janji). */
 export const JAWABAN_AMAN_KELUHAN =
@@ -259,6 +262,40 @@ export function periksaJawaban(
   ];
   if (tak.length) p.push({ jenis: "angka", kutipan: tak.join(", ") });
   return p;
+}
+
+/**
+ * Selamatkan jawaban yang tetap melanggar setelah ditulis ulang: buang hanya kalimat yang melanggar, sisanya dikirim.
+ * Contoh: "Paket ALL IN isinya 20 produk … Mau aku kirimkan daftarnya?" -> kalimat tawaran "kirimkan" dibuang, isi
+ * jawabannya tetap sampai (dulu seluruh jawaban diganti JAWABAN_AMAN, sehingga pelanggan merasa dioper ke tim untuk
+ * pertanyaan yang sebenarnya bisa dijawab). null = tidak ada sisa yang layak (≥ 4 kata) atau sisanya masih melanggar.
+ * `teks` harus sudah bersih dari tag sistem (kirim_produk dsb.).
+ */
+export function pangkasPelanggaran(
+  teks: string,
+  sumber: string,
+  opsi: { adaFoto?: boolean; katalog?: boolean; pesanPelanggan?: string } = {}
+): string | null {
+  // Akhir kalimat = tanda baca yang diikuti spasi (titik di "Rp25.000" bukan akhir kalimat) atau baris baru.
+  const bagian = teks.split(/((?<=[.!?])[^\S\n]+|\n+)/);
+  let hasil = "";
+  let dibuang = false;
+  for (let i = 0; i < bagian.length; i += 2) {
+    const k = bagian[i];
+    const pemisah = bagian[i + 1] ?? "";
+    if (k.trim() && periksaJawaban(k.trim(), sumber, opsi).length) {
+      dibuang = true;
+      if (pemisah.includes("\n")) hasil = hasil.replace(/[^\S\n]+$/, "") + pemisah;
+      continue;
+    }
+    hasil += k + pemisah;
+  }
+  if (!dibuang) return null;
+  hasil = hasil.replace(/\n{3,}/g, "\n\n").trim();
+  if (hasil.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length < 4) return null;
+  // Gaya yang masih sedikit kaku boleh lolos (sama seperti tulisan ulang); identitas, janji, angka, mesin tidak.
+  if (periksaJawaban(hasil, sumber, opsi).some((x) => x.jenis !== "robotik")) return null;
+  return hasil;
 }
 
 const PENJELASAN: Record<JenisPelanggaran, string> = {

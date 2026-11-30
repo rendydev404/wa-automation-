@@ -2,7 +2,7 @@ import "server-only";
 import { aturan } from "./aturan";
 import { db, getSetting, sekarang } from "./db";
 import { hermesSehat, hermesTerkonfigurasi, tanyaHermes } from "./hermes";
-import { type Pelanggaran, jawabanAman, pesanKoreksi, periksaJawaban } from "./pemeriksa";
+import { type Pelanggaran, jawabanAman, pangkasPelanggaran, pesanKoreksi, periksaJawaban } from "./pemeriksa";
 import { teksSoul } from "./soul";
 import { ATURAN_GAYA } from "./gaya";
 import { tarifModel } from "./tarif";
@@ -406,6 +406,8 @@ export interface JawabanTerjaga extends JawabanAi {
   ditulisUlang: boolean;
   /** Tulisan ulang tetap melanggar: yang dikirim jawaban aman (jawabanAman: versi menenangkan untuk keluhan). */
   aman: boolean;
+  /** Tulisan ulang tetap melanggar, tetapi kalimat yang melanggar dibuang dan sisanya dikirim (pangkasPelanggaran). */
+  dipangkas?: boolean;
   /** Produk katalog yang dikirim setelah jawaban (hanya bila opsi.katalog); teks sudah bersih dari tag. */
   kirimProduk: KirimProduk | null;
   /** AI menilai pesan ini spam (hanya bila opsi.saringSpam): tidak ada yang dikirim, `teks` kosong. */
@@ -477,5 +479,9 @@ export async function tanyaAiTerjaga(
   // Sisa pelanggaran hanya soal gaya (masih terdengar robot): tulisan ulang tetap lebih baik daripada jawaban aman.
   const p2 = periksaJawaban(j2.teks, sumber, opsi).filter((x) => x.jenis !== "robotik");
   if (!p2.length) return { ...gabung, teks: d2.teks, pelanggaran: p1, ditulisUlang: true, aman: false, kirimProduk: d2.produk, abaikan: null, nilai, minat, beli };
+  // Tetap melanggar: buang hanya kalimat yang melanggar (tulisan ulang dulu, lalu draf pertama). Jawaban aman hanya
+  // bila tidak ada yang tersisa, supaya pertanyaan yang sebenarnya terjawab tidak berubah jadi "nanti dijawab tim".
+  const sisa = pangkasPelanggaran(d2.teks, sumber, { ...opsi, katalog: false }) ?? pangkasPelanggaran(d1.teks, sumber, { ...opsi, katalog: false });
+  if (sisa) return { ...gabung, teks: sisa, pelanggaran: p1, ditulisUlang: true, aman: false, dipangkas: true, kirimProduk: null, abaikan: null, nilai, minat, beli };
   return { ...gabung, teks: jawabanAman(r.pesan), pelanggaran: p1, ditulisUlang: true, aman: true, kirimProduk: null, abaikan: null, nilai, minat, beli };
 }

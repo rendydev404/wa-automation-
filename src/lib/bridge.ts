@@ -675,7 +675,9 @@ async function proses(kunci: string): Promise<void> {
         produk = katalog.length ? hasil.kirimProduk : null;
         if (nomor.user_id !== null) catatBalasanLokal(nomor.user_id);
         if (hasil.pelanggaran.length) {
-          console.warn(`[bridge] jawaban AI ditolak pemeriksa (${hasil.pelanggaran.map((p) => p.jenis).join(",")}) sesi=${a.sesi}${hasil.aman ? ", dikirim jawaban aman" : ", ditulis ulang"}`);
+          // Kutipan pendek kalimat yang melanggar: supaya aturan yang terlalu ketat bisa didiagnosis dari log.
+          const kutip = hasil.pelanggaran.map((p) => `${p.jenis}: "${p.kutipan.slice(0, 80)}"`).join("; ");
+          console.warn(`[bridge] jawaban AI ditolak pemeriksa (${kutip}) sesi=${a.sesi}${hasil.aman ? ", dikirim jawaban aman" : hasil.dipangkas ? ", kalimat pelanggar dibuang" : ", ditulis ulang"}`);
           // Hermes mengingat draf pertamanya sendiri: beri tahu jawaban yang benar-benar terkirim.
           if (!lengkap) catat(a, `Jawabanmu untuk pesan terakhir ditolak pemeriksa dan diganti dengan: "${hasil.teks.slice(0, 400)}". Anggap itulah yang kamu kirim.`);
         }

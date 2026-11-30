@@ -634,6 +634,28 @@ await cek("penjaga: draf melanggar ditulis ulang sekali; tetap melanggar = jawab
   }
 });
 
+await cek("penjaga: tulisan ulang tetap melanggar = hanya kalimat pelanggar yang dibuang, isi jawaban tetap terkirim (bukan 'nanti dijawab tim')", async () => {
+  const P = await lib("src/lib/pemeriksa.ts");
+  globalThis.fetch = async () =>
+    new Response(JSON.stringify({ content: [{ type: "text", text: "Paket Hemat isinya lengkap dan harganya Rp25.000 ya Kak. Mau aku kirimkan fotonya?" }], usage: { input_tokens: 1, output_tokens: 1 } }));
+  try {
+    const j = await AI.tanyaAiTerjaga({ sessionId: "x", sistem: "S", pesan: "paket hemat itu maksudnya gmna" }, SUMBER, { gaya: true });
+    assert.deepEqual(j.pelanggaran.map((p) => p.jenis), ["janji"]);
+    assert.equal(j.teks, "Paket Hemat isinya lengkap dan harganya Rp25.000 ya Kak.");
+    assert.equal(j.aman, false);
+    assert.equal(j.dipangkas, true);
+  } finally {
+    globalThis.fetch = asli;
+  }
+  // Sisa terlalu pendek atau masih melanggar = tidak diselamatkan.
+  assert.equal(P.pangkasPelanggaran("Oke Kak. Nanti aku kirim ya.", SUMBER), null);
+  assert.equal(P.pangkasPelanggaran("Harganya Rp99.000 Kak. Aku admin di sini.", SUMBER), null);
+  // Baris daftar tetap utuh.
+  assert.equal(P.pangkasPelanggaran("Isinya:\n- Nasi\n- Ayam goreng\nNanti aku kabari lagi.", SUMBER), "Isinya:\n- Nasi\n- Ayam goreng");
+  // Jawaban aman sendiri lolos pemeriksa.
+  assert.deepEqual(P.periksaJawaban(P.JAWABAN_AMAN, SUMBER, { pesanPelanggan: "ada promo?" }), []);
+});
+
 await cek("gaya manusiawi: menyebut diri AI/bot atau menjelaskan cara kerja chat tanpa ditanya = robotik; ditanya 'ini bot?' boleh jujur; mengaku manusia tetap ditolak", async () => {
   const g = (t, pesan = "kak ada promo?") => periksaJawaban(t, SUMBER, { pesanPelanggan: pesan }).map((p) => p.jenis);
   for (const t of [
