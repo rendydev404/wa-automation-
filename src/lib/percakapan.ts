@@ -1,6 +1,6 @@
 import "server-only";
 import { type Sql, db, sekarang } from "./db";
-import { LURUH_MINAT_DTK } from "./prospek-def";
+import { LURUH_MINAT_DTK, buangTandaSistem } from "./prospek-def";
 import { UMUR_HISTORI_HARI } from "./format";
 import { pancarkan } from "./peristiwa";
 
@@ -215,8 +215,13 @@ export async function daftarPercakapan(
   }
 
   const adaLagi = baris.length > batas;
-  return { daftar: adaLagi ? baris.slice(0, batas) : [...baris], adaLagi };
+  return { daftar: (adaLagi ? baris.slice(0, batas) : [...baris]).map(rapikanItemPercakapan), adaLagi };
 }
+
+const rapikanItemPercakapan = (p: ItemPercakapan): ItemPercakapan =>
+  p.pengirim_akhir === 1 && p.cuplikan ? { ...p, cuplikan: buangTandaSistem(p.cuplikan) } : p;
+
+const rapikanPesan = (p: ItemPesan): ItemPesan => (p.peran === 1 ? { ...p, teks: buangTandaSistem(p.teks) } : p);
 
 /**
  * Ambil isi pesan sebuah percakapan milik `numberId`.
@@ -253,7 +258,7 @@ export async function ambilPesanPercakapan(
        WHERE percakapan_id = ${percakapanId} AND id > ${opsi.setelahId}
        ORDER BY id ASC
        LIMIT ${batas}`;
-    return { percakapan, pesan: [...baru], adaSebelumnya: false };
+    return { percakapan: rapikanItemPercakapan(percakapan), pesan: [...baru].map(rapikanPesan), adaSebelumnya: false };
   }
 
   const sebelumId = opsi?.sebelumId && opsi.sebelumId > 0 ? opsi.sebelumId : null;
@@ -275,7 +280,7 @@ export async function ambilPesanPercakapan(
   const adaSebelumnya = baris.length > batas;
   const potong = adaSebelumnya ? baris.slice(0, batas) : [...baris];
   potong.reverse();
-  return { percakapan, pesan: potong, adaSebelumnya };
+  return { percakapan: rapikanItemPercakapan(percakapan), pesan: potong.map(rapikanPesan), adaSebelumnya };
 }
 
 const RIWAYAT_BARIS = 30;
@@ -318,7 +323,9 @@ export async function riwayatUntukAi(kunci: string, opsi: { sesiBaru: boolean; t
   let terpakai = 0;
   for (let i = akhir - 1; i >= awal; i--) {
     const m = urut[i];
-    const isi = m.teks.replace(/\s*\n\s*/g, " / ").slice(0, RIWAYAT_TEKS_MAKS);
+    const bersih = m.peran === 1 ? buangTandaSistem(m.teks) : m.teks;
+    if (m.peran === 1 && !bersih) continue;
+    const isi = bersih.replace(/\s*\n\s*/g, " / ").slice(0, RIWAYAT_TEKS_MAKS);
     const baris = `[${jamWib.format(m.waktu * 1000)}] ${LABEL_PERAN[m.peran]}: ${isi}`;
     if (terpakai + baris.length > (opsi.lengkap ? RIWAYAT_LENGKAP_MAKS : RIWAYAT_TOTAL_MAKS) && keluar.length) break;
     keluar.push(baris);

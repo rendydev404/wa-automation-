@@ -1111,10 +1111,38 @@ await cek("penyaring prospek: tag penilaian dipisah dari jawaban; penutup, kata 
   assert.ok(P.ATURAN_NILAI.includes("<minat>beli</minat>"), "aturan prompt memuat tag beli");
   assert.equal(AI.bakukanTag('Oke\n<|teruskan jenis="pesanan"|>Nama: Rina<|/teruskan|>'), 'Oke\n<teruskan jenis="pesanan">Nama: Rina</teruskan>');
   assert.equal(AI.bakukanTag('Maaf kak\n<nilai label="bukan"/>'), 'Maaf kak\n<nilai label="bukan"/>', "tag baku tidak berubah");
-  globalThis.fetch = async () => new Response(JSON.stringify({ content: [{ type: "text", text: `${yangMana}\n<|nilai>prospek` }], usage: {} }));
+  // Penanda blok sistem yang bocor seperti "-penilaian pesan-" selalu dibersihkan, dengan atau tanpa tag <nilai>.
+  for (const b of [
+    `${yangMana}\n\n-penilaian pesan-\n<nilai>prospek</nilai><minat>hangat</minat>`,
+    `${yangMana}\n- penilaian pesan -\nprospek, minat: hangat`,
+    `${yangMana}\n--- penilaian pesan ---\nprospek | hangat`,
+    `${yangMana}\n*penilaian pesan*\n<nilai>prospek</nilai><minat>hangat</minat>`,
+    `${yangMana}\n[penilaian_pesan]\nprospek (hangat)`,
+    `${yangMana}\n<penilaian_pesan><nilai>prospek</nilai><minat>hangat</minat></penilaian_pesan>`,
+    `${yangMana}\n<|penilaian pesan|>prospek, hangat<|/penilaian pesan|>`,
+    `${yangMana}\n---\n<nilai>prospek</nilai><minat>hangat</minat>`,
+    `-penilaian pesan-\n${yangMana}\n<nilai>prospek</nilai><minat>hangat</minat>`,
+  ]) {
+    assert.deepEqual(P.ambilNilai(b), { teks: yangMana, nilai: "prospek", minat: "hangat" }, b);
+  }
+  assert.equal(P.buangTandaSistem(`${yangMana}\n\n-penilaian pesan-`), yangMana);
+  assert.equal(P.buangTandaSistem(`${yangMana} -penilaian pesan-`), yangMana);
+  assert.deepEqual(P.ambilNilai("-penilaian pesan-\n<nilai>selesai</nilai>"), { teks: "", nilai: "selesai", minat: null }, "penutup + penanda bocor tetap menghasilkan teks kosong");
+  assert.deepEqual(P.ambilNilai("-penilaian pesan-\nselesai"), { teks: "", nilai: "selesai", minat: null });
+  // Teks sah pelanggan/katalog tidak pernah ikut terpotong.
+  for (const sah of ["*Katalog produk*\n1. *Mie Ayam* — Rp15.000", "Terima kasih atas *penilaian* bintang 5-nya ya Kak!", "Berikut rinciannya:\nPenilaian:\n- Tugas: 40%"]) {
+    assert.equal(P.buangTandaSistem(sah), sah, sah);
+  }
+  globalThis.fetch = async () =>
+    new Response(
+      JSON.stringify({
+        content: [{ type: "text", text: `${yangMana}\n\n-penilaian pesan-\n<|nilai>prospek\n<kirim_produk>semua</kirim_produk>` }],
+        usage: {},
+      })
+    );
   try {
-    const j = await AI.tanyaAiTerjaga({ sessionId: "x", sistem: "S", pesan: "harga menu gimna?" }, `${SUMBER}\n${yangMana}`, { nilai: true });
-    assert.deepEqual([j.teks, j.nilai], [yangMana, "prospek"]);
+    const j = await AI.tanyaAiTerjaga({ sessionId: "x", sistem: "S", pesan: "harga menu gimna?" }, `${SUMBER}\n${yangMana}`, { nilai: true, katalog: true });
+    assert.deepEqual([j.teks, j.nilai, j.kirimProduk], [yangMana, "prospek", "semua"]);
   } finally {
     globalThis.fetch = asli;
   }

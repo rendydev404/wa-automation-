@@ -9,7 +9,9 @@ import { tarifModel } from "./tarif";
 import { type JenisAbaikan, ambilAbaikan, buangTagAbaikan } from "./spam";
 import { buangTagTeruskan } from "./teruskan";
 import { type KirimProduk, ambilKirimProduk } from "./katalog-def";
-import { type Label, type Minat, ambilNilai } from "./prospek-def";
+import { type Label, type Minat, ambilNilai, bakukanTag, buangTandaSistem } from "./prospek-def";
+
+export { bakukanTag, buangTandaSistem };
 import type { Foto } from "./types";
 import { modeMesin } from "./mode";
 
@@ -420,15 +422,6 @@ export interface JawabanTerjaga extends JawabanAi {
   beli: boolean;
 }
 
-const POLA_TAG_RUSAK = /<\s*\|?\s*(\/?)\s*\|?\s*(nilai|minat|abaikan|teruskan|kirim_produk)\b([^<>|]*?)\s*\|?\s*>/gi;
-
-/**
- * Model kadang menulis tag sistem dengan pembatas token khusus (`<|nilai>`, `<nilai|>`, `<|/nilai|>`, `< nilai >`).
- * Pengurai tag tidak mengenalinya sehingga tag itu terkirim ke pelanggan; bakukan dulu ke bentuk `<nilai>`.
- */
-export const bakukanTag = (t: string): string =>
-  t.replace(POLA_TAG_RUSAK, (_, tutup: string, nama: string, attr: string) => `<${tutup}${nama.toLowerCase()}${attr}>`);
-
 /**
  * tanyaAi + pemeriksa (src/lib/pemeriksa.ts). `sumber` = semua teks yang boleh jadi sumber fakta (pesan sistem,
  * pesan lawan bicara, riwayat chat lengkap). Draf yang melanggar ditulis ulang sekali dengan umpan balik yang
@@ -455,10 +448,10 @@ export async function tanyaAiTerjaga(
   if (nilai && !j1.teks) return { ...j1, teks: "", pelanggaran: [], ditulisUlang: false, aman: false, kirimProduk: null, abaikan: null, nilai, minat, beli };
   // `gaya`: pemeriksaan gaya robot memakai pesan pelanggan (ditanya "ini bot?" = boleh menjawab jujur).
   const opsi = { adaFoto: !!r.gambar?.length, katalog: !!opsiJaga.katalog, ...(opsiJaga.gaya ? { pesanPelanggan: r.pesan } : {}) };
-  // Tag kirim katalog dibuang dari teks pelanggan.
+  // Tag kirim katalog dan sisa tanda sistem yang bocor dibuang dari teks pelanggan.
   const pisah = (t: string) => {
     const k = ambilKirimProduk(t);
-    return { teks: k.teks, produk: opsi.katalog ? k.produk : null };
+    return { teks: buangTandaSistem(k.teks), produk: opsi.katalog ? k.produk : null };
   };
   const d1 = pisah(j1.teks);
   const p1 = periksaJawaban(j1.teks, sumber, opsi);

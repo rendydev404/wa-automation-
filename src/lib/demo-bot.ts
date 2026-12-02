@@ -9,6 +9,7 @@ import { aiUntukAkun } from "./langganan";
 import { SLUG_LP } from "./lp/def";
 import { tambahNomor } from "./numbers";
 import { TOLAK_KODE, adaKode } from "./penjaga";
+import { buangTandaSistem } from "./prospek-def";
 
 /**
  * Bot instan di landing ("Buat bot Anda dalam 60 detik"): pengunjung tanpa akun mengisi info usaha singkat, lalu
@@ -68,7 +69,9 @@ export async function jawabDemo(r: { token: string; ip: string; isian: IsianDemo
   const pesan = r.pesan.slice(0, BATAS_DEMO.pesan);
   const ai = await aiUntukAkun(null);
   const lengkap = tanpaIngatan(ai.penyedia);
-  const riwayat = r.riwayat.slice(-12).map((m) => `${m.ai ? "Kamu (AI)" : "Pelanggan"}: ${m.teks.replace(/\s*\n\s*/g, " / ").slice(0, 500)}`);
+  const riwayat = r.riwayat
+    .slice(-12)
+    .map((m) => `${m.ai ? "Kamu (AI)" : "Pelanggan"}: ${(m.ai ? buangTandaSistem(m.teks) : m.teks).replace(/\s*\n\s*/g, " / ").slice(0, 500)}`);
   const posisi = { balasan: r.riwayat.filter((m) => m.ai).length, detikSejakBalasan: null };
   const { sistem } = await susunSistem({ id: 0, instruksi: "", belajar: false }, pesan, {
     pengetahuan,
@@ -93,14 +96,13 @@ export async function jawabDemo(r: { token: string; ip: string; isian: IsianDemo
 
 /** Format WhatsApp yang sama dengan jembatan (bridge.formatWa), tanpa memuat modul jembatan di route publik. */
 function rapikanWa(teks: string): string {
-  return teks
-    .replace(/```[a-z]*\n?/gi, "")
-    .replace(/\*\*(.+?)\*\*/g, "*$1*")
-    .replace(/^#{1,6}\s+(.+)$/gm, "*$1*")
-    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, "$1: $2")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim()
-    .slice(0, 3500);
+  return buangTandaSistem(
+    teks
+      .replace(/```[a-z]*\n?/gi, "")
+      .replace(/\*\*(.+?)\*\*/g, "*$1*")
+      .replace(/^#{1,6}\s+(.+)$/gm, "*$1*")
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, "$1: $2")
+  ).slice(0, 3500);
 }
 
 /** Simpan/perbarui draf. Mengembalikan token yang dipakai (baru bila draf token lama sudah diklaim). */

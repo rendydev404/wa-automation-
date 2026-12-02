@@ -1,7 +1,7 @@
 import { fiturBoleh } from "@/lib/mesin/lisensi";
 import { NextResponse } from "next/server";
 import { formatWa } from "@/lib/bridge";
-import { tanpaIngatan, tanyaAiTerjaga } from "@/lib/ai";
+import { buangTandaSistem, tanpaIngatan, tanyaAiTerjaga } from "@/lib/ai";
 import { aiUntukAkun } from "@/lib/langganan";
 import { adaKnowledge, susunSistem } from "@/lib/knowledge";
 import { TOLAK_KODE, adaKode } from "@/lib/penjaga";
@@ -85,7 +85,12 @@ export async function POST(req: Request) {
   ]);
   const lengkap = tanpaIngatan(ai.penyedia);
   const semuaRiwayat = Array.isArray(b?.riwayat)
-    ? b.riwayat.slice(-20).map((m) => `${m.ai ? "Kamu (AI)" : "Pelanggan"}: ${String(m.teks ?? "").replace(/\s*\n\s*/g, " / ").slice(0, 500)}`)
+    ? b.riwayat
+        .slice(-20)
+        .map((m) => {
+          const mentah = String(m.teks ?? "");
+          return `${m.ai ? "Kamu (AI)" : "Pelanggan"}: ${(m.ai ? buangTandaSistem(mentah) : mentah).replace(/\s*\n\s*/g, " / ").slice(0, 500)}`;
+        })
     : [];
   // Posisi obrolan uji dari riwayat browser (waktu tidak diketahui): sudah ada balasan = jangan membuka dengan salam lagi.
   const posisi = { balasan: semuaRiwayat.filter((r) => r.startsWith("Kamu (AI)")).length, detikSejakBalasan: null };

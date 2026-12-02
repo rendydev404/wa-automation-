@@ -13,7 +13,7 @@ import { catatPesan, chatDipercaya, posisiPercakapan, riwayatUntukAi, tandaiBeli
 import { buangSalamUlang } from "./gaya";
 import { alasanSpam, periksaSpam } from "./spam";
 import { type Penilaian, PELUANG_AUDIT, catatAudit, catatPengalaman, hitung, layakDicek, nilaiPesan, setelanMl, yakinLewati } from "./prospek";
-import { BATAS_STRIKE, BISU_BOT_DTK, BOT_BERUNTUN, BOT_CEPAT_MS, STATUS, type StatusChat, ULANG_BERUNTUN, adaKataMinat, berulang, gema, idMinat, minatEfektif, penutupSaja } from "./prospek-def";
+import { BATAS_STRIKE, BISU_BOT_DTK, BOT_BERUNTUN, BOT_CEPAT_MS, STATUS, type StatusChat, ULANG_BERUNTUN, adaKataMinat, berulang, buangTandaSistem, gema, idMinat, minatEfektif, penutupSaja } from "./prospek-def";
 import { skala } from "./skala-waktu";
 import { pelajariBalasan } from "./pelajaran";
 import { CATATAN_KODE_DIBLOKIR, TOLAK_KODE, adaKode } from "./penjaga";
@@ -313,16 +313,15 @@ function perbaruiMinat(kunci: string, a: Antrean, baru: number): void {
   tulisLatar(() => tandaiMinat(kunci, baru, t));
 }
 
-/** Rapikan keluaran model ke format WhatsApp. */
+/** Rapikan keluaran model ke format WhatsApp, sekaligus pengaman terakhir dari sisa penanda sistem yang bocor. */
 export function formatWa(teks: string): string {
-  return teks
-    .replace(/```[a-z]*\n?/gi, "")
-    .replace(/\*\*(.+?)\*\*/g, "*$1*")
-    .replace(/^#{1,6}\s+(.+)$/gm, "*$1*")
-    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, "$1: $2")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim()
-    .slice(0, 3500);
+  return buangTandaSistem(
+    teks
+      .replace(/```[a-z]*\n?/gi, "")
+      .replace(/\*\*(.+?)\*\*/g, "*$1*")
+      .replace(/^#{1,6}\s+(.+)$/gm, "*$1*")
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, "$1: $2")
+  ).slice(0, 3500);
 }
 
 const tidur = (ms: number) => new Promise((r) => setTimeout(r, ms));

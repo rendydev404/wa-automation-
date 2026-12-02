@@ -1,5 +1,5 @@
 import { formatWa } from "@/lib/bridge";
-import { tanpaIngatan, tanyaAiTerjaga } from "@/lib/ai";
+import { buangTandaSistem, tanpaIngatan, tanyaAiTerjaga } from "@/lib/ai";
 import { aiUntukAkun } from "@/lib/langganan";
 import { adaKnowledge, susunSistem } from "@/lib/knowledge";
 import { daftarProduk } from "@/lib/katalog";
@@ -35,7 +35,10 @@ export async function POST(req: Request) {
     const sesi = typeof b.data.id_sesi === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(b.data.id_sesi) ? b.data.id_sesi : "umum";
     if (!(await adaKnowledge(nomor.id))) return salah("Isi Informasi Usaha nomor ini dulu (POST /nomor/{id}/knowledge).");
     const riwayat = Array.isArray(b.data.riwayat)
-      ? (b.data.riwayat as { ai?: unknown; teks?: unknown }[]).slice(-20).map((m) => `${m?.ai ? "Kamu (AI)" : "Pelanggan"}: ${String(m?.teks ?? "").replace(/\s*\n\s*/g, " / ").slice(0, 500)}`)
+      ? (b.data.riwayat as { ai?: unknown; teks?: unknown }[]).slice(-20).map((m) => {
+          const mentah = String(m?.teks ?? "");
+          return `${m?.ai ? "Kamu (AI)" : "Pelanggan"}: ${(m?.ai ? buangTandaSistem(mentah) : mentah).replace(/\s*\n\s*/g, " / ").slice(0, 500)}`;
+        })
       : [];
     const [ai, katalog] = await Promise.all([aiUntukAkun(nomor.user_id), daftarProduk(nomor.id)]);
     const lengkap = tanpaIngatan(ai.penyedia);

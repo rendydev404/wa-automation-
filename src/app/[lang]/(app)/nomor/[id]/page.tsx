@@ -339,7 +339,7 @@ async function Isi({ params }: { params: Promise<{ id: string }> }) {
             tur: ["pengaturan"],
             isi: (
               kunci("bot", 
-              <div className="mx-auto max-w-3xl space-y-6">
+              <div className="space-y-5">
                 <div data-tur="pengaturan">
                   <NumberSettings
                     id={nomor.id}

@@ -19,7 +19,7 @@ export const BATAS_STRIKE = 3;
 export const BISU_BOT_DTK = 6 * 3600;
 
 export const ATURAN_NILAI = `<penilaian_pesan>
-Di BARIS PALING AKHIR setiap jawaban, tambahkan tepat satu tag penilaian untuk pesan terakhir lawan bicara, ditulis persis seperti contoh di bawah (kurung sudut biasa, tanpa tanda |). Tag tidak terlihat olehnya.
+Di BARIS PALING AKHIR setiap jawaban, tambahkan tepat satu tag penilaian untuk pesan terakhir lawan bicara, ditulis persis seperti contoh di bawah (kurung sudut biasa, tanpa tanda |, TANPA judul, garis pemisah, atau tulisan seperti "-penilaian pesan-" / <penilaian_pesan>). Tag tidak terlihat olehnya.
 <nilai>prospek</nilai> = ia punya urusan dengan usaha/peran nomor ini: bertanya produk, layanan, harga, jadwal, lokasi, atau cara order; ingin memesan, membeli, booking, membayar; komplain atau minta bantuan soal pesanan/layanan; calon mitra atau pemasok yang serius; pelanggan lama yang melanjutkan urusan.
 <nilai>netral</nilai> = sapaan, perkenalan, atau pesan pendek yang maksudnya belum jelas ("halo", "p", "mau tanya", "permisi").
 <nilai>selesai</nilai> = HANYA ucapan penutup, terima kasih, atau konfirmasi singkat ("ok", "siap kak", "makasih 🙏") saat urusannya sudah tuntas dan kamu tidak sedang menunggu jawabannya. Untuk ini JANGAN menulis jawaban apa pun: balas HANYA dengan tag itu.
@@ -45,24 +45,76 @@ export function minatEfektif(minat: number | null | undefined, pada: number | nu
   return Math.max(0, minat - Math.floor(Math.max(0, kini - (pada ?? kini)) / LURUH_MINAT_DTK));
 }
 
+const POLA_TAG_RUSAK =
+  /<\s*\|?\s*(\/?)\s*\|?\s*(nilai|minat|penilaian[\s_-]*pesan|abaikan|teruskan|kirim[\s_-]*produk|lewati)\b([^<>|]*?)\s*\|?\s*>/gi;
+
+/**
+ * Model kadang menulis tag sistem dengan pembatas token khusus (`<|nilai>`, `<nilai|>`, `<|/nilai|>`, `< nilai >`).
+ * Pengurai tag tidak mengenalinya sehingga tag itu terkirim ke pelanggan; bakukan dulu ke bentuk `<nilai>`.
+ */
+export const bakukanTag = (t: string): string =>
+  t.replace(POLA_TAG_RUSAK, (_, tutup: string, nama: string, attr: string) => `<${tutup}${nama.toLowerCase().replace(/[\s-]+/g, "_")}${attr}>`);
+
+/** Nama blok pesan sistem internal yang tidak pernah menjadi teks balasan untuk pelanggan. */
+const BLOK_INTERNAL =
+  "penilaian[\\s_-]+pesan|message[\\s_-]+(?:assessment|evaluation|rating)|aturan[\\s_-]+(?:inti|spam|serah[\\s_-]+tim|pengelola)|batasan[\\s_-]+topik|gaya[\\s_-]+ngobrol|posisi[\\s_-]+percakapan|catatan[\\s_-]+percakapan|pengetahuan[\\s_-]+nomor|instruksi[\\s_-]+nomor";
+
+/** Tag XML blok sistem pasif (tanpa tag aksi <abaikan>, <kirim_produk>, <lewati> yang diurai terpisah). */
+const POLA_XML_BLOK = new RegExp(
+  String.raw`<\s*\|?\s*\/?\s*\|?\s*(?:${BLOK_INTERNAL}|penilaian|sapaan|katalog_produk|gambar_panduan|foto_pelanggan|koreksi_jawaban)\b[^<>]*>`,
+  "gi"
+);
+/** Penanda blok sistem yang ditulis model tanpa kurung sudut, mis. "-penilaian pesan-", "--- penilaian pesan ---", "*penilaian pesan*", "[penilaian_pesan]". */
+const POLA_PENANDA_APIT = new RegExp(
+  String.raw`(?:[-–—_*~|=]{1,10}\s*(?:${BLOK_INTERNAL})\s*[-–—_*~|=]{1,10}|(?<![\p{L}\p{N}])[-–—]{1,10}\s*penilaian\s*[-–—]{1,10}(?![\p{L}\p{N}])|[\[(<{]\s*(?:${BLOK_INTERNAL})\s*[\])>}]|[\[{<]\s*penilaian\s*[\]}>])`,
+  "giu"
+);
+/** Baris yang isinya semata-mata judul blok sistem (mis. "# Penilaian pesan", "- Penilaian pesan:", "Penilaian pesan"). */
+const POLA_BARIS_BLOK = new RegExp(
+  String.raw`(?:^|\n)[^\S\n]*[#*>+\-–—~_|=\s]*(?:${BLOK_INTERNAL})[^\S\n]*:?[^\S\n]*[-–—_*~|=]*[^\S\n]*(?=\n|$)`,
+  "giu"
+);
+const HEADER_EKOR_PENILAIAN =
+  String.raw`(?:(?:^|\n)[^\S\n]*[#*>+\-–—~_|=\s]*penilaian[\s_-]+pesan\b[^\p{L}\p{N}\n]*|(?:[-–—_*~|=]{1,10}\s*penilaian[\s_-]+pesan\s*[-–—_*~|=]{1,10}|(?<![\p{L}\p{N}])[-–—]{1,10}\s*penilaian\s*[-–—]{1,10}(?![\p{L}\p{N}])|[\[(<{]\s*penilaian(?:[\s_-]+pesan)?\s*[\])>}])[^\p{L}\p{N}\n]*)`;
+/** Blok ekor "-penilaian pesan-" beserta label polos sesudahnya bila model lupa memakai tag <nilai>/<minat>. */
+const POLA_EKOR_PENILAIAN = new RegExp(
+  `${HEADER_EKOR_PENILAIAN}((?:[\\s,:;/|()[\\]\\-–—_*~]*(?:(?:nilai\\s*[:=\\-]?\\s*)?(?:prospek|netral|selesai|bukan)|(?:minat(?:\\s+beli)?\\s*[:=\\-]?\\s*)?(?:dingin|hangat|panas|beli))\\b)*)[\\s.!()[\\]{}\\-–—_*~|=]*(?=\\s*<(?:kirim_produk|abaikan)\\b|$)`,
+  "iu"
+);
+
 const POLA_NILAI = /<nilai(?:\s+[a-z]+\s*=\s*["']?([a-z]+)["']?)?\s*\/?>\s*([a-z]*)\s*(?:<\/nilai>)?/gi;
-/** Cadangan: tag penilaian berpembatas rusak di baris terakhir ("[nilai: prospek]", "nilai=bukan", "|nilai>netral"). */
-const POLA_NILAI_LONGGAR = /(?:^|\n)[^\S\n]*[^\p{L}\p{N}\n]{0,3}nilai[^\p{L}\n]{0,4}(prospek|netral|selesai|bukan)[^\p{L}\n]*(?:nilai[^\p{L}\n]*)?$/iu;
+/** Cadangan: tag penilaian berpembatas rusak di baris terakhir ("[nilai: prospek]", "nilai=bukan", "-penilaian: netral-"). */
+const POLA_NILAI_LONGGAR =
+  /(?:^|\n)[^\S\n]*[^\p{L}\p{N}\n]{0,10}(?:nilai|penilaian(?:[\s_-]+pesan)?)[^\p{L}\n]{0,6}(prospek|netral|selesai|bukan)[^\p{L}\p{N}\n]*(?:(?:nilai|penilaian(?:[\s_-]+pesan)?)[^\p{L}\p{N}\n]*)?$/iu;
 
 const POLA_MINAT_TAG = /<minat(?:\s+[a-z]+\s*=\s*["']?([a-z]+)["']?)?\s*\/?>\s*([a-z]*)\s*(?:<\/minat>)?/gi;
 /** Cadangan: tag minat berpembatas rusak di baris terakhir ("[minat: panas]", "minat=hangat"). */
-const POLA_MINAT_LONGGAR = /[^\S\n]*[^\p{L}\p{N}\n]{0,3}minat[^\p{L}\n]{0,4}(dingin|hangat|panas|beli)[^\p{L}\n]*(?:minat[^\p{L}\n]*)?$/iu;
+const POLA_MINAT_LONGGAR = /[^\S\n]*[^\p{L}\p{N}\n]{0,10}minat[^\p{L}\n]{0,6}(dingin|hangat|panas|beli)[^\p{L}\p{N}\n]*(?:minat[^\p{L}\p{N}\n]*)?$/iu;
 
 /**
- * Pisahkan tag <nilai> & <minat> dari jawaban AI: teks bersih + label (tag terakhir yang dikenal; null bila tidak ada)
- * + tingkat minat (hanya bila labelnya prospek) + `beli: true` bila tag minatnya "beli" (transaksi sudah terjadi;
- * kunci ini hanya ada bila benar).
+ * Pisahkan tag <nilai> & <minat> (beserta penanda blok seperti "-penilaian pesan-") dari jawaban AI: teks bersih +
+ * label (tag terakhir yang dikenal; null bila tidak ada) + tingkat minat (hanya bila labelnya prospek) + `beli: true`
+ * bila tag minatnya "beli" (transaksi sudah terjadi; kunci ini hanya ada bila benar).
  */
 export function ambilNilai(jawaban: string): { teks: string; nilai: Label | null; minat: Minat | null; beli?: true } {
   let nilai: Label | null = null;
   let minat: Minat | null = null;
   let beli = false;
-  let teks = jawaban
+  const asli = jawaban.trim();
+  let teks = bakukanTag(jawaban)
+    .replace(/<penilaian_pesan\b[^>]*>([\s\S]*?)<\/penilaian_pesan>/gi, (_, isi: string) => {
+      if (/<\/?(?:nilai|minat)\b/i.test(isi)) return `\n${isi}\n`;
+      const mn = /\b(prospek|netral|selesai|bukan)\b/i.exec(isi);
+      const mm = /\b(dingin|hangat|panas|beli)\b/i.exec(isi);
+      if (mn) nilai = mn[1].toLowerCase() as Label;
+      if (mm) {
+        const x = mm[1].toLowerCase();
+        if (x === "beli") beli = true;
+        else minat = x as Minat;
+      }
+      return "";
+    })
+    .replace(/<\/?penilaian_pesan[^>]*>/gi, "")
     .replace(/<\/minat>(?=\s*(?:dingin|hangat|panas|beli)\b)/gi, "<minat>")
     .replace(POLA_MINAT_TAG, (_, attr: string | undefined, isi: string) => {
       const m = (isi || attr || "").toLowerCase();
@@ -78,6 +130,24 @@ export function ambilNilai(jawaban: string): { teks: string; nilai: Label | null
       return "";
     })
     .replace(/<\/?nilai[^>]*>/gi, "")
+    .replace(POLA_EKOR_PENILAIAN, (_, ekor: string) => {
+      if (!nilai) {
+        const mn = /\b(prospek|netral|selesai|bukan)\b/i.exec(ekor);
+        if (mn) nilai = mn[1].toLowerCase() as Label;
+      }
+      if (!minat && !beli) {
+        const mm = /\b(dingin|hangat|panas|beli)\b/i.exec(ekor);
+        if (mm) {
+          const x = mm[1].toLowerCase();
+          if (x === "beli") beli = true;
+          else minat = x as Minat;
+        }
+      }
+      return "";
+    })
+    .replace(POLA_XML_BLOK, "")
+    .replace(POLA_PENANDA_APIT, "")
+    .replace(POLA_BARIS_BLOK, "")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
   const mm = POLA_MINAT_LONGGAR.exec(teks);
@@ -85,7 +155,7 @@ export function ambilNilai(jawaban: string): { teks: string; nilai: Label | null
     // Hanya di baris terakhir yang kosong selain tag itu, atau di belakang tag nilai longgar di baris yang sama.
     const sebelum = teks.slice(0, mm.index);
     const baris = sebelum.slice(sebelum.lastIndexOf("\n") + 1);
-    if (!baris.trim() || /nilai/i.test(baris)) {
+    if (!baris.trim() || /(?:nilai|penilaian)/i.test(baris)) {
       const x = mm[1].toLowerCase();
       if (x === "beli") beli = true;
       else minat = x as Minat;
@@ -97,9 +167,24 @@ export function ambilNilai(jawaban: string): { teks: string; nilai: Label | null
     nilai = m[1].toLowerCase() as Label;
     teks = teks.slice(0, m.index).trim();
   }
+  if (teks !== asli) teks = teks.replace(/(?:^|\n)[^\S\n]*[-–—_=]{2,}[^\S\n]*$/g, "").trim();
   if (nilai !== "prospek") return { teks, nilai, minat: null };
   // Sudah beli: tidak dibujuk lagi sebagai lead (follow-up prospek), bahan pengingat order ulang (followup-usaha.ts).
   return beli ? { teks, nilai, minat, beli: true } : { teks, nilai, minat };
+}
+
+/**
+ * Bersihkan semua sisa tag & penanda sistem yang bocor dari teks balasan AI sebelum ditampilkan/dikirim ke pelanggan
+ * atau dimasukkan kembali ke riwayat percakapan. Aman dipanggil berulang kali (idempoten).
+ */
+export function buangTandaSistem(jawaban: string): string {
+  return ambilNilai(jawaban)
+    .teks.replace(/<(?:abaikan|teruskan|kirim_produk|lewati)\b[^>]*>[\s\S]*?(?:<\/(?:abaikan|teruskan|kirim_produk|lewati)>|$)/gi, "")
+    .replace(/<\s*\|?\s*\/?\s*\|?\s*(?:abaikan|teruskan|kirim[\s_-]*produk|lewati)\b[^<>]*>/gi, "")
+    .replace(/(?:\n[^\S\n]*[-–—_=]{3,}[^\S\n]*)+$/g, "")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 }
 
 /** Bentuk baku untuk pembandingan pola: huruf kecil, tanpa aksen/emoji/tanda baca, huruf berulang dirapatkan. */
