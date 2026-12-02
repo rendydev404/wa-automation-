@@ -1,6 +1,6 @@
 import "server-only";
 import { db, sekarang } from "./db";
-import { bakukanTag, catatPakai, tanyaAi } from "./ai";
+import { buangTandaSistem, catatPakai, tanyaAi } from "./ai";
 import { formatWa, kirimSapaan } from "./bridge";
 import { TahanJalur, catatTerkirim, siapkanKiriman } from "./followup-jalur";
 import { pancarkan } from "./peristiwa";
@@ -28,7 +28,6 @@ import {
 } from "./followup-def";
 import { POLA_DESAK, POLA_TAUTAN } from "./followup-prospek";
 import { daftarProduk, katalogBoleh } from "./katalog";
-import { ambilKirimProduk } from "./katalog-def";
 import { susunSistem } from "./knowledge";
 import { aiUntukAkun, akunBerbayar, sisaKuotaAi } from "./langganan";
 import { botBoleh, fiturBoleh } from "./mesin/lisensi";
@@ -40,7 +39,7 @@ import { adaKode } from "./penjaga";
 import { PenggunaError } from "./pengguna";
 import { staf } from "./peran";
 import { riwayatUntukAi } from "./percakapan";
-import { LURUH_MINAT_DTK, ambilNilai, minatEfektif } from "./prospek-def";
+import { LURUH_MINAT_DTK, minatEfektif } from "./prospek-def";
 import { WaError, infoSesi } from "./wa";
 
 /**
@@ -631,7 +630,7 @@ async function susunPesan(nomor: Nomor, chat: Chat, jenis: Tahap | "ulang", mina
         console.info(`[followup-usaha] AI melewati chat ${chat.id}: ${lewati}`);
         return { lewati };
       }
-      const teks = formatWa(ambilKirimProduk(ambilNilai(bakukanTag(hasil.teks)).teks).teks.replace(/<\/?[a-z_]+[^>]*>/gi, "").replace(/^["'“”]+|["'“”]+$/g, "").trim());
+      const teks = formatWa(buangTandaSistem(hasil.teks).replace(/<\/?[a-z_]+[^>]*>/gi, "").replace(/^["'“”]+|["'“”]+$/g, "").trim());
       const salah = periksaPesanUsaha(teks, jenis);
       // Tawaran membantu ("aku bantu siapkan") memang inti follow-up, jadi pemeriksaan "janji" & gaya tidak dipakai.
       const fakta = salah ? [] : periksaJawaban(teks, sumber).filter((p) => p.jenis !== "robotik" && p.jenis !== "janji");

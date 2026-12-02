@@ -2,7 +2,7 @@ import "server-only";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { db, sekarang } from "./db";
-import { embed, mlSiap } from "./ml/embed";
+import { embed, embedBanyak, mlSiap } from "./ml/embed";
 import { fiturBoleh } from "./mesin/lisensi";
 import {
   AMBANG_AWAL,
@@ -246,9 +246,10 @@ async function segarkanKnowledge(numberId: number, d: DataNomor): Promise<void> 
     d.pengetahuan = bank;
     for (const b of baris) {
       if (b.vektor || bank.n >= MAKS_SEGMEN_KNOWLEDGE) continue;
+      const segmen = segmenKnowledge(b.isi);
+      const daftarVek = await embedBanyak(segmen, "passage");
       const kode: Buffer[] = [];
-      for (const s of segmenKnowledge(b.isi)) {
-        const vek = await embed(s, "passage");
+      for (const vek of daftarVek) {
         if (!vek) return; // mesin tidak tersedia: coba lagi nanti
         kode.push(kodeVektor(vek));
       }

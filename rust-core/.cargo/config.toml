@@ -1,0 +1,4 @@
+# Pada Windows GNU dengan spasi di nama folder user (mis. "Creator MPB"), ld bawaan MinGW gagal memecah path default-manifest.o.
+# Linker bawaan Rust (rust-lld) menangani path berspasi dengan aman dan lebih cepat; target Linux di CI tidak terpengaruh blok ini.
+[target.x86_64-pc-windows-gnu]
+linker = "rust-lld"

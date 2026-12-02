@@ -1,5 +1,6 @@
 import "server-only";
 import { BAHAYA_JAM, STABIL_MENIT } from "./followup-def";
+import { bakukanTag } from "./prospek-def";
 import { kesehatanSesi } from "./wa";
 
 /**
@@ -59,7 +60,7 @@ const POLA_LEWATI =/<lewati\b[^>]*>([\s\S]*?)<\/lewati>|<lewati\b[^>]*\/>/i;
 
 /** Alasan bila AI menolak menulis (tag <lewati>), dibersihkan & dipendekkan; null = AI menulis pesan. */
 export function ambilLewati(teks: string): string | null {
-  const m = POLA_LEWATI.exec(teks);
+  const m = POLA_LEWATI.exec(bakukanTag(teks));
   if (!m) return null;
   const alasan = (m[1] ?? "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim().slice(0, 160);
   return alasan || "follow-up dinilai tidak pantas untuk chat ini";

@@ -11,7 +11,8 @@ import { sesiDanNomor } from "@/lib/akses";
 import { catatFitur } from "@/lib/analitik";
 import { teksPermintaan } from "@/lib/bahasa-server";
 import { terlaluSering } from "@/lib/batas";
-import { alasanSpam, periksaSpam } from "@/lib/spam";
+import { alasanSpam } from "@/lib/spam";
+import { periksaSpamCepat } from "@/lib/spam-cepat";
 import { type KirimProduk, type Produk, captionProduk, daftarProduk, katalogBoleh, perluDaftar, pilihUntukKirim, teksKatalog } from "@/lib/katalog";
 import { staf } from "@/lib/peran";
 
@@ -68,7 +69,7 @@ export async function POST(req: Request) {
   };
   // Penyaring spam sama dengan WhatsApp (chat uji = lawan bicara yang belum dikenal).
   const saringSpam = nomor.saring_spam;
-  const lokal = saringSpam ? periksaSpam(teksPesan) : null;
+  const lokal = saringSpam ? await periksaSpamCepat(teksPesan) : null;
   if (lokal?.spam)
     return jawab({
       teks: "",

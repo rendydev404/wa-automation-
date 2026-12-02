@@ -1,7 +1,7 @@
 import "server-only";
 import { createHmac } from "node:crypto";
 import { type Sql, db, getSetting, sekarang, setSetting } from "./db";
-import { catatPakai, tanyaAi } from "./ai";
+import { buangTandaSistem, catatPakai, tanyaAi } from "./ai";
 import { formatWa, kirimSapaan, pasangKaitCs } from "./bridge";
 import { TahanJalur, catatTerkirim, siapkanKiriman } from "./followup-jalur";
 import { ATURAN_LEWATI, GAYA_PESAN, type HasilSusun, alasanTahan, ambilLewati } from "./followup-aman";
@@ -491,7 +491,7 @@ async function susunPesan(
         console.info(`[followup] AI melewati akun ${d.userId}: ${lewati}`);
         return { lewati };
       }
-      const teks = formatWa(hasil.teks.replace(/<\/?[a-z_]+[^>]*>/gi, "").replace(/^["'“”]+|["'“”]+$/g, "").trim());
+      const teks = formatWa(buangTandaSistem(hasil.teks).replace(/<\/?[a-z_]+[^>]*>/gi, "").replace(/^["'“”]+|["'“”]+$/g, "").trim());
       const salah = periksaPesanAkun(teks, jenis);
       const fakta = salah ? [] : periksaJawaban(teks, sumber).filter((x) => x.jenis !== "robotik" && x.jenis !== "janji");
       if (!salah && !fakta.length) return { teks };

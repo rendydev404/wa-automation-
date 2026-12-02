@@ -27,10 +27,15 @@ rm -rf "$P/isi/app/data" "$P/isi/app"/.env* "$P/isi/app/node_modules/@img"
 # onnxruntime-node membawa biner semua platform (±290 MB); server hanya butuh Linux.
 for d in "$P"/isi/app/node_modules/onnxruntime-node/bin/napi-v*; do [ -d "$d" ] && find "$d" -mindepth 1 -maxdepth 1 ! -name linux -exec rm -rf {} +; done
 echo "$VERSI" > "$P/isi/app/VERSI"
+if [ -f rust-core/target/release/cg-core ]; then
+  mkdir -p "$P/isi/app/rust_core"
+  cp rust-core/target/release/cg-core "$P/isi/app/rust_core/cg-core"
+  chmod 755 "$P/isi/app/rust_core/cg-core"
+fi
 cp deploy/docker-compose.yml "$P/isi/"
 
 : > "$P/spek"
-for nama in node_modules ml; do
+for nama in node_modules ml rust_core; do
   [ -d "$P/isi/app/$nama" ] || continue
   mv "$P/isi/app/$nama" "$P/lapisan/$nama"
   chmod 755 "$P/lapisan/$nama"

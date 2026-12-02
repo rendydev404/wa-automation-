@@ -1,6 +1,7 @@
 import "server-only";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { embedBatchViaRust, embedViaRust, rustSehat, urlRustCore } from "../rust-core";
 
 /**
  * Mesin embedding lokal untuk penyaring prospek (src/lib/prospek.ts): multilingual-e5-small terkuantisasi yang
@@ -87,16 +88,32 @@ const mesin = (): Promise<Mesin | null> => (st.janji ??= muat());
 
 /** Muat model di latar (dipanggil saat server mulai) supaya pesan pertama tidak menunggu ±1 dtk pemuatan. */
 export function panaskanMl(): void {
+  if (urlRustCore()) {
+    // Bila cg-core aktif, panaskan di sisi Rust supaya proses Node tidak perlu memuat model ONNX 85+ MB.
+    void rustSehat().then((s) => {
+      if (!s) void mesin();
+    });
+    return;
+  }
   void mesin();
 }
 
-/** Apakah mesin sudah siap dipakai (tanpa memicu pemuatan). */
+/** Apakah mesin sudah siap dipakai (tanpa memicu pemuatan paksa di Node bila Rust sudah siap). */
 export async function mlSiap(): Promise<boolean> {
+  if (urlRustCore()) {
+    const s = await rustSehat();
+    if (s?.ml_siap) return true;
+  }
   return !!(await mesin());
 }
 
 /** Teks dirapikan sebelum di-embed: spasi dilebur, dipotong. Huruf besar/kecil dibiarkan (model membedakannya). */
 const rapikan = (t: string): string => t.replace(/\s+/g, " ").trim().slice(0, 600);
+
+function simpanCache(kunci: string, v: Float32Array): void {
+  st.cache.set(kunci, v);
+  if (st.cache.size > MAKS_CACHE) st.cache.delete(st.cache.keys().next().value as string);
+}
 
 /** Vektor ternormalisasi untuk satu teks; null bila mesin tidak tersedia atau teks kosong. */
 export async function embed(teks: string, jenis: JenisTeks = "query"): Promise<Float32Array | null> {
@@ -109,17 +126,62 @@ export async function embed(teks: string, jenis: JenisTeks = "query"): Promise<F
     st.cache.set(t, ada);
     return ada;
   }
+  const dariRust = await embedViaRust(isi, jenis);
+  if (dariRust !== undefined) {
+    if (dariRust) simpanCache(t, dariRust);
+    return dariRust;
+  }
   const m = await mesin();
   if (!m) return null;
   const kerja = st.antre.then(() => m.ubah(t));
   st.antre = kerja.catch(() => {});
   try {
     const v = await kerja;
-    st.cache.set(t, v);
-    if (st.cache.size > MAKS_CACHE) st.cache.delete(st.cache.keys().next().value as string);
+    simpanCache(t, v);
     return v;
   } catch (e) {
     console.warn(`[ml] embedding gagal: ${e instanceof Error ? e.message : e}`);
     return null;
   }
+}
+
+/** Batch embedding untuk pengindeksan knowledge: satu perjalanan ke cg-core per kelompok, jatuh ke embed() berurutan bila lokal. */
+export async function embedBanyak(daftarTeks: string[], jenis: JenisTeks = "passage"): Promise<(Float32Array | null)[]> {
+  if (!daftarTeks.length) return [];
+  if (urlRustCore()) {
+    const hasil: (Float32Array | null)[] = new Array(daftarTeks.length).fill(null);
+    const belum: { idx: number; isi: string; kunci: string }[] = [];
+    for (let i = 0; i < daftarTeks.length; i++) {
+      const isi = rapikan(daftarTeks[i]);
+      if (!isi) continue;
+      const kunci = `${jenis}: ${isi}`;
+      const ada = st.cache.get(kunci);
+      if (ada) {
+        st.cache.delete(kunci);
+        st.cache.set(kunci, ada);
+        hasil[i] = ada;
+      } else {
+        belum.push({ idx: i, isi, kunci });
+      }
+    }
+    if (!belum.length) return hasil;
+    let semuaSukses = true;
+    for (let o = 0; o < belum.length; o += 128) {
+      const potong = belum.slice(o, o + 128);
+      const r = await embedBatchViaRust(potong.map((x) => ({ teks: x.isi, jenis })));
+      if (!r || r.length !== potong.length) {
+        semuaSukses = false;
+        break;
+      }
+      for (let j = 0; j < potong.length; j++) {
+        const v = r[j];
+        hasil[potong[j].idx] = v;
+        if (v) simpanCache(potong[j].kunci, v);
+      }
+    }
+    if (semuaSukses) return hasil;
+  }
+  const out: (Float32Array | null)[] = [];
+  for (const s of daftarTeks) out.push(await embed(s, jenis));
+  return out;
 }

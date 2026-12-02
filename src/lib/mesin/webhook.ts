@@ -7,6 +7,7 @@ import { nomorBySesi } from "../numbers";
 import { type Peristiwa, dengar } from "../peristiwa";
 import { lisensiSekarang, sandboxAktif } from "./lisensi";
 import { pngQr } from "./png";
+import { kirimWebhookLangsungViaRust, picuWebhookViaRust } from "../rust-core";
 import { qr } from "../wa";
 
 /**
@@ -247,6 +248,10 @@ async function kirimKe(url: string, rahasia: string, body: string): Promise<{ ok
 
 /** Satu putaran pengiriman: ambil yang jatuh tempo lewat indeks parsial (status='antre'), paralel terbatas. */
 export async function putaranKirim(): Promise<number> {
+  // Delegasikan ke pekerja Tokio di cg-core (FOR UPDATE SKIP LOCKED + AES-GCM + HMAC) bila aktif; jatuh ke lokal bila tidak.
+  const dariRust = await picuWebhookViaRust(true);
+  if (dariRust !== undefined) return dariRust;
+
   if (st.jalan) {
     st.lagi = true;
     return 0;
@@ -305,7 +310,8 @@ export async function kirimUji(): Promise<{ ok: boolean; status: number; galat?:
   if (!t) throw new WebhookError("webhook belum diatur (PUT /api/v1/webhook)");
   const id_event = idEvent();
   const body = JSON.stringify({ id_event, jenis: "webhook.uji", waktu: sekarang(), nomor_id: null, data: { pesan: "Event uji dari mesin ChatGerCep." }, ...(sandboxAktif() ? { mode: "sandbox" } : {}) });
-  return { ...(await kirimKe(t.url, dekripsi(t.rahasia), body)), id_event };
+  const dariRust = await kirimWebhookLangsungViaRust(t.url, body, { rahasiaTerenkripsi: t.rahasia });
+  return { ...(dariRust ?? (await kirimKe(t.url, dekripsi(t.rahasia), body))), id_event };
 }
 
 /** Kirim ulang event yang gagal (semua atau satu id_event). */

@@ -21,3 +21,4 @@ ml/data
 ml/latih.mjs
 ml/*.py
 tsconfig.tsbuildinfo
+rust-core/target

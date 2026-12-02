@@ -1,4 +1,5 @@
-import { alasanSpam, periksaSpam } from "@/lib/spam";
+import { alasanSpam } from "@/lib/spam";
+import { periksaSpamCepat } from "@/lib/spam-cepat";
 import { bacaJson, bukanKonteks, galat, ok, otorisasi } from "@/lib/mesin/api";
 
 /**
@@ -12,6 +13,6 @@ export async function POST(req: Request) {
   if (!("teks" in b)) return b;
   const teks = typeof b.data.teks === "string" ? b.data.teks : "";
   if (!teks.trim() || teks.length > 10_000) return galat("isian_tidak_sah", "`teks` wajib diisi (maks 10.000 karakter).", k.id, k.kepala);
-  const h = periksaSpam(teks);
+  const h = await periksaSpamCepat(teks);
   return ok({ spam: h.spam, skor: h.skor, alasan: h.spam ? alasanSpam(h) : null }, k);
 }

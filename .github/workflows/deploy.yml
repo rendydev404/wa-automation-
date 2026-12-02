@@ -39,6 +39,18 @@ jobs:
         with:
           node-version: 24
 
+      - name: Cache Cargo (rust-core)
+        uses: actions/cache@v4
+        with:
+          path: |
+            .cargo-cache/registry/index/
+            .cargo-cache/registry/cache/
+            .cargo-cache/git/db/
+            rust-core/target/
+          key: rust-bookworm-${{ hashFiles('rust-core/Cargo.lock', 'rust-core/Cargo.toml') }}
+          restore-keys: |
+            rust-bookworm-
+
       - name: Cache node_modules
         id: cache-nm
         uses: actions/cache@v4
@@ -58,6 +70,18 @@ jobs:
           restore-keys: |
             next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
             next-${{ runner.os }}-
+
+      - name: Uji & build rust-core (Debian Bookworm ABI = sama dengan image VPS)
+        run: |
+          mkdir -p .cargo-cache
+          docker run --rm \
+            -u "$(id -u):$(id -g)" \
+            -e CARGO_HOME=/w/.cargo-cache \
+            -v "$PWD":/w \
+            -w /w/rust-core \
+            rust:1-bookworm \
+            sh -ec "cargo test && cargo build --release"
+          node --no-warnings --import ./uji/loader.mjs uji/uji-rust-core.mjs
 
       - name: Build
         run: npm run build

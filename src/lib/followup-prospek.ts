@@ -1,6 +1,6 @@
 import "server-only";
 import { type Sql, db, getSetting, sekarang, setSetting } from "./db";
-import { bakukanTag, catatPakai, tanyaAi } from "./ai";
+import { buangTandaSistem, catatPakai, tanyaAi } from "./ai";
 import { formatWa, kirimSapaan } from "./bridge";
 import { TahanJalur, catatTerkirim, siapkanKiriman } from "./followup-jalur";
 import { ATURAN_LEWATI, GAYA_PESAN, type HasilSusun, ambilLewati } from "./followup-aman";
@@ -24,7 +24,7 @@ import { periksaJawaban } from "./pemeriksa";
 import { adaKode } from "./penjaga";
 import { riwayatUntukAi } from "./percakapan";
 import { PenggunaError } from "./pengguna";
-import { LURUH_MINAT_DTK, ambilNilai, minatEfektif } from "./prospek-def";
+import { LURUH_MINAT_DTK, minatEfektif } from "./prospek-def";
 import { WaError, infoSesi } from "./wa";
 
 /**
@@ -370,7 +370,7 @@ async function susunPesan(cs: Nomor, chat: ChatLead, tahap: Tahap, minat: number
         console.info(`[followup-prospek] AI melewati chat ${chat.id}: ${lewati}`);
         return { lewati };
       }
-      const teks = formatWa(ambilNilai(bakukanTag(hasil.teks)).teks.replace(/<\/?[a-z_]+[^>]*>/gi, "").replace(/^["'“”]+|["'“”]+$/g, "").trim());
+      const teks = formatWa(buangTandaSistem(hasil.teks).replace(/<\/?[a-z_]+[^>]*>/gi, "").replace(/^["'“”]+|["'“”]+$/g, "").trim());
       const salah = periksaFollowup(teks, tahap, panas);
       // Tawaran membantu ("aku bantu cek paketnya") memang inti follow-up, jadi pemeriksaan "janji" & gaya tidak dipakai;
       // yang diperiksa: angka/harga/tautan tak bersumber, mengaku manusia/pemilik, dan menyebut mesin AI.

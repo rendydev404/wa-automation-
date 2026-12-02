@@ -11,7 +11,8 @@ import { type Nomor, catatStat, catatTerhubung, nomorBySesi } from "./numbers";
 import { kontakDiabaikan, kontakSaatTerhubung } from "./kontak";
 import { catatPesan, chatDipercaya, posisiPercakapan, riwayatUntukAi, tandaiBeli, tandaiMinat, tandaiProspek, tandaiSpam } from "./percakapan";
 import { buangSalamUlang } from "./gaya";
-import { alasanSpam, periksaSpam } from "./spam";
+import { alasanSpam } from "./spam";
+import { periksaSpamCepat } from "./spam-cepat";
 import { type Penilaian, PELUANG_AUDIT, catatAudit, catatPengalaman, hitung, layakDicek, nilaiPesan, setelanMl, yakinLewati } from "./prospek";
 import { BATAS_STRIKE, BISU_BOT_DTK, BOT_BERUNTUN, BOT_CEPAT_MS, STATUS, type StatusChat, ULANG_BERUNTUN, adaKataMinat, berulang, buangTandaSistem, gema, idMinat, minatEfektif, penutupSaja } from "./prospek-def";
 import { skala } from "./skala-waktu";
@@ -1149,7 +1150,7 @@ export async function tanganiEvent(ev: EventWa): Promise<void> {
 
   // Promosi judi yang jelas: tidak diantrekan (tanpa memanggil AI), kecuali chat ini sudah dipercaya pemilik.
   if (nomor.saring_spam && fiturBoleh("spam") && ev.teks) {
-    const h = periksaSpam(ev.teks);
+    const h = await periksaSpamCepat(ev.teks);
     // Balasan manusia yang masih antre ditulis harus ikut terbaca; gagal membaca = anggap dipercaya (jangan menyaring).
     if (h.spam && !(await st.tulis.then(() => chatDipercaya(kunci)).catch(() => true))) {
       console.info(`[bridge] pesan tidak dibalas, spam judi (skor ${h.skor}: ${h.sinyal.join(", ")}) sesi=${sesi}`);

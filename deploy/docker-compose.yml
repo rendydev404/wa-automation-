@@ -13,9 +13,38 @@
 name: wa-automation
 
 services:
+  rust_core:
+    # Layanan pendamping Rust (Opsi 2 Hybrid): inferensi ONNX + tokenizer, kNN, anti-spam DFA, & webhook outbox.
+    # Memakai image dasar yang sama persis dengan `app` (tanpa pull image tambahan di VPS).
+    image: node:24-bookworm-slim@sha256:c86ecead9e55a5210ac1727de38a4ca840bf03dcaf34dc9749addbf383b1920c
+    user: "1001:1001"
+    working_dir: /app
+    command: ["/app/rust_core/cg-core"]
+    restart: unless-stopped
+    stop_grace_period: 10s
+    network_mode: host
+    env_file: .env
+    environment:
+      RUST_CORE_BIND: "127.0.0.1:${RUST_CORE_PORT:-8790}"
+      CG_ROOT_DIR: /app
+    volumes:
+      - ./aktif:/app:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:'+(process.env.RUST_CORE_PORT||8790)+'/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 4s
+      start_period: 10s
+      retries: 3
+    mem_limit: 256m
+    logging:
+      driver: journald
+      options: { tag: wa-rust-core }
+
   app:
     # Dikunci per digest: image runtime tidak pernah berubah diam-diam di antara deploy.
     image: node:24-bookworm-slim@sha256:c86ecead9e55a5210ac1727de38a4ca840bf03dcaf34dc9749addbf383b1920c
+    depends_on:
+      - rust_core
     user: "1001:1001" # pemilik berkas rilis & volume /data (bukan root)
     working_dir: /app
     command: ["node", "server.js"]
@@ -37,6 +66,7 @@ services:
       DATA_DIR: /data
       HERMES_API_URL: http://127.0.0.1:8644
       HERMES_PROFILE: cs
+      RUST_CORE_URL: "http://127.0.0.1:${RUST_CORE_PORT:-8790}"
       MAKS_NOMOR: "${MAKS_NOMOR:-250}"
       # Heap V8 dibatasi di bawah mem_limit supaya GC bekerja sebelum container dibunuh kernel.
       NODE_OPTIONS: --max-old-space-size=1536
