@@ -26,6 +26,7 @@ process.env.WA_SKALA_WAKTU ??= "0.2";
 const SKALA = Number(process.env.WA_SKALA_WAKTU) > 0 && Number(process.env.WA_SKALA_WAKTU) < 1 ? Number(process.env.WA_SKALA_WAKTU) : 1;
 const w = (ms) => Math.max(1, Math.round(ms * SKALA));
 process.env.AI_JEDA_ULANG_MS = `${w(300)},${w(600)}`;
+process.env.AI_TERTUNDA_CEK_MS = "1000"; // pemeriksa balasan tertunda (dikali WA_SKALA_WAKTU oleh jembatan)
 process.env.ML_PELUANG_AUDIT = "0"; // audit acak penyaring prospek dimatikan supaya uji pasti
 const lib = (f) => import(pathToFileURL(path.join(akar, f)).href);
 const tidur = (ms) => new Promise((r) => setTimeout(r, w(ms)));
@@ -1625,19 +1626,79 @@ await cek("AI gagal sekali: pesan dicoba lagi lalu terjawab sekali", async () =>
   hermes.gagal = false;
 });
 
-await cek("AI terus gagal: dicoba 2x lagi lalu menyerah, tidak ada pesan terkirim", async () => {
+const tertunda = async (sesi, chat) => (await bridge.tulisTuntas(), (await sql`SELECT teks, sejak FROM ai_tertunda WHERE kunci = ${kunciChat(sesi, chat)}`)[0] ?? null);
+
+await cek("AI terus gagal: 3 percobaan, pesan disimpan sebagai tertunda lalu dibalas sekali begitu AI pulih", async () => {
   const P = "555000503@lid";
   hermes.gagal = true;
   const g0 = (await stat(A.id)).gagal;
   const k0 = sA.terkirim.length;
   tiba(sA, pesan(P, "halo?"));
   await tunggu(async () => (await stat(A.id)).gagal === g0 + 3, 8000);
-  await tidur(1200);
-  assert.equal((await stat(A.id)).gagal, g0 + 3, "berhenti setelah 3 percobaan");
-  hermes.gagal = false;
+  await tunggu(() => tertunda(A.sesi, P), 3000, "baris ai_tertunda");
+  assert.deepEqual((await tertunda(A.sesi, P)).teks, ["halo?"]);
+  const n0 = hermes.panggilan.length;
+  await tidur(1500); // pemeriksa berkala mencobanya beberapa kali selama AI masih gagal
+  assert.ok(hermes.panggilan.length > n0, "dicoba lagi oleh pemeriksa berkala");
+  assert.equal((await stat(A.id)).gagal, g0 + 3, "percobaan pemeriksa tidak dihitung galat berulang");
   assert.equal(sA.terkirim.length, k0);
   assert.match(JSON.parse(await getSetting("galat_terakhir")).pesan, /HTTP 500/);
   assert.match(JSON.parse((await sql`SELECT nilai FROM settings WHERE kunci = 'galat_terakhir'`)[0].nilai).pesan, /HTTP 500/);
+  hermes.gagal = false;
+  await tunggu(() => sA.terkirim.length === k0 + 1, 4000, "balasan setelah AI pulih");
+  assert.equal(sA.terkirim.at(-1).jid, P);
+  assert.match(sA.terkirim.at(-1).isi.text, /halo\?/);
+  await tunggu(async () => !(await tertunda(A.sesi, P)), 2000, "baris tertunda terhapus");
+  await tidur(800);
+  assert.equal(sA.terkirim.length, k0 + 1, "tidak terkirim dua kali");
+});
+
+await cek("tertunda: AI pulih lewat chat lain -> semua chat tertunda dilepas bergiliran", async () => {
+  const [P, Q, R] = ["555000511@lid", "555000512@lid", "555000513@lid"];
+  hermes.gagal = true;
+  tiba(sA, pesan(P, "stok ada?"));
+  tiba(sA, pesan(Q, "buka jam berapa?"));
+  await tunggu(async () => (await tertunda(A.sesi, P)) && (await tertunda(A.sesi, Q)), 8000, "dua chat tertunda");
+  const k0 = sA.terkirim.length;
+  hermes.gagal = false;
+  tiba(sA, pesan(R, "halo kak")); // chat baru yang langsung terjawab = tanda AI pulih
+  await tunggu(() => [P, Q, R].every((j) => sA.terkirim.slice(k0).some((t) => t.jid === j)), 6000, "ketiganya dibalas");
+  await tunggu(async () => !(await tertunda(A.sesi, P)) && !(await tertunda(A.sesi, Q)), 2000);
+});
+
+await cek("tertunda: pemilik membalas dari HP selama gangguan -> tidak dibalas AI saat pulih", async () => {
+  const P = "555000514@lid";
+  hermes.gagal = true;
+  tiba(sA, pesan(P, "kirim ke luar kota bisa?"));
+  await tunggu(() => tertunda(A.sesi, P), 8000, "tertunda");
+  tiba(sA, pesan(P, "bisa kak, ongkir menyesuaikan", { dariSaya: true }));
+  await tunggu(async () => !(await tertunda(A.sesi, P)), 2000, "tertunda dihapus");
+  const k0 = sA.terkirim.length;
+  hermes.gagal = false;
+  await tidur(1500);
+  assert.equal(sA.terkirim.filter((t, i) => i >= k0 && t.jid === P).length, 0);
+});
+
+await cek("tertunda dari sebelum restart: dimuat dari database, dijawab dengan permintaan maaf; yang sudah dibalas / >12 jam dibuang", async () => {
+  const [P, Q, R] = ["555000515@lid", "555000516@lid", "555000517@lid"];
+  const st = globalThis.__waBridge;
+  const sejak = kini() - 3600;
+  // Q sudah dibalas pemilik selagi app mati (tercatat di histori sesudah waktu gagal).
+  tiba(sA, pesan(Q, "halo", { waktu: kini() - 7200 })); // terlambat: hanya tercatat
+  await tunggu(async () => (await bridge.tulisTuntas(), (await sql`SELECT 1 FROM percakapan WHERE kunci = ${kunciChat(A.sesi, Q)}`).length), 3000, "histori Q");
+  await sql`INSERT INTO pesan_chat (percakapan_id, peran, teks, waktu) SELECT id, 2, 'sudah saya balas', ${kini() - 60} FROM percakapan WHERE kunci = ${kunciChat(A.sesi, Q)}`;
+  for (const [j, t] of [[P, sejak], [Q, sejak], [R, kini() - 13 * 3600]])
+    await sql`INSERT INTO ai_tertunda (kunci, number_id, sesi, alamat, teks, sejak) VALUES (${kunciChat(A.sesi, j)}, ${A.id}, ${A.sesi}, ${j}, ${sql.json(["ada promo?"])}, ${t})`;
+  st.tertundaDimuat = false;
+  const k0 = sA.terkirim.length;
+  const n0 = hermes.panggilan.length;
+  await bridge.periksaTertunda();
+  await tunggu(() => sA.terkirim.slice(k0).some((t) => t.jid === P), 4000, "P dibalas");
+  const p = hermes.panggilan.slice(n0).find((x) => x.pesan.includes("ada promo?"));
+  assert.match(p.sistem, /terlambat sekitar 1 jam/);
+  await tunggu(async () => (await bridge.tulisTuntas(), (await sql`SELECT count(*)::int n FROM ai_tertunda`)[0].n === 0), 4000, "semua tertunda tuntas");
+  await tidur(800);
+  assert.ok(!sA.terkirim.slice(k0).some((t) => t.jid === Q || t.jid === R), "Q (sudah dibalas) & R (kedaluwarsa) tidak dibalas");
 });
 
 await cek("WhatsApp gagal mengirim: tercatat sebagai galat", async () => {

@@ -999,6 +999,19 @@ const MIGRASI: string[] = [
   );
   CREATE INDEX email_kampanye_user_idx ON email_kampanye (user_id);
   `,
+  // v42: pesan yang tetap gagal dijawab AI (penyedia AI gangguan) disimpan dan dibalas otomatis begitu AI pulih
+  //   (bridge.ts, "tertunda"). Di database supaya tidak hilang saat app di-restart, mis. untuk mengganti kunci AI.
+  `
+  CREATE TABLE ai_tertunda (
+    kunci      text PRIMARY KEY,
+    number_id  integer NOT NULL REFERENCES numbers(id) ON DELETE CASCADE,
+    sesi       text NOT NULL,
+    alamat     text NOT NULL,
+    teks       jsonb NOT NULL,
+    sejak      bigint NOT NULL
+  );
+  CREATE INDEX ai_tertunda_nomor_idx ON ai_tertunda (number_id);
+  `,
 ];
 
 const KUNCI_MIGRASI = 7272740001;

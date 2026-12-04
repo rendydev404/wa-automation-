@@ -21,7 +21,7 @@ import { CATATAN_KODE_DIBLOKIR, TOLAK_KODE, adaKode } from "./penjaga";
 import { sttTerkonfigurasi, transkripsi } from "./stt";
 import type { Foto } from "./types";
 import type { WAMessage } from "baileys";
-import { type EventWa, type TemplatKirim, digitWa, kirimGambar, kirimTemplat, kirimTeks, mengetik, mengetikLagi, padaEvent, tandaiDibaca } from "./wa";
+import { type EventWa, type TemplatKirim, digitWa, infoSesi, kirimGambar, kirimTemplat, kirimTeks, mengetik, mengetikLagi, padaEvent, tandaiDibaca } from "./wa";
 import { botBoleh, fiturBoleh, lawanNomorUji, sandboxAktif, verifikasiNomorUjiKePusat } from "./mesin/lisensi";
 import { POLA_PESAN_UJI } from "./api-def";
 
@@ -105,6 +105,16 @@ const MAKS_FOTO_GILIRAN = 3;
 const JEDA_ULANG_AI_MS = ((d) => (d.length ? d : [15_000, 45_000]))(
   (process.env.AI_JEDA_ULANG_MS ?? "").split(",").map(Number).filter((n) => Number.isFinite(n) && n > 0)
 );
+/**
+ * Setelah percobaan ulang itu habis, pesan tidak ditinggal: disimpan (tabel ai_tertunda) dan dibalas otomatis begitu
+ * AI pulih, paling lama selama TERTUNDA_MAKS_DTK sejak gagal (env AI_TERTUNDA_MAKS_JAM). Tiap CEK_TERTUNDA_MS satu chat
+ * tertunda dicoba (pemeriksa AI sudah pulih); begitu ada jawaban AI yang berhasil, sisanya dilepas berjarak
+ * JARAK_LEPAS_MS supaya penyedia AI tidak langsung dibanjiri.
+ */
+const TERTUNDA_MAKS_DTK = (Number(process.env.AI_TERTUNDA_MAKS_JAM) > 0 ? Number(process.env.AI_TERTUNDA_MAKS_JAM) : 12) * 3600;
+const CEK_TERTUNDA_MS = Number(process.env.AI_TERTUNDA_CEK_MS) > 0 ? Number(process.env.AI_TERTUNDA_CEK_MS) : 60_000;
+const JARAK_LEPAS_MS = 4_000;
+const CATATAN_TELAT = "Pesan pelanggan ini baru bisa kamu jawab sekarang";
 
 interface BarisChat {
   sesi_ke: number;
@@ -161,6 +171,8 @@ interface Antrean {
   ulangAi: number;
   /** >0: giliran berikutnya adalah percobaan ulang setelah AI gagal, dijadwalkan sejauh ini. */
   jedaUlangMs: number;
+  /** >0 (detik epoch): pesan yang menunggu sudah menyerah dijawab AI sejak saat ini; dibalas saat AI pulih (ai_tertunda). */
+  tertundaSejak: number;
   /** Pemilik pernah membalas chat ini atau menandainya bukan spam: penyaring prospek tidak berlaku. */
   dikenal: boolean;
   /** Balasan terakhir yang kita kirim & kapan (ms); 0 = pesan masuk sesudahnya sudah diukur detektor bot. */
@@ -193,6 +205,9 @@ interface Keadaan {
   tungguMs?: number;
   /** Follow-up CS ChatGerCep (followup.ts) memasang dirinya di sini; null = fitur tidak dimuat. */
   kaitCs?: KaitCs | null;
+  /** Chat tertunda dari database (sisa sebelum restart) sudah dimuat ke antrean; pemeriksanya berjalan berkala. */
+  tertundaDimuat?: boolean;
+  detakTertunda?: ReturnType<typeof setInterval>;
 }
 
 /**
@@ -608,6 +623,8 @@ async function proses(kunci: string): Promise<void> {
         // yang belum ia lihat, jadi sisanya dibaca terpisah supaya angka yang pernah disebut di chat tetap sah).
         const sumber = [sistem, isiPesan, ...(lengkap ? [] : await riwayatUntukAi(kunci, { sesiBaru: false, tertunda, lengkap: true }))].join("\n");
         const hasil = await tanyaAiTerjaga({ sessionId: `wa-${kunci.slice(0, 24)}-${sesi}`, sistem, pesan: isiPesan, gambar, paksa: { penyedia: ai.penyedia }, cadanganHermes: ai.cadanganHermes }, sumber, { saringSpam, katalog: katalog.length > 0, gaya: true, nilai: mintaNilai });
+        // AI menjawab lagi: chat lain yang tertunda selama gangguan dilepas bergiliran.
+        aiPulih();
         const modeCek = a.modeCek;
         const audit = a.audit;
         a.modeCek = false;
@@ -690,15 +707,25 @@ async function proses(kunci: string): Promise<void> {
         } else jawaban = buangSalamUlang(formatWa(mentah), posisi);
         if (!jawaban) throw new Error("AI mengirim jawaban kosong");
       } catch (e) {
-        galat(a, e);
+        // Chat yang sudah tertunda dicoba ulang tiap menit selama AI gangguan: tidak dihitung galat berulang kali.
+        if (!a.tertundaSejak) galat(a, e);
         // Pesan dikembalikan ke antrean dan dicoba lagi, kecuali manusia sudah mengambil alih selagi menunggu.
-        if (a.generasi === generasi && !sedangDijeda(a) && a.ulangAi < JEDA_ULANG_AI_MS.length) {
-          a.jedaUlangMs = JEDA_ULANG_AI_MS[a.ulangAi];
-          a.ulangAi += 1;
+        const masihMilikAi = a.generasi === generasi && !sedangDijeda(a);
+        if (masihMilikAi) {
           a.teks.unshift(...asli);
           a.foto.unshift(...pemuatFoto);
           if (a.foto.length > MAKS_FOTO_GILIRAN) a.foto.splice(0, a.foto.length - MAKS_FOTO_GILIRAN);
+        }
+        if (masihMilikAi && !a.tertundaSejak && a.ulangAi < JEDA_ULANG_AI_MS.length) {
+          a.jedaUlangMs = JEDA_ULANG_AI_MS[a.ulangAi];
+          a.ulangAi += 1;
           console.warn(`[bridge] AI gagal menjawab sesi=${a.sesi}, dicoba lagi dalam ${a.jedaUlangMs / 1000} dtk`);
+        } else if (masihMilikAi) {
+          // Percobaan ulang habis (penyedia AI gangguan): simpan, lalu dibalas otomatis begitu AI pulih.
+          a.ulangAi = 0;
+          const baru = !a.tertundaSejak;
+          tunda(kunci, a);
+          if (baru) console.error(`[bridge] AI gagal menjawab sesi=${a.sesi}, pesan disimpan dan dibalas otomatis saat AI pulih`);
         } else {
           a.ulangAi = 0;
           console.error(`[bridge] AI gagal menjawab sesi=${a.sesi}, pesan tidak dibalas`);
@@ -749,8 +776,12 @@ async function proses(kunci: string): Promise<void> {
     // Masa tunggu setelah chat dibuka dihitung dari saat dibuka, bukan dari selesainya AI berpikir.
     const ulang = a.jedaUlangMs;
     a.jedaUlangMs = 0;
+    // Tertunda yang kini tuntas (dijawab, atau sengaja tidak dijawab: bot mati, kuota habis, spam): hapus simpanannya.
+    if (a.tertundaSejak && !a.teks.length && !a.siap) selesaiTunda(kunci, a);
+    // Masih tertunda (AI belum pulih): tidak dijadwalkan di sini; pemeriksa berkala yang mencobanya lagi.
+    const menungguPulih = a.tertundaSejak > 0 && !ulang;
     // Chat sedang dijeda: paling cepat setelah jedanya habis, lalu manusia masih diberi `tunggu` seperti biasa.
-    if (a.teks.length || a.siap)
+    if ((a.teks.length || a.siap) && !menungguPulih)
       jadwalkan(kunci, a, ulang || sisaJedaMs(a) + (a.dibukaManusia ? Math.max(skala(1_000), a.dibacaPada + a.tungguBacaMs - Date.now()) : a.tungguMs));
   }
 }
@@ -802,6 +833,7 @@ async function antreanUntuk(kunci: string, numberId: number, sesi: string, alama
     kueriLalu: "",
     ulangAi: 0,
     jedaUlangMs: 0,
+    tertundaSejak: 0,
     dikenal,
     balasanAkhir: null,
     kirimAkhirMs: 0,
@@ -1125,6 +1157,7 @@ export async function tanganiEvent(ev: EventWa): Promise<void> {
     a.dibukaManusia = false;
     a.modeCek = false;
     a.audit = false;
+    if (a.tertundaSejak) selesaiTunda(kunci, a); // pemilik sudah membalas sendiri: tidak dibalas AI saat pulih
     a.aktifSampai = Date.now() + Math.max(600_000, nomor.jeda_detik * 1000);
     // AI tetap nyambung saat nanti melanjutkan: balasan ini tercatat di histori dan ikut dibaca (riwayatUntukAi).
     return;
@@ -1216,6 +1249,134 @@ export async function tanganiEvent(ev: EventWa): Promise<void> {
 
 // Didaftarkan saat modul dimuat (lihat src/instrumentation.ts).
 padaEvent(tanganiEvent);
+
+// ---------- Balasan tertunda: pesan yang gagal dijawab saat AI gangguan, dibalas begitu AI pulih ----------
+
+/** Simpan (atau perbarui) pesan yang menunggu di chat ini sebagai tertunda; waktu "sejak" tetap dari kegagalan pertama. */
+function tunda(kunci: string, a: Antrean): void {
+  if (!a.tertundaSejak) a.tertundaSejak = sekarang();
+  const baris = { kunci, numberId: a.numberId, sesi: a.sesi, alamat: a.alamat, teks: [...a.teks], sejak: a.tertundaSejak };
+  tulisLatar(async () => {
+    const sql = await db();
+    await sql`
+      INSERT INTO ai_tertunda (kunci, number_id, sesi, alamat, teks, sejak)
+      VALUES (${baris.kunci}, ${baris.numberId}, ${baris.sesi}, ${baris.alamat}, ${sql.json(baris.teks)}, ${baris.sejak})
+      ON CONFLICT (kunci) DO UPDATE SET alamat = EXCLUDED.alamat, teks = EXCLUDED.teks`;
+  });
+}
+
+function selesaiTunda(kunci: string, a: Antrean): void {
+  a.tertundaSejak = 0;
+  tulisLatar(async () => {
+    const sql = await db();
+    await sql`DELETE FROM ai_tertunda WHERE kunci = ${kunci}`;
+  });
+}
+
+/** Tertunda yang tidak akan dibalas AI (kedaluwarsa / sudah dibalas pemilik): antreannya dikosongkan. */
+function buangTertunda(kunci: string, a: Antrean, alasan: string): void {
+  console.info(`[bridge] balasan tertunda dibatalkan (${alasan}) sesi=${a.sesi}`);
+  a.teks.length = 0;
+  a.foto.length = 0;
+  a.suara.clear();
+  a.kutip = null;
+  selesaiTunda(kunci, a);
+}
+
+const lamaTeks = (dtk: number): string => (dtk < 3600 ? `${Math.max(1, Math.round(dtk / 60))} menit` : `${Math.round(dtk / 3600)} jam`);
+
+/**
+ * Coba jawab satu chat tertunda setelah `ms`. Timer dipasang segera (chat yang sama tidak dilepas dua kali); saat
+ * jalan, chat yang sudah dibalas sejak gagal (pemilik dari HP, termasuk selagi app mati) tidak dibalas lagi.
+ */
+function lepaskan(kunci: string, a: Antrean, ms: number): void {
+  if (a.timer) clearTimeout(a.timer);
+  a.timer = setTimeout(() => {
+    void (async () => {
+      a.timer = null;
+      if (!a.tertundaSejak || a.sedangProses) return;
+      const sejak = a.tertundaSejak;
+      try {
+        await st.tulis;
+        const sql = await db();
+        const [r] = await sql<{ ada: boolean }[]>`
+          SELECT EXISTS (
+            SELECT 1 FROM percakapan p JOIN pesan_chat m ON m.percakapan_id = p.id
+             WHERE p.kunci = ${kunci} AND m.peran > 0 AND m.waktu >= ${sejak}) AS ada`;
+        if (r?.ada) return buangTertunda(kunci, a, "sudah dibalas sejak gagal");
+      } catch {
+        return; // database tak terjangkau: dicoba lagi oleh pemeriksa berkala
+      }
+      const telat = sekarang() - sejak;
+      if (telat >= 300)
+        catat(
+          a,
+          `${CATATAN_TELAT}, terlambat sekitar ${lamaTeks(telat)}, karena sistem sempat gangguan. Awali jawabanmu dengan permintaan maaf singkat atas keterlambatan (tanpa membahas detail teknis), lalu jawab seperti biasa.`
+        );
+      await proses(kunci);
+    })();
+  }, ms);
+}
+
+/** Muat tertunda yang tersisa di database (sebelum restart) ke antrean. false = database belum siap. */
+async function muatTertunda(): Promise<boolean> {
+  try {
+    await st.tulis;
+    const sql = await db();
+    const baris = await sql<{ kunci: string; number_id: number; sesi: string; alamat: string; teks: string[]; sejak: number }[]>`
+      SELECT kunci, number_id, sesi, alamat, teks, sejak FROM ai_tertunda ORDER BY sejak LIMIT 500`;
+    for (const b of baris) {
+      const a = await antreanUntuk(b.kunci, b.number_id, b.sesi, b.alamat);
+      if (a.tertundaSejak) continue;
+      // Transkrip pesan suara yang belum selesai sebelum restart sudah hilang dari memori.
+      a.teks.unshift(...b.teks.map((t) => t.replace(PENANDA_SUARA, "[Pelanggan mengirim pesan suara yang gagal diputar. Minta dengan sopan agar ia mengetik pesannya.]")));
+      a.tertundaSejak = Number(b.sejak);
+    }
+    st.tertundaDimuat = true;
+    if (baris.length) console.info(`[bridge] ${baris.length} chat tertunda dimuat, dibalas saat AI pulih`);
+    return true;
+  } catch (e) {
+    console.warn(`[bridge] chat tertunda belum bisa dimuat: ${e instanceof Error ? e.message : e}`);
+    return false;
+  }
+}
+
+/** Chat tertunda yang siap dicoba: nomornya tersambung dan tidak sedang diproses/dijadwalkan. */
+const siapDilepas = (a: Antrean): boolean => a.tertundaSejak > 0 && !a.sedangProses && !a.timer && a.teks.length > 0 && infoSesi(a.sesi).status === "WORKING";
+
+/**
+ * Pemeriksa berkala (tiap CEK_TERTUNDA_MS): rapikan tertunda yang kedaluwarsa/kosong, lalu coba SATU chat (yang paling
+ * lama menunggu). Bila AI sudah pulih, jawaban chat itu memicu aiPulih() yang melepas sisanya. Diekspor untuk uji.
+ */
+export async function periksaTertunda(): Promise<void> {
+  if (!st.tertundaDimuat && !(await muatTertunda())) return;
+  const t = sekarang();
+  let calon: [string, Antrean] | null = null;
+  for (const [k, a] of st.antre) {
+    if (!a.tertundaSejak || a.sedangProses) continue;
+    if (!a.teks.length && !a.siap) {
+      selesaiTunda(k, a);
+      continue;
+    }
+    if (t - a.tertundaSejak > TERTUNDA_MAKS_DTK) {
+      buangTertunda(k, a, `lewat ${TERTUNDA_MAKS_DTK / 3600} jam`);
+      continue;
+    }
+    if (siapDilepas(a) && (!calon || a.tertundaSejak < calon[1].tertundaSejak)) calon = [k, a];
+  }
+  if (calon) lepaskan(calon[0], calon[1], 0);
+}
+
+/** AI baru saja menjawab: lepas semua chat tertunda bergiliran (berjarak JARAK_LEPAS_MS). Tanpa I/O bila tidak ada. */
+function aiPulih(): void {
+  if (!st.tertundaDimuat) return;
+  let n = 0;
+  for (const [k, a] of st.antre) if (siapDilepas(a)) lepaskan(k, a, skala(JARAK_LEPAS_MS) * ++n);
+  if (n) console.info(`[bridge] AI pulih: ${n} chat tertunda dibalas bergiliran`);
+}
+
+st.detakTertunda ??= setInterval(() => void periksaTertunda().catch(() => {}), skala(CEK_TERTUNDA_MS));
+st.detakTertunda.unref?.();
 
 /** Buang antrean di memori yang sudah lama diam (keadaannya sudah tersimpan di database). */
 function rapikanAntrean(): void {
