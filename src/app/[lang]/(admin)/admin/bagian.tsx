@@ -1,6 +1,6 @@
 import Link from "next/link";
 import LinkNiat from "@/components/link-niat";
-import { AlertTriangle, ArrowDown, Bot, CheckCircle2, ChevronRight, Info, Package, ShieldCheck, Sparkles, Ticket, UserPlus, Wallet } from "lucide-react";
+import { AlertTriangle, ArrowDown, Bot, CheckCircle2, ChevronRight, Info, Package, Repeat, ShieldCheck, Sparkles, Ticket, UserPlus, Wallet } from "lucide-react";
 import { angka, tanggal, waktuSingkatWib } from "@/lib/format";
 import { type FilterPengguna, daftarLog, daftarPengguna, hitungPaketPengguna, hitungPengguna } from "@/lib/pengguna";
 import { SaringPaket } from "./pengguna/saring-paket";
@@ -33,6 +33,7 @@ import { labelPeran, staf } from "@/lib/peran";
 const FILTER: { nilai: FilterPengguna; label: string }[] = [
   { nilai: "semua", label: "Semua" },
   { nilai: "aktif", label: "Aktif" },
+  { nilai: "reorder", label: "Re-order" },
   { nilai: "diblokir", label: "Diblokir" },
   { nilai: "admin", label: "Staf" },
 ];
@@ -492,6 +493,14 @@ export async function TabelPengguna({ searchParams }: { searchParams: Promise<Re
                     {u.status === "aktif" ? "Aktif" : "Diblokir"}
                   </span>
                   {u.paket_nama && <LencanaPaket tingkat={tingkatPaket(u.paket_kode, u.paket_nama)} nama={u.paket_nama} ukuran="sm" />}
+                  {u.jumlah_order >= 2 ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2 py-0.5 font-semibold text-accent tabular-nums">
+                      <Repeat className="size-3 shrink-0" aria-hidden />
+                      Re-order {u.jumlah_order - 1}x ({u.jumlah_order}x order)
+                    </span>
+                  ) : u.jumlah_order === 1 ? (
+                    <span className="rounded-full bg-subtle px-2 py-0.5 font-medium text-muted tabular-nums">1x order</span>
+                  ) : null}
                   <span className="tabular-nums">
                     {u.jumlah_nomor} / {staf(u.peran) ? "∞" : (u.kuota_nomor ?? "bawaan")} nomor
                   </span>
@@ -506,12 +515,13 @@ export async function TabelPengguna({ searchParams }: { searchParams: Promise<Re
         {daftar.length === 0 && <li className="px-4 py-10 text-center text-muted">Tidak ada pengguna yang cocok.</li>}
       </ul>
       <div className="hidden overflow-x-auto sm:block">
-        <table className="w-full min-w-[760px] text-left text-[13px]">
+        <table className="w-full min-w-[820px] text-left text-[13px]">
           <thead className="bg-subtle/60 text-[11.5px] font-semibold tracking-wide text-muted uppercase">
             <tr>
               <th className="px-5 py-3">Pengguna</th>
               <th className="px-3 py-3">Status</th>
               <th className="px-3 py-3">Paket</th>
+              <th className="px-3 py-3">Order</th>
               <th className="px-3 py-3 text-right">Nomor</th>
               <th className="px-3 py-3">Login terakhir</th>
               <th className="px-5 py-3 text-right">Aksi</th>
@@ -552,6 +562,33 @@ export async function TabelPengguna({ searchParams }: { searchParams: Promise<Re
                     <span className="text-[12px] text-faint">{staf(u.peran) ? "—" : "Gratis"}</span>
                   )}
                 </td>
+                <td className="px-3 py-3">
+                  {u.jumlah_order >= 2 ? (
+                    <Link
+                      href={`/admin/transaksi?q=${u.id}&s=lunas`}
+                      prefetch={false}
+                      data-analitik="Lihat transaksi pengguna"
+                      className="inline-flex flex-col items-start gap-0.5 transition-opacity hover:opacity-80"
+                    >
+                      <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-0.5 text-[11.5px] font-semibold whitespace-nowrap text-accent tabular-nums">
+                        <Repeat className="size-3 shrink-0" aria-hidden />
+                        Re-order {u.jumlah_order - 1}x
+                      </span>
+                      <span className="pl-1 text-[11px] whitespace-nowrap text-muted tabular-nums">Total {u.jumlah_order}x order</span>
+                    </Link>
+                  ) : u.jumlah_order === 1 ? (
+                    <Link
+                      href={`/admin/transaksi?q=${u.id}&s=lunas`}
+                      prefetch={false}
+                      data-analitik="Lihat transaksi pengguna"
+                      className="inline-flex items-center rounded-full bg-subtle px-2.5 py-0.5 text-[11.5px] font-medium whitespace-nowrap text-muted tabular-nums transition-colors hover:text-fg"
+                    >
+                      1x order
+                    </Link>
+                  ) : (
+                    <span className="text-[12px] text-faint">—</span>
+                  )}
+                </td>
                 <td className="px-3 py-3 text-right tabular-nums">
                   {u.jumlah_nomor}
                   <span className="text-muted"> / {staf(u.peran) ? "∞" : (u.kuota_nomor ?? "bawaan")}</span>
@@ -575,7 +612,7 @@ export async function TabelPengguna({ searchParams }: { searchParams: Promise<Re
             ))}
             {daftar.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-5 py-10 text-center text-muted">
+                <td colSpan={7} className="px-5 py-10 text-center text-muted">
                   Tidak ada pengguna yang cocok.
                 </td>
               </tr>

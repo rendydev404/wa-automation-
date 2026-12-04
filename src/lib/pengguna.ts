@@ -2,6 +2,7 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import type { PenyediaAkun } from "./ai";
 import { db, sekarang } from "./db";
+import { MIN_TUNAI } from "./kpi";
 import { segarkanAiAkun, segarkanKuota, sisaKuotaAi } from "./langganan";
 import { kirimNotif } from "./notifikasi";
 import { aktifkanBotSiap, segarkanNomor } from "./numbers";
@@ -31,6 +32,8 @@ export interface BarisPengguna {
   paket_nama: string | null;
   paket_kode: string | null;
   paket_sampai: number | null;
+  /** Jumlah transaksi lunas bernilai >= MIN_TUNAI (paid order). >= 2 berarti sudah re-order (jumlah_order - 1 kali). */
+  jumlah_order: number;
 }
 
 /**
@@ -44,6 +47,33 @@ const PAKET_AKTIF = (sql: Awaited<ReturnType<typeof db>>, kini: number) => sql`
      WHERE l.user_id = u.id AND l.sampai > ${kini}
      ORDER BY l.sampai DESC, l.id DESC LIMIT 1
   ) pk ON true`;
+
+/** Jumlah transaksi lunas berbayar per akun lewat transaksi_user_idx (LATERAL untuk satu halaman, tanpa N+1). */
+const ORDER_LATERAL = (sql: Awaited<ReturnType<typeof db>>) => sql`
+  LEFT JOIN LATERAL (
+    SELECT COUNT(*)::int AS jumlah_order
+      FROM transaksi t
+     WHERE t.user_id = u.id AND t.status = 'lunas' AND t.jumlah >= ${MIN_TUNAI}
+  ) ord ON true`;
+
+/** Agregasi jumlah transaksi lunas berbayar per akun dalam satu pemindaian (untuk hitung tab & saring re-order). */
+const ORDER_AGREGAT = (sql: Awaited<ReturnType<typeof db>>, hanyaReorder = false) =>
+  hanyaReorder
+    ? sql`
+        JOIN (
+          SELECT user_id, COUNT(*)::int AS jumlah_order
+            FROM transaksi
+           WHERE status = 'lunas' AND jumlah >= ${MIN_TUNAI}
+           GROUP BY user_id
+          HAVING COUNT(*) >= 2
+        ) ord ON ord.user_id = u.id`
+    : sql`
+        LEFT JOIN (
+          SELECT user_id, COUNT(*)::int AS jumlah_order
+            FROM transaksi
+           WHERE status = 'lunas' AND jumlah >= ${MIN_TUNAI}
+           GROUP BY user_id
+        ) ord ON ord.user_id = u.id`;
 
 /** Penanda password_hash akun tanpa password (dibuat lewat Google): bukan format scrypt, jadi tidak pernah cocok. */
 export const TANPA_PASSWORD = "!google";
@@ -102,7 +132,7 @@ export async function akunGoogle(g: { sub: string; email: string; nama: string }
 
 // ---------- Daftar & ringkasan untuk admin ----------
 
-export type FilterPengguna = "semua" | "aktif" | "diblokir" | "admin";
+export type FilterPengguna = "semua" | "aktif" | "reorder" | "diblokir" | "admin";
 
 /**
  * Saring paket: "" = semua, "g" = gratis (akun biasa tanpa langganan aktif), "b" = berbayar (langganan aktif apa pun),
@@ -138,13 +168,15 @@ export async function daftarPengguna(opsi: { cari?: string; filter?: FilterPengg
   const baris = await sql<BarisPengguna[]>`
     SELECT u.id, u.email, u.nama, u.peran, u.status, u.alasan_blokir, u.kuota_nomor, u.ai_penyedia, u.login_terakhir, u.created_at,
            u.password_hash NOT LIKE '!%' AS punya_password, u.google_sub IS NOT NULL AS google,
-           COALESCE(n.jumlah, 0) AS jumlah_nomor, pk.paket_nama, pk.paket_kode, pk.paket_sampai
+           COALESCE(n.jumlah, 0) AS jumlah_nomor, pk.paket_nama, pk.paket_kode, pk.paket_sampai,
+           COALESCE(ord.jumlah_order, 0)::int AS jumlah_order
       FROM users u
       LEFT JOIN LATERAL (SELECT COUNT(*) AS jumlah FROM numbers WHERE user_id = u.id) n ON true
       ${PAKET_AKTIF(sql, sekarang())}
+      ${f === "reorder" ? ORDER_AGREGAT(sql, true) : ORDER_LATERAL(sql)}
      WHERE (${opsi.sebelumId ?? null}::integer IS NULL OR u.id < ${opsi.sebelumId ?? null}::integer)
        AND (${cari} = '' OR u.email LIKE ${pola} OR lower(u.nama) LIKE ${pola})
-       AND (${f} = 'semua' OR (${f} = 'admin' AND u.peran <> 'user') OR u.status = ${f})
+       AND (${f} = 'semua' OR ${f} = 'reorder' OR (${f} = 'admin' AND u.peran <> 'user') OR u.status = ${f})
        AND ${kondisiPaket(sql, opsi.paket)}
      ORDER BY u.id DESC
      LIMIT ${batas + 1}`;
@@ -159,10 +191,12 @@ export async function hitungPengguna(opsi: { cari?: string; paket?: SaringPaket 
   const [r] = await sql<Record<FilterPengguna, number>[]>`
     SELECT COUNT(*)::int AS semua,
            COUNT(*) FILTER (WHERE u.status = 'aktif')::int AS aktif,
+           COUNT(*) FILTER (WHERE COALESCE(ord.jumlah_order, 0) >= 2)::int AS reorder,
            COUNT(*) FILTER (WHERE u.status = 'diblokir')::int AS diblokir,
            COUNT(*) FILTER (WHERE u.peran <> 'user')::int AS admin
       FROM users u
       ${pakaiPaket ? PAKET_AKTIF(sql, sekarang()) : sql``}
+      ${ORDER_AGREGAT(sql)}
      WHERE (${cari} = '' OR u.email LIKE ${pola} OR lower(u.nama) LIKE ${pola})
        AND ${pakaiPaket ? kondisiPaket(sql, opsi.paket) : sql`true`}`;
   return r;
@@ -180,8 +214,9 @@ export async function hitungPaketPengguna(opsi: { cari?: string; filter?: Filter
     SELECT pk.paket_nama, MIN(pk.paket_kode) AS paket_kode, u.peran <> 'user' AS admin, COUNT(*)::int AS n
       FROM users u
       ${PAKET_AKTIF(sql, sekarang())}
+      ${f === "reorder" ? ORDER_AGREGAT(sql, true) : sql``}
      WHERE (${cari} = '' OR u.email LIKE ${pola} OR lower(u.nama) LIKE ${pola})
-       AND (${f} = 'semua' OR (${f} = 'admin' AND u.peran <> 'user') OR u.status = ${f})
+       AND (${f} = 'semua' OR ${f} = 'reorder' OR (${f} = 'admin' AND u.peran <> 'user') OR u.status = ${f})
      GROUP BY pk.paket_nama, u.peran <> 'user'`;
   let gratis = 0;
   let berbayar = 0;
@@ -204,7 +239,8 @@ export async function penggunaById(id: number): Promise<BarisPengguna | undefine
   const [u] = await sql<BarisPengguna[]>`
     SELECT u.id, u.email, u.nama, u.peran, u.status, u.alasan_blokir, u.kuota_nomor, u.ai_penyedia, u.login_terakhir, u.created_at,
            u.password_hash NOT LIKE '!%' AS punya_password, u.google_sub IS NOT NULL AS google,
-           (SELECT COUNT(*) FROM numbers WHERE user_id = u.id) AS jumlah_nomor, pk.paket_nama, pk.paket_kode, pk.paket_sampai
+           (SELECT COUNT(*) FROM numbers WHERE user_id = u.id) AS jumlah_nomor, pk.paket_nama, pk.paket_kode, pk.paket_sampai,
+           (SELECT COUNT(*)::int FROM transaksi WHERE user_id = u.id AND status = 'lunas' AND jumlah >= ${MIN_TUNAI}) AS jumlah_order
       FROM users u ${PAKET_AKTIF(sql, sekarang())} WHERE u.id = ${id}`;
   return u;
 }

@@ -4,7 +4,7 @@ import { tingkatPaket } from "@/lib/tingkat-paket";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Repeat } from "lucide-react";
 import { formatNomor, tanggal, waktuSingkatWib } from "@/lib/format";
 import { nomorMilik } from "@/lib/numbers";
 import { penggunaById } from "@/lib/pengguna";
@@ -108,6 +108,12 @@ async function Isi({ params }: { params: Promise<{ id: string }> }) {
               <h1 className="truncate text-2xl font-bold tracking-tight">{u.nama || "(tanpa nama)"}</h1>
               {staf(u.peran) && <span className="rounded-md bg-accent-soft px-2 py-0.5 text-[11px] font-bold text-accent uppercase">{labelPeran(u.peran)}</span>}
               {u.paket_nama && <LencanaPaket tingkat={tingkatPaket(u.paket_kode, u.paket_nama)} nama={u.paket_nama} />}
+              {u.jumlah_order >= 2 && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-1 text-[11.5px] font-semibold text-accent tabular-nums">
+                  <Repeat className="size-3 shrink-0" aria-hidden />
+                  Re-order {u.jumlah_order - 1}x
+                </span>
+              )}
               {u.google && <span className="rounded-md bg-subtle px-2 py-0.5 text-[11px] font-bold text-muted uppercase">Google</span>}
               {u.status === "diblokir" ? (
                 <span className="rounded-full bg-danger-soft px-2.5 py-1 text-[11.5px] font-semibold text-danger">Diblokir</span>
@@ -123,6 +129,21 @@ async function Isi({ params }: { params: Promise<{ id: string }> }) {
           <dd className="font-semibold">{tanggal(u.created_at)}</dd>
           <dt className="text-muted">Login terakhir</dt>
           <dd className="font-semibold">{u.login_terakhir ? waktuSingkatWib(u.login_terakhir) : "Belum pernah"}</dd>
+          <dt className="text-muted">Riwayat order</dt>
+          <dd className="font-semibold tabular-nums">
+            {u.jumlah_order >= 2 ? (
+              <Link href={`/admin/transaksi?q=${u.id}&s=lunas`} className="inline-flex items-center gap-1.5 text-accent hover:underline">
+                <span>Re-order {u.jumlah_order - 1}x</span>
+                <span className="font-normal text-muted">({u.jumlah_order}x total)</span>
+              </Link>
+            ) : u.jumlah_order === 1 ? (
+              <Link href={`/admin/transaksi?q=${u.id}&s=lunas`} className="text-fg hover:text-accent hover:underline">
+                1x order
+              </Link>
+            ) : (
+              <span className="font-normal text-muted">Belum pernah</span>
+            )}
+          </dd>
           <dt className="text-muted">Pembayaran</dt>
           <dd>
             <Link href={`/admin/transaksi?q=${u.id}`} className="font-semibold text-accent hover:underline">
