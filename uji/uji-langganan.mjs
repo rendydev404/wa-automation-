@@ -291,12 +291,12 @@ await cek("bayar QRIS: charge Core API dengan Basic auth server key, nominal & b
   assert.equal(c.auth, `Basic ${Buffer.from(`${SK}:`).toString("base64")}`);
   assert.equal(c.body.payment_type, "qris");
   assert.deepEqual(c.body.transaction_details, { order_id: orderId, gross_amount: 99000 });
-  assert.deepEqual(c.body.custom_expiry, { expiry_duration: 15, unit: "minute" });
+  assert.deepEqual(c.body.custom_expiry, { expiry_duration: 1440, unit: "minute" });
   assert.equal(c.body.item_details[0].price, 99000);
   // Halaman tagihan hanya membuka transaksi milik pengguna itu sendiri, lengkap dengan data instruksinya.
   const t = await L.transaksiMilik(budi.id, orderId);
   assert.deepEqual([t.status, t.jumlah, t.kanal, t.bayar], ["menunggu", 99000, "qris", { qr: QRIS }]);
-  assert.ok(Math.abs(t.kedaluwarsa - (sekarang() + 15 * 60)) <= 2, "batas bayar dari expiry_time Midtrans (WIB)");
+  assert.ok(Math.abs(t.kedaluwarsa - (sekarang() + 1440 * 60)) <= 2, "batas bayar dari expiry_time Midtrans (WIB)");
   assert.equal(await L.transaksiMilik(budi.id + 9999, orderId), undefined);
   assert.equal(await L.transaksiMilik(budi.id, "WA-0-0-abc"), undefined);
   // Daftar riwayat tidak ikut membawa isi QR / nomor VA (payload kecil).

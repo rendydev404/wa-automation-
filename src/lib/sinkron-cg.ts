@@ -288,6 +288,7 @@ export function susunTeksCg(d: DataCg, per: string): string {
   const kanal = d.kanal ?? [];
   const va = kanal.filter((k) => KANAL_BAYAR[k].metode === "va");
   const cepat = kanal.filter((k) => KANAL_BAYAR[k].metode !== "va");
+  const durasi = (menit: number) => (menit >= 60 && menit % 60 === 0 ? `${menit / 60} jam` : `${menit} menit`);
   semua.push(
     ...kartu(
       `Metode pembayaran ${MEREK}`,
@@ -296,8 +297,8 @@ export function susunTeksCg(d: DataCg, per: string): string {
         ? ["Pembayaran online sedang belum tersedia. Arahkan pelanggan untuk menghubungi admin."]
         : [
             `- Metode yang tersedia saat ini: ${kanal.map((k) => KANAL_BAYAR[k].label).join(", ")}.`,
-            ...(va.length ? [`- ${va.map((k) => KANAL_BAYAR[k].label).join(", ")}: nomor tagihan berlaku ${Math.round(KANAL_BAYAR[va[0]].menit / 60)} jam.`] : []),
-            ...(cepat.length ? [`- ${cepat.map((k) => KANAL_BAYAR[k].label).join(", ")}: harus dibayar dalam ${KANAL_BAYAR[cepat[0]].menit} menit.`] : []),
+            ...(va.length ? [`- ${va.map((k) => KANAL_BAYAR[k].label).join(", ")}: nomor tagihan berlaku ${durasi(KANAL_BAYAR[va[0]].menit)}.`] : []),
+            ...(cepat.length ? [`- ${cepat.map((k) => KANAL_BAYAR[k].label).join(", ")}: harus dibayar dalam ${durasi(KANAL_BAYAR[cepat[0]].menit)}.`] : []),
             "- Metode di luar daftar ini (misalnya kartu kredit atau metode yang tidak disebut di atas) sedang tidak tersedia; jangan menjanjikannya.",
             "- Tagihan dibuat di halaman pembayaran dashboard dan diproses aman oleh Midtrans, tanpa biaya tambahan. Paket aktif otomatis begitu pembayaran diterima.",
           ],

@@ -228,7 +228,7 @@ await cek("Midtrans -> iPaymu: tagihan baru lewat iPaymu, metode bayar mengikuti
   assert.equal(c.method, "POST");
   assert.deepEqual(
     [c.body.referenceId, c.body.amount, c.body.paymentMethod, c.body.paymentChannel, c.body.expired, c.body.expiredType, c.body.feeDirection, c.body.notifyUrl],
-    [h.orderId, 99000, "qris", "qris", 15, "minutes", "MERCHANT", "https://wa.uji/api/ipaymu/notifikasi"]
+    [h.orderId, 99000, "qris", "qris", 1440, "minutes", "MERCHANT", "https://wa.uji/api/ipaymu/notifikasi"]
   );
   assert.equal(c.body.returnUrl, `https://wa.uji/langganan/tagihan/${encodeURIComponent(h.orderId)}`);
   const t = await baris(h.orderId);

@@ -95,13 +95,13 @@ export function teksTarif(metode: MetodeBayar): string {
  * tokenisasi kartu di browser (client key + 3DS), jadi kartu hanya bisa dicatat admin secara manual.
  */
 export const KANAL_BAYAR = {
-  qris: { label: "QRIS", info: "Scan dari aplikasi e-wallet atau m-banking apa pun", metode: "qris", grup: "QRIS", menit: 15,
+  qris: { label: "QRIS", info: "Scan dari aplikasi e-wallet atau m-banking apa pun", metode: "qris", grup: "QRIS", menit: 1440,
     label_en: "QRIS", info_en: "Scan with any e-wallet or mobile banking app", grup_en: "QRIS" },
-  gopay: { label: "GoPay", info: "Buka aplikasi Gojek / GoPay", metode: "ewallet", grup: "E-wallet", menit: 15,
+  gopay: { label: "GoPay", info: "Buka aplikasi Gojek / GoPay", metode: "ewallet", grup: "E-wallet", menit: 1440,
     label_en: "GoPay", info_en: "Open the Gojek / GoPay app", grup_en: "E-wallet" },
-  shopeepay: { label: "ShopeePay", info: "Buka aplikasi Shopee di HP ini", metode: "ewallet", grup: "E-wallet", menit: 15,
+  shopeepay: { label: "ShopeePay", info: "Buka aplikasi Shopee di HP ini", metode: "ewallet", grup: "E-wallet", menit: 1440,
     label_en: "ShopeePay", info_en: "Open the Shopee app on this phone", grup_en: "E-wallet" },
-  dana: { label: "DANA", info: "Buka aplikasi DANA", metode: "ewallet", grup: "E-wallet", menit: 15,
+  dana: { label: "DANA", info: "Buka aplikasi DANA", metode: "ewallet", grup: "E-wallet", menit: 1440,
     label_en: "DANA", info_en: "Open the DANA app", grup_en: "E-wallet" },
   bca: { label: "BCA Virtual Account", info: "BCA mobile, KlikBCA, atau ATM BCA", metode: "va", grup: "Virtual account", menit: 1440,
     label_en: "BCA Virtual Account", info_en: "BCA mobile, KlikBCA, or a BCA ATM", grup_en: "Virtual account" },
