@@ -394,9 +394,9 @@ await cek("cari, saring, dan kursor (tanpa OFFSET) mengembalikan baris yang bena
   assert.equal(hal2.adaLagi, false);
   // Total per tab saring = jumlah baris yang benar-benar tampil di tab itu, dan ikut kata kunci pencarian.
   const total = await P.hitungPengguna();
-  for (const f of ["semua", "aktif", "diblokir", "admin"]) assert.equal(total[f], (await P.daftarPengguna({ filter: f, batas: 100 })).daftar.length, `total tab ${f}`);
+  for (const f of ["semua", "aktif", "reorder", "diblokir", "admin"]) assert.equal(total[f], (await P.daftarPengguna({ filter: f, batas: 100 })).daftar.length, `total tab ${f}`);
   assert.equal(total.semua, 4);
-  assert.deepEqual(await P.hitungPengguna({ cari: "sar" }), { semua: 1, aktif: 1, diblokir: 0, admin: 0 });
+  assert.deepEqual(await P.hitungPengguna({ cari: "sar" }), { semua: 1, aktif: 1, reorder: 0, diblokir: 0, admin: 0 });
   assert.equal((await P.hitungPengguna({ cari: "%" })).semua, 0);
 });
 

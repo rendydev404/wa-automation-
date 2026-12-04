@@ -422,7 +422,7 @@ await cek("mode HYBRID: BCA VA, ShopeePay, DANA lewat iPaymu, sisanya Midtrans; 
   const td = await baris(dana.orderId);
   assert.deepEqual([td.gateway, td.kanal], ["ipaymu", "dana"]);
   assert.match(td.bayar.deeplink, /^https:\/\/m\.sandbox\.dana\.id\/checkout\?trx=\d+$/);
-  assert.deepEqual([keIpaymu("/payment/direct").at(-1).body.paymentMethod, keIpaymu("/payment/direct").at(-1).body.paymentChannel, keIpaymu("/payment/direct").at(-1).body.expired], ["ewallet", "dana", 15]);
+  assert.deepEqual([keIpaymu("/payment/direct").at(-1).body.paymentMethod, keIpaymu("/payment/direct").at(-1).body.paymentChannel, keIpaymu("/payment/direct").at(-1).body.expired], ["ewallet", "dana", 1440]);
   const gopay = await L.mulaiBayar(await G.adapterKanal("gopay"), pembeli(budi), starter, "gopay", "https://wa.uji");
   assert.equal((await baris(gopay.orderId)).gateway, "midtrans");
   // Admin memindahkan BNI ke iPaymu; QRIS ke iPaymu padahal QRIS nonaktif di akun iPaymu = tetap lewat Midtrans.
