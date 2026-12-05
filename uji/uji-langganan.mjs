@@ -841,7 +841,7 @@ await cek("katalog: fitur akun berbayar (gratis tidak, berlangganan & admin bole
   // ubah tanpa foto = foto tetap; null = foto dihapus
   await KAT.simpanProduk(n.id, { id: a, nama: "Kopi Susu Aren Besar", harga: 22000, deskripsi: "", tersedia: true });
   assert.equal((await KAT.fotoProduk(a)).mime, "image/jpeg");
-  const kirim = await KAT.bahanKirim(n.id, [a, b]);
+  const kirim = await KAT.bahanKirim(n.id, { semua: false, produk: [a, b], materi: [] });
   assert.deepEqual(kirim.foto.map((p) => [p.id, p.data.length]), [[a, JPEG.length]]);
   await KAT.simpanProduk(n.id, { id: a, nama: "Kopi Susu Aren Besar", harga: 22000, deskripsi: "", tersedia: true, foto: null });
   assert.equal(await KAT.fotoProduk(a), undefined);

@@ -28,6 +28,8 @@ export interface BarisPengguna {
   punya_password: boolean; // false = akun dibuat lewat Google dan belum pernah memasang password
   google: boolean; // tertaut ke akun Google
   ai_penyedia: PenyediaAkun | null; // dipaksa admin untuk akun ini; null = ikut pengaturan Mesin AI
+  /** Diizinkan staf memakai Katalog Pintar (materi brosur/video/PDF, sapaan lead iklan, notifikasi Telegram). */
+  katalog_pintar?: boolean;
   /** Langganan yang sedang aktif (untuk lencana paket); null = gratis / berakhir. */
   paket_nama: string | null;
   paket_kode: string | null;
@@ -237,7 +239,7 @@ export async function hitungPaketPengguna(opsi: { cari?: string; filter?: Filter
 export async function penggunaById(id: number): Promise<BarisPengguna | undefined> {
   const sql = await db();
   const [u] = await sql<BarisPengguna[]>`
-    SELECT u.id, u.email, u.nama, u.peran, u.status, u.alasan_blokir, u.kuota_nomor, u.ai_penyedia, u.login_terakhir, u.created_at,
+    SELECT u.id, u.email, u.nama, u.peran, u.status, u.alasan_blokir, u.kuota_nomor, u.ai_penyedia, u.katalog_pintar, u.login_terakhir, u.created_at,
            u.password_hash NOT LIKE '!%' AS punya_password, u.google_sub IS NOT NULL AS google,
            (SELECT COUNT(*) FROM numbers WHERE user_id = u.id) AS jumlah_nomor, pk.paket_nama, pk.paket_kode, pk.paket_sampai,
            (SELECT COUNT(*)::int FROM transaksi WHERE user_id = u.id AND status = 'lunas' AND jumlah >= ${MIN_TUNAI}) AS jumlah_order
@@ -324,6 +326,14 @@ export async function setAiAkun(admin: User, id: number, penyedia: PenyediaAkun 
   await sql`UPDATE users SET ai_penyedia = ${penyedia} WHERE id = ${id}`;
   segarkanAiAkun(id);
   await catatLog(admin, "ubah mesin AI akun", u.email, penyedia === null ? "ikut pengaturan umum" : penyedia === "anthropic" ? "Claude API" : "Hermes");
+}
+
+/** Staf (admin/developer) mengizinkan atau mencabut Katalog Pintar untuk akun ini; berlaku selama paketnya aktif. */
+export async function setKatalogPintar(admin: User, id: number, nyala: boolean): Promise<void> {
+  const u = await wajib(id);
+  const { aturIzinPintar } = await import("./katalog-pintar");
+  await aturIzinPintar(id, nyala);
+  await catatLog(admin, nyala ? "izinkan Katalog Pintar" : "cabut Katalog Pintar", u.email);
 }
 
 /** Hanya admin yang memanggil ini (requireAdminUtama di aksinya). Menurunkan admin dijaga: bukan diri sendiri & bukan admin aktif terakhir. */

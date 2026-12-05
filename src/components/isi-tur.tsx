@@ -209,6 +209,46 @@ export const TUR_ADMIN: IsiTur = () => [
   },
 ];
 
+/** Panduan sorotan Katalog Pintar (katalog-pintar.tsx). Langkah yang bagiannya belum tampil dilewati otomatis. */
+export const TUR_KATALOG_PINTAR: IsiTur = (t) => [
+  {
+    sasaran: "katalog-pintar-materi",
+    judul: t("1. Materi jawaban per produk", "1. Answer materials per product"),
+    isi: (
+      <p>
+        {t(
+          "Tambahkan brosur (PDF), video ke lokasi, gambar denah, atau teks skema cicilan di tiap produk. Saat pelanggan menanyakan topik itu, AI langsung mengirim materinya.",
+          "Add a brochure (PDF), site video, floor plan image, or installment text to each product. When a customer asks about that topic, the AI sends it right away."
+        )}
+      </p>
+    ),
+  },
+  {
+    sasaran: "katalog-pintar-sapaan",
+    judul: t("2. Sapaan pertama untuk lead", "2. First greeting for leads"),
+    isi: (
+      <p>
+        {t(
+          "Orang yang baru pertama kali chat dari iklan Meta langsung menerima sapaan Anda, pilihan produk, dan brosur. AI lalu fokus ke produk yang dipilih.",
+          "People chatting for the first time from a Meta ad instantly get your greeting, product choices, and brochure. The AI then focuses on the chosen product."
+        )}
+      </p>
+    ),
+  },
+  {
+    sasaran: "katalog-pintar-telegram",
+    judul: t("3. Laporan prospek ke Telegram", "3. Lead reports on Telegram"),
+    isi: (
+      <p>
+        {t(
+          "Sambungkan Telegram sekali tekan. Prospek hangat & panas dilaporkan ke sana supaya bisa Anda follow up manual, tanpa menyentuh nomor WhatsApp Anda.",
+          "Connect Telegram in one tap. Warm & hot leads are reported there so you can follow up manually, without touching your WhatsApp number."
+        )}
+      </p>
+    ),
+  },
+];
+
 /**
  * Panduan sorotan "Jangan balas kontak yang tersimpan di HP" (panel-kontak.tsx). Langkah yang bagiannya belum tampil
  * (mis. fitur masih mati: belum ada daftar kontak) dilewati otomatis oleh tur.tsx.

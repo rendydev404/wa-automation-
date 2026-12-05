@@ -1588,6 +1588,114 @@ await cek("fitur dimatikan: kontak tersimpan kembali dibalas AI", async () => {
   await tunggu(() => hermes.panggilan.length === n0 + 1, 4000, "dibalas setelah fitur mati");
 });
 
+// =====================================================================================
+bagian("D8. Katalog Pintar: materi, sapaan lead iklan, laporan Telegram");
+{
+  const KP = await lib("src/lib/katalog-pintar.ts");
+  const KAT = await lib("src/lib/katalog.ts");
+  const PDF = Buffer.from("%PDF-1.4\n% brosur uji\n");
+  const JPG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]);
+  const tg = []; // panggilan ke api.telegram.org
+  const fetchAsli = globalThis.fetch;
+  let uid, pid, mBrosur, mLokasi;
+  const iklan = (teks) => ({ extendedTextMessage: { text: teks, contextInfo: { externalAdReply: { sourceType: "ad", sourceId: "120200", title: "Rumah DP 0 Cibitung", sourceUrl: "https://fb.me/iklan-uji" } } } });
+
+  await cek("persiapan: akun Katalog Pintar dengan item + materi PDF & gambar, sapaan untuk lead iklan", async () => {
+    [{ id: uid }] = await sql`INSERT INTO users(email, password_hash, peran, created_at, tg_chat_id, tg_nama) VALUES ('pintar@uji.test', 'x', 'admin', ${kini()}, 777001, 'Pemilik') RETURNING id`;
+    await sql`UPDATE numbers SET user_id = ${uid} WHERE id = ${A.id}`;
+    cacheNomorBasi();
+    assert.equal(await KP.katalogPintarBoleh(uid), true, "staf selalu boleh");
+    pid = await KAT.simpanProduk(A.id, { nama: "Grand Aster Permata", harga: null, deskripsi: "Tipe 36", tersedia: true });
+    await KAT.simpanProduk(A.id, { nama: "Mega Aster 2", harga: null, deskripsi: "", tersedia: true });
+    mBrosur = await KP.simpanMateri(A.id, { produkId: pid, topik: "Brosur", teks: "", berkas: PDF, namaAsli: "brosur.pdf" });
+    mLokasi = await KP.simpanMateri(A.id, { produkId: pid, topik: "Lokasi", teks: "5 menit dari tol Cibitung", berkas: JPG });
+    await assert.rejects(KP.simpanMateri(A.id, { produkId: pid, topik: "Aneh", teks: "", berkas: Buffer.from("bukan berkas") }), /gambar|video|PDF/);
+    await KP.simpanSapaan(A.id, { aktif: true, cakupan: "iklan", teks: "Halo {nama}, terima kasih sudah klik iklan kami. Mau info perumahan yang mana?", pilihan: true, materi: [mBrosur, 999999] });
+    assert.deepEqual((await KP.ambilSapaan(A.id)).materi, [mBrosur], "materi milik nomor lain/tidak ada dibuang");
+    process.env.TELEGRAM_BOT_TOKEN = "123:uji";
+    process.env.TELEGRAM_BOT_USERNAME = "ChatGerCepUjiBot";
+    globalThis.fetch = async (url, o) => {
+      if (String(url).includes("api.telegram.org")) {
+        tg.push({ url: String(url), isi: JSON.parse(o.body) });
+        return new Response(JSON.stringify({ ok: true, result: {} }), { headers: { "content-type": "application/json" } });
+      }
+      return fetchAsli(url, o);
+    };
+  });
+
+  await cek("chat baru BUKAN dari iklan (cakupan iklan): tanpa sapaan, langsung dijawab AI", async () => {
+    const n0 = hermes.panggilan.length;
+    tiba(sA, pesan("555000801@lid", "halo kak"));
+    await tunggu(() => hermes.panggilan.length === n0 + 1, 4000, "AI menjawab chat biasa");
+    await tunggu(() => sA.terkirim.some((x) => x.jid === "555000801@lid"), 4000, "jawaban AI terkirim");
+  });
+  const ke = (jid, k0) => sA.terkirim.slice(k0).filter((x) => x.jid === jid);
+
+  await cek("chat pertama dari iklan Meta: sapaan pemilik + pilihan bernomor + brosur PDF, TANPA memanggil AI; sumber iklan tercatat", async () => {
+    const n0 = hermes.panggilan.length;
+    const k0 = sA.terkirim.length;
+    tiba(sA, pesan("555000802@lid", iklan("Halo, saya mau info lebih lanjut")));
+    await tunggu(() => ke("555000802@lid", k0).length >= 2, 5000, "sapaan + brosur terkirim");
+    const [teks, dok] = ke("555000802@lid", k0);
+    assert.equal(teks.isi.text, "Halo Pelanggan, terima kasih sudah klik iklan kami. Mau info perumahan yang mana?\n\n1. Grand Aster Permata\n2. Mega Aster 2\n\nBalas dengan angkanya ya 🙏");
+    assert.equal(dok.isi.fileName, "Grand Aster Permata - Brosur.pdf");
+    assert.equal(dok.isi.mimetype, "application/pdf");
+    assert.equal(hermes.panggilan.length, n0, "pesan pertama dijawab sapaan, bukan AI (kuota tidak terpotong)");
+    await bridge.tulisTuntas();
+    const [p] = await sql`SELECT iklan, bot_n FROM percakapan WHERE kunci = ${kunciChat(A.sesi, "555000802@lid")}`;
+    assert.deepEqual(p.iklan, { judul: "Rumah DP 0 Cibitung", url: "https://fb.me/iklan-uji", id: "120200" });
+    assert.equal(p.bot_n, 2, "sapaan & brosur tercatat sebagai balasan bot");
+    assert.equal((await sql`SELECT dikirim_n FROM produk_materi WHERE id = ${mBrosur}`)[0].dikirim_n, 1);
+  });
+
+  await cek("balasan berikutnya dijawab AI yang tahu sapaan & materi; AI mengirim materi lokasi; minat panas = laporan Telegram sekali", async () => {
+    const n0 = hermes.panggilan.length;
+    const k0 = sA.terkirim.length;
+    hermes.jawab = () => `Siap Kak, ini lokasinya ya 👇\n<nilai>prospek</nilai><minat>panas</minat>\n<kirim_produk>M${mLokasi}</kirim_produk>`;
+    tiba(sA, pesan("555000802@lid", "1, lokasinya di mana kak? saya mau booking"));
+    await tunggu(() => hermes.panggilan.length === n0 + 1, 4000, "AI menjawab pesan kedua");
+    const p = hermes.panggilan[n0];
+    assert.match(p.sistem, new RegExp(`\\[M${mLokasi}\\] Lokasi \\(gambar\\): 5 menit dari tol Cibitung`), "materi ada di pesan sistem");
+    assert.match(`${p.sistem}\n${p.pesan}`, /Sapaan pembuka otomatis/, "AI diberi tahu sapaan sudah terkirim");
+    await tunggu(() => ke("555000802@lid", k0).length >= 2, 5000, "jawaban + gambar lokasi");
+    const [jwb, gbr] = ke("555000802@lid", k0);
+    assert.equal(jwb.isi.text, "Siap Kak, ini lokasinya ya 👇");
+    assert.equal(gbr.isi.caption, "5 menit dari tol Cibitung");
+    assert.equal(gbr.isi.mimetype, "image/jpeg");
+    await tunggu(() => tg.length === 1, 8000, "laporan prospek ke Telegram");
+    assert.equal(tg[0].isi.chat_id, 777001);
+    assert.match(tg[0].isi.text, /PROSPEK PANAS/);
+    assert.match(tg[0].isi.text, /Iklan Meta — Rumah DP 0 Cibitung/);
+    assert.match(tg[0].isi.text, /saya mau booking/);
+    assert.match(tg[0].isi.text, /ini lokasinya ya/, "jawaban AI giliran ini ikut di laporan");
+    // Minat yang sama lagi: tidak dilaporkan ulang.
+    hermes.jawab = () => `Boleh Kak, kapan mau survei?\n<nilai>prospek</nilai><minat>panas</minat>`;
+    tiba(sA, pesan("555000802@lid", "bisa survei sabtu?"));
+    await tunggu(() => hermes.panggilan.length === n0 + 2, 4000, "AI menjawab pesan ketiga");
+    await tidur(4500);
+    assert.equal(tg.length, 1, "satu laporan per chat per tingkat");
+    hermes.jawab = null;
+  });
+
+  await cek("akun bukan staf tanpa izin: materi & sapaan tidak dipakai; diizinkan + paket aktif baru berlaku", async () => {
+    await sql`UPDATE users SET peran = 'user' WHERE id = ${uid}`;
+    await KP.aturIzinPintar(uid, false);
+    assert.equal(await KP.katalogPintarBoleh(uid), false);
+    await KP.aturIzinPintar(uid, true);
+    assert.equal(await KP.katalogPintarBoleh(uid), false, "diizinkan tapi belum berbayar");
+  });
+
+  // Kembalikan seperti semula untuk uji berikutnya.
+  globalThis.fetch = fetchAsli;
+  delete process.env.TELEGRAM_BOT_TOKEN;
+  delete process.env.TELEGRAM_BOT_USERNAME;
+  await sql`UPDATE numbers SET user_id = NULL WHERE id = ${A.id}`;
+  await sql`DELETE FROM produk WHERE number_id = ${A.id}`;
+  await sql`DELETE FROM sapaan_iklan WHERE number_id = ${A.id}`;
+  cacheNomorBasi();
+  hermes.jawab = null;
+}
+
 bagian("E. Batas dan galat");
 
 // Tidak ada batas jumlah balasan per chat dan tidak ada sesi baru karena pelanggan diam lama:

@@ -8,30 +8,16 @@ import { geserProdukAction, hapusProdukAction, tersediaProdukAction } from "@/ap
 import { BATAS_KATALOG, type Produk } from "@/lib/katalog-def";
 import { useBahasa } from "./bahasa";
 import { Pesan, Saklar } from "./ui";
+import { MateriProduk, perkecil } from "./katalog-pintar";
 
 const rp = (n: number) => `Rp${n.toLocaleString("id-ID")}`;
 const urlFoto = (p: Produk) => `/api/katalog/foto?id=${p.id}&v=${p.diubah}`;
-
-/** Perkecil foto di browser (sisi terpanjang 1080 px, JPEG): cukup tajam di WhatsApp, unggahan & database tetap kecil. */
-async function perkecil(berkas: File): Promise<Blob> {
-  const bmp = await createImageBitmap(berkas);
-  const skala = Math.min(1, 1080 / Math.max(bmp.width, bmp.height));
-  const kanvas = document.createElement("canvas");
-  kanvas.width = Math.max(1, Math.round(bmp.width * skala));
-  kanvas.height = Math.max(1, Math.round(bmp.height * skala));
-  const ctx = kanvas.getContext("2d")!;
-  ctx.fillStyle = "#fff"; // PNG transparan jadi latar putih, bukan hitam
-  ctx.fillRect(0, 0, kanvas.width, kanvas.height);
-  ctx.drawImage(bmp, 0, 0, kanvas.width, kanvas.height);
-  bmp.close();
-  return new Promise((ok, gagal) => kanvas.toBlob((b) => (b ? ok(b) : gagal(new Error("foto"))), "image/jpeg", 0.85));
-}
 
 /**
  * Katalog produk satu nomor (fitur paket berbayar). Produk berisi foto, nama, harga, dan keterangan; AI memakainya
  * sebagai sumber harga dan bisa mengirim daftar katalog atau foto produk ke pelanggan di WhatsApp.
  */
-export function PanelKatalog({ numberId, produk, boleh }: { numberId: number; produk: Produk[]; boleh: boolean }) {
+export function PanelKatalog({ numberId, produk, boleh, pintar = false }: { numberId: number; produk: Produk[]; boleh: boolean; pintar?: boolean }) {
   const [edit, setEdit] = useState<Produk | "baru" | null>(null);
   const [cari, setCari] = useState("");
   const q = cari.trim().toLowerCase();
@@ -90,10 +76,15 @@ export function PanelKatalog({ numberId, produk, boleh }: { numberId: number; pr
             </span>
           </h2>
           <p className="hint mt-0.5">
-            {t(
-              "AI mengirim daftar & foto produk saat pelanggan minta katalog atau menanyakan produk. Produk yang habis tidak ditawarkan.",
-              "AI sends the product list & photos when customers ask for the catalog or about a product. Sold-out products aren't offered.",
-            )}
+            {pintar
+              ? t(
+                  "AI mengirim daftar, foto, dan materi jawaban (brosur, video, PDF) sesuai pertanyaan pelanggan. Produk yang habis tidak ditawarkan.",
+                  "AI sends the list, photos, and answer materials (brochures, videos, PDFs) based on the customer's question. Sold-out products aren't offered.",
+                )
+              : t(
+                  "AI mengirim daftar & foto produk saat pelanggan minta katalog atau menanyakan produk. Produk yang habis tidak ditawarkan.",
+                  "AI sends the product list & photos when customers ask for the catalog or about a product. Sold-out products aren't offered.",
+                )}
           </p>
         </div>
         {!edit && (
@@ -130,7 +121,7 @@ export function PanelKatalog({ numberId, produk, boleh }: { numberId: number; pr
       ) : (
         <ul data-analitik-privat className="mt-4 divide-y divide-line rounded-xl border border-line">
           {tampil.map((p) => (
-            <BarisProduk key={p.id} numberId={numberId} p={p} pertama={p.id === produk[0]?.id} terakhir={p.id === produk[produk.length - 1]?.id} bisaGeser={!q} ubah={() => setEdit(p)} />
+            <BarisProduk key={p.id} numberId={numberId} p={p} pertama={p.id === produk[0]?.id} terakhir={p.id === produk[produk.length - 1]?.id} bisaGeser={!q} ubah={() => setEdit(p)} pintar={pintar} />
           ))}
           {!tampil.length && <li className="px-4 py-6 text-center text-[13px] text-muted">{t("Tidak ada produk yang cocok.", "No matching products.")}</li>}
         </ul>
@@ -139,7 +130,7 @@ export function PanelKatalog({ numberId, produk, boleh }: { numberId: number; pr
   );
 }
 
-function BarisProduk({ numberId, p, pertama, terakhir, bisaGeser, ubah }: { numberId: number; p: Produk; pertama: boolean; terakhir: boolean; bisaGeser: boolean; ubah: () => void }) {
+function BarisProduk({ numberId, p, pertama, terakhir, bisaGeser, ubah, pintar }: { numberId: number; p: Produk; pertama: boolean; terakhir: boolean; bisaGeser: boolean; ubah: () => void; pintar: boolean }) {
   const router = useRouter();
   const [sedang, mulai] = useTransition();
   const [tanyaHapus, setTanyaHapus] = useState(false);
@@ -150,7 +141,8 @@ function BarisProduk({ numberId, p, pertama, terakhir, bisaGeser, ubah }: { numb
       router.refresh();
     });
   return (
-    <li className={`flex items-center gap-3 px-3 py-2.5 ${sedang ? "opacity-60" : ""}`}>
+    <li className="px-3 py-2.5">
+      <div className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 ${sedang ? "opacity-60" : ""}`}>
       <span className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-lg bg-subtle">
         {p.adaFoto ? (
           // eslint-disable-next-line @next/next/no-img-element -- foto privat dari API sendiri (perlu sesi), bukan aset publik
@@ -159,16 +151,16 @@ function BarisProduk({ numberId, p, pertama, terakhir, bisaGeser, ubah }: { numb
           <ImagePlus className="size-5 text-faint" aria-hidden />
         )}
       </span>
-      <span className="min-w-0 flex-1">
+      <span className="min-w-[9rem] flex-1">
         <span className="flex items-center gap-2">
           <span className="truncate text-[13.5px] font-semibold">{p.nama}</span>
           {!p.tersedia && <span className="shrink-0 rounded-md bg-warning-soft px-1.5 py-0.5 text-[10.5px] font-bold text-warning uppercase">{t("Habis", "Sold out")}</span>}
         </span>
-        <span className="block text-[12.5px] font-semibold text-accent tabular-nums">{p.harga === null ? t("Harga tanya admin", "Price on request") : rp(p.harga)}</span>
+        <span className="block truncate text-[12.5px] font-semibold text-accent tabular-nums">{p.harga === null ? t("Harga tanya admin", "Price on request") : rp(p.harga)}</span>
         {p.deskripsi && <span className="block truncate text-[12px] text-muted">{p.deskripsi}</span>}
       </span>
       {tanyaHapus ? (
-        <span className="flex shrink-0 items-center gap-1.5">
+        <span className="ml-auto flex shrink-0 items-center gap-1.5">
           <button type="button" data-analitik="Katalog: hapus produk (ya)" disabled={sedang} onClick={() => jalankan(() => hapusProdukAction(numberId, p.id))} className="btn bg-danger px-2.5 text-white hover:opacity-90">
             {t("Hapus", "Delete")}
           </button>
@@ -177,7 +169,7 @@ function BarisProduk({ numberId, p, pertama, terakhir, bisaGeser, ubah }: { numb
           </button>
         </span>
       ) : (
-        <span className="flex shrink-0 items-center gap-1">
+        <span className="ml-auto flex shrink-0 items-center gap-1">
           <Saklar aktif={p.tersedia} onUbah={(v) => jalankan(() => tersediaProdukAction(numberId, p.id, v))} label={t(`${p.nama} tersedia`, `${p.nama} available`)} analitik="Katalog: saklar tersedia" disabled={sedang} />
           {bisaGeser && (
             <span className="ml-1 flex flex-col">
@@ -197,6 +189,8 @@ function BarisProduk({ numberId, p, pertama, terakhir, bisaGeser, ubah }: { numb
           </button>
         </span>
       )}
+      </div>
+      {pintar && <MateriProduk numberId={numberId} produk={p} />}
     </li>
   );
 }

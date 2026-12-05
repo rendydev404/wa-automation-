@@ -16,11 +16,14 @@ import { HapusNomor, LencanaTerhubung, NumberSettings, SaklarBot, SaklarSinkron 
 import { KartuStat, Meter, Sparkline } from "@/components/stat";
 import { TestChat } from "@/components/test-chat";
 import { PanelKatalog } from "@/components/panel-katalog";
+import { KartuSapaan, KartuTelegram, KatalogPintarTerkunci } from "@/components/katalog-pintar";
 import { PanelFollowup } from "@/components/panel-followup";
 import { PanelJalurResmi, PanelTemplatWa } from "@/components/panel-jalur";
 import { nomorCsChatGercep } from "@/lib/followup";
 import { daftarUsaha, statusUsaha } from "@/lib/followup-usaha";
 import { daftarProduk, katalogBoleh } from "@/lib/katalog";
+import { ambilSapaan, daftarMateri, jumlahSapaanTerkirim, statusPintar } from "@/lib/katalog-pintar";
+import { statusTelegram } from "@/lib/telegram";
 import { sisaKuotaAi, syaratBotTerpenuhi } from "@/lib/langganan";
 import { sekarang } from "@/lib/db";
 import { angka, formatNomor, tanggal } from "@/lib/format";
@@ -82,7 +85,7 @@ async function Isi({ params }: { params: Promise<{ id: string }> }) {
   const admin = staf(user.peran);
 
   const hari = hariTerakhir(tanggalWib(), 7);
-  const [dokumen, sinkronIds, statusSs, sinkronCgIds, statusCg, ringkasanChat, daftarChat, stat, totalPelajaran, pelajaran, tur, produk, katalogAktif, ml, sisaAi] = await Promise.all([
+  const [dokumen, sinkronIds, statusSs, sinkronCgIds, statusCg, ringkasanChat, daftarChat, stat, totalPelajaran, pelajaran, tur, produkDasar, katalogAktif, ml, sisaAi, pintar] = await Promise.all([
     daftarDokumen(id, admin),
     admin ? nomorSinkron() : Promise.resolve([] as number[]),
     admin ? statusSinkron() : Promise.resolve(null),
@@ -98,7 +101,14 @@ async function Isi({ params }: { params: Promise<{ id: string }> }) {
     admin ? Promise.resolve(true) : katalogBoleh(nomor.user_id),
     statusMl(id),
     nomor.user_id === null ? Promise.resolve(null) : sisaKuotaAi(nomor.user_id),
+    nomor.user_id === null ? Promise.resolve({ diizinkan: false, aktif: false }) : statusPintar(nomor.user_id),
   ]);
+  // Katalog Pintar (izin per akun dari staf): materi per produk, sapaan pertama lead, dan Telegram pemilik akun.
+  const milikSendiri = nomor.user_id === user.id;
+  const [materi, sapaan, sapaanTerkirim, telegram] = pintar.aktif
+    ? await Promise.all([daftarMateri(id), ambilSapaan(id), jumlahSapaanTerkirim(id), milikSendiri ? statusTelegram(user.id) : null])
+    : [null, null, 0, null];
+  const produk = materi ? produkDasar.map((p) => ({ ...p, materi: materi.get(p.id) ?? [] })) : produkDasar;
   const chatPertama = daftarChat.daftar[0] ? await ambilPesanPercakapan(id, daftarChat.daftar[0].id) : null;
   const total = dokumen.reduce((n, d) => n + d.jumlah_karakter, 0);
   const adaKnowledge = total > 0;
@@ -312,7 +322,20 @@ async function Isi({ params }: { params: Promise<{ id: string }> }) {
             label: { id: "Katalog", en: "Catalog" },
             ikon: <Package aria-hidden />,
             hitung: produk.length,
-            isi: kunci("katalog", <PanelKatalog numberId={nomor.id} produk={produk} boleh={katalogAktif} />),
+            isi: kunci(
+              "katalog",
+              <div className="space-y-4">
+                <PanelKatalog numberId={nomor.id} produk={produk} boleh={katalogAktif} pintar={pintar.aktif} />
+                {pintar.aktif && sapaan ? (
+                  <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+                    <KartuSapaan numberId={nomor.id} awal={sapaan} produk={produk} terkirim={sapaanTerkirim} />
+                    {telegram && <KartuTelegram awal={telegram} />}
+                  </div>
+                ) : (
+                  katalogAktif && !pintar.diizinkan && <KatalogPintarTerkunci />
+                )}
+              </div>,
+            ),
           },
           {
             id: "followup",

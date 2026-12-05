@@ -14,6 +14,7 @@ import {
   adminPaketAction,
   adminBonusKuotaAction,
   adminKuotaAction,
+  adminKatalogPintarAction,
   adminPengaturanAction,
   adminPeranAction,
   adminPutuskanWaAction,
@@ -380,6 +381,39 @@ export function FormAiAkun({ id, penyedia, umum, adaKunci }: { id: number; penye
         <Pesan ok={!!hasil?.ok}>{hasil?.pesan}</Pesan>
       </div>
     </form>
+  );
+}
+
+/** Sakelar izin Katalog Pintar per akun (materi brosur/video/PDF, sapaan lead iklan, notifikasi Telegram). */
+export function FormKatalogPintar({ id, nyala, berbayar }: { id: number; nyala: boolean; berbayar: boolean }) {
+  const [aktif, setAktif] = useState(nyala);
+  const [hasil, setHasil] = useState<{ ok: boolean; pesan?: string } | null>(null);
+  const [sedang, mulai] = useTransition();
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-[13px]">
+          <span className="font-semibold">{aktif ? "Diizinkan" : "Tidak diizinkan"}</span>
+          <span className="block text-[12px] text-muted">Brosur/video/PDF per produk, sapaan pertama lead iklan, dan notifikasi prospek ke Telegram.</span>
+        </span>
+        <Saklar
+          aktif={aktif}
+          disabled={sedang}
+          label="Izinkan Katalog Pintar"
+          analitik="Admin: saklar Katalog Pintar"
+          onUbah={(v) =>
+            mulai(async () => {
+              setAktif(v);
+              const r = await adminKatalogPintarAction(id, v);
+              setHasil(r);
+              if (!r.ok) setAktif(!v);
+            })
+          }
+        />
+      </div>
+      {aktif && !berbayar && <p className="text-[12px] text-warning">Akun ini belum punya paket aktif: fitur baru berjalan setelah paketnya aktif.</p>}
+      <Pesan ok={!!hasil?.ok}>{hasil?.pesan}</Pesan>
+    </div>
   );
 }
 

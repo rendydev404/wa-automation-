@@ -41,8 +41,8 @@ const nextConfig: NextConfig = {
     ],
   },
   experimental: {
-    // Unggahan PDF maksimal 10 MB (+ overhead multipart).
-    proxyClientMaxBodySize: "12mb",
+    // Unggahan PDF maksimal 10 MB dan video materi Katalog Pintar maksimal 16 MB (+ overhead multipart).
+    proxyClientMaxBodySize: "18mb",
     // Simpan Informasi Usaha lewat server action: sampai 1 juta karakter (UTF-8 bisa ±3 MB) + overhead multipart.
     serverActions: { bodySizeLimit: "4mb" },
   },

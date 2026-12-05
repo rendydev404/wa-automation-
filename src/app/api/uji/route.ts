@@ -13,7 +13,8 @@ import { teksPermintaan } from "@/lib/bahasa-server";
 import { terlaluSering } from "@/lib/batas";
 import { alasanSpam } from "@/lib/spam";
 import { periksaSpamCepat } from "@/lib/spam-cepat";
-import { type KirimProduk, type Produk, captionProduk, daftarProduk, katalogBoleh, perluDaftar, pilihUntukKirim, teksKatalog } from "@/lib/katalog";
+import { type KirimProduk, type Produk, captionMateri, captionProduk, daftarProduk, katalogBoleh, namaBerkasMateri, perluDaftar, pilihUntukKirim, teksKatalog } from "@/lib/katalog";
+import { katalogPintarBoleh } from "@/lib/katalog-pintar";
 import { staf } from "@/lib/peran";
 
 /** Nama jenis pesan yang diabaikan AI, untuk tampilan Uji bot versi Inggris. */
@@ -23,7 +24,12 @@ const JENIS_ABAIKAN_EN: Record<string, string> = { judi: "gambling", promosi: "p
 function kirimanUji(katalog: Produk[], tag: KirimProduk | null, jawaban: string) {
   if (!tag) return null;
   const p = pilihUntukKirim(katalog, tag);
-  return { daftar: p.daftarTeks && perluDaftar(jawaban, katalog) ? teksKatalog(katalog) : "", foto: p.foto.map((x) => ({ id: x.id, caption: captionProduk(x) })) };
+  return {
+    daftar: p.daftarTeks && perluDaftar(jawaban, katalog) ? teksKatalog(katalog) : "",
+    foto: p.foto.map((x) => ({ id: x.id, caption: captionProduk(x) })),
+    // Materi Katalog Pintar: gambar/video/PDF dengan keterangannya, atau teks jawaban saja.
+    materi: p.materi.map((m) => ({ id: m.id, jenis: m.jenis, caption: m.jenis ? captionMateri(m) : m.teks, nama: m.jenis === "dokumen" ? namaBerkasMateri(m) : null, v: m.diubah })),
+  };
 }
 
 /** Uji bot dari dashboard: jalur yang sama dengan WhatsApp (knowledge nomor + penyedia AI aktif), tanpa mengirim WA. */
@@ -82,7 +88,7 @@ export async function POST(req: Request) {
   // Penyedia sama seperti balasan WhatsApp nomor ini (menurut paket pemilik nomor bila mode "per_paket").
   const [ai, katalog] = await Promise.all([
     aiUntukAkun(nomor.user_id),
-    katalogBoleh(nomor.user_id).then((ok) => (ok || staf(user.peran) ? daftarProduk(nomor.id) : [])),
+    Promise.all([katalogBoleh(nomor.user_id), katalogPintarBoleh(nomor.user_id)]).then(([ok, pintar]) => (ok || staf(user.peran) ? daftarProduk(nomor.id, { materi: pintar }) : [])),
   ]);
   const lengkap = tanpaIngatan(ai.penyedia);
   const semuaRiwayat = Array.isArray(b?.riwayat)

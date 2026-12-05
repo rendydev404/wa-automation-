@@ -213,7 +213,7 @@ await cek("urai webhook: pesan teks/foto/lokasi/tombol, status + galat, template
               metadata: { phone_number_id: PNID },
               contacts: [{ profile: { name: "Budi" }, wa_id: "628555" }],
               messages: [
-                { from: "628555", id: "m1", timestamp: "1700000000", type: "text", text: { body: "halo" }, context: { id: "wamid.lama" } },
+                { from: "628555", id: "m1", timestamp: "1700000000", type: "text", text: { body: "halo" }, context: { id: "wamid.lama" }, referral: { source_url: "https://fb.me/iklan", source_id: "120200", source_type: "ad", headline: "Rumah DP 0" } },
                 { from: "628555", id: "m2", timestamp: "1700000001", type: "image", image: { id: "med1", mime_type: "image/png", caption: "ini" } },
                 { from: "628555", id: "m3", timestamp: "1700000002", type: "location", location: { latitude: -6.2, longitude: 106.8, name: "Rumah" } },
                 { from: "628555", id: "m4", timestamp: "1700000003", type: "interactive", interactive: { type: "button_reply", button_reply: { id: "ya", title: "YA" } } },
@@ -231,6 +231,8 @@ await cek("urai webhook: pesan teks/foto/lokasi/tombol, status + galat, template
   assert.equal(w.pesan.length, 4, "reaksi diabaikan");
   assert.equal(w.pesan[0].nama, "Budi");
   assert.equal(w.pesan[0].konteks, "wamid.lama");
+  assert.deepEqual(w.pesan[0].iklan, { judul: "Rumah DP 0", url: "https://fb.me/iklan", id: "120200" }, "rujukan iklan Click-to-WhatsApp");
+  assert.equal(w.pesan[1].iklan, null);
   assert.deepEqual(w.pesan[1].foto, { id: "med1", mime: "image/png" });
   assert.match(w.pesan[2].media, /lokasi "Rumah" https:\/\/maps\.google\.com/);
   assert.equal(w.pesan[3].teks, "YA");

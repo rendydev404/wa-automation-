@@ -107,6 +107,8 @@ export interface PesanMasukResmi {
   suara: { id: string; mime: string } | null;
   konteks: string | null;
   lampiran: boolean;
+  /** Rujukan iklan Click-to-WhatsApp (`referral` Cloud API), null bila bukan dari iklan. */
+  iklan: { judul: string | null; url: string | null; id: string | null } | null;
 }
 export interface StatusResmi {
   pnid: string;
@@ -220,7 +222,11 @@ export function uraiWebhook(isi: unknown): IsiWebhook {
           if (!id || !dari) continue;
           const isiM = isiPesan(mm);
           if (!isiM.teks && !isiM.media && !isiM.foto && !isiM.suara) continue;
-          hasil.pesan.push({ pnid, id, dari, nama: nama.get(dari) ?? null, waktu: dtk(mm.timestamp), konteks: str(obj(mm.context).id) || null, ...isiM });
+          const ref = obj(mm.referral);
+          const iklan = Object.keys(ref).length
+            ? { judul: (str(ref.headline) || str(ref.body)).slice(0, 140) || null, url: str(ref.source_url).slice(0, 300) || null, id: str(ref.source_id).slice(0, 60) || null }
+            : null;
+          hasil.pesan.push({ pnid, id, dari, nama: nama.get(dari) ?? null, waktu: dtk(mm.timestamp), konteks: str(obj(mm.context).id) || null, iklan, ...isiM });
         }
         for (const s of arr(v.statuses)) {
           const ss = obj(s);

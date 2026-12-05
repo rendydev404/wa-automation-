@@ -74,6 +74,9 @@ const DAFTAR_FITUR = {
   "katalog.tersedia": "Tandai produk tersedia",
   "katalog.habis": "Tandai produk habis",
   "katalog.urutkan": "Ubah urutan produk",
+  "katalog.materi.tambah": "Tambah materi Katalog Pintar (brosur/video/PDF)",
+  "katalog.materi.ubah": "Ubah materi Katalog Pintar",
+  "katalog.sapaan": "Simpan sapaan pertama lead iklan",
 
   // ---------- Histori percakapan & Uji bot ----------
   "percakapan.hapus": "Hapus satu percakapan",
@@ -114,6 +117,7 @@ const DAFTAR_FITUR = {
   "admin.ubah_kuota": "Ubah kuota nomor pengguna",
   "admin.bonus_kuota": "Beri bonus balasan AI",
   "admin.ai_akun": "Atur mesin AI per akun",
+  "admin.katalog_pintar": "Izinkan/cabut Katalog Pintar akun",
   "admin.ubah_peran": "Ubah peran pengguna",
   "admin.blokir": "Blokir akun pengguna",
   "admin.buka_blokir": "Buka blokir akun pengguna",

@@ -59,9 +59,18 @@ export type EventWa =
       kutipan?: { teks: string; dariKami: boolean; foto: (() => Promise<Foto | null>) | null } | null;
       /** Lawan bicara mengedit pesannya; `teks` berisi versi barunya. */
       diedit?: boolean;
+      /** Pesan datang dari iklan Click-to-WhatsApp Meta (data rujukan iklan di pesan), null/undefined bila bukan. */
+      iklan?: InfoIklan | null;
     }
   /** Pesan masuk di chat ini terbaca dari perangkat lain milik nomor (HP pemilik). */
   | { jenis: "dibaca"; sesi: string; chat: string };
+
+/** Rujukan iklan Click-to-WhatsApp (Baileys: contextInfo.externalAdReply; Cloud API: referral). */
+export interface InfoIklan {
+  judul: string | null;
+  url: string | null;
+  id: string | null;
+}
 
 export class WaError extends Error {
   /** Pesan versi Inggris (tampilan /eng, dipilih di actions.ts); `message` tetap bahasa Indonesia (juga untuk log). */
@@ -211,6 +220,7 @@ export interface JalurLuar {
   kirimTeks(nama: string, alamat: string, teks: string, padaId?: (id: string) => void, kutipId?: string | null): Promise<string>;
   kirimGambar(nama: string, alamat: string, gambar: Buffer, mime: string, caption: string, padaId?: (id: string) => void): Promise<string>;
   kirimDokumen(nama: string, alamat: string, dokumen: Buffer, mime: string, namaBerkas: string, caption: string, padaId?: (id: string) => void): Promise<string>;
+  kirimVideo(nama: string, alamat: string, video: Buffer, mime: string, caption: string, padaId?: (id: string) => void): Promise<string>;
   kirimTemplat(nama: string, alamat: string, t: TemplatKirim, padaId?: (id: string) => void): Promise<string>;
   tandaiDibaca(nama: string, ids: string[]): Promise<void>;
   lepas(nama: string): Promise<void>;
@@ -746,6 +756,21 @@ function konteksPesan(B: Baileys, c: proto.IMessage): proto.IContextInfo | null 
 }
 
 /**
+ * Rujukan iklan Click-to-WhatsApp di pesan pertama dari iklan Meta: WhatsApp menempelkan `externalAdReply` (sourceType
+ * "ad") dan/atau `conversionSource` ke konteks pesan. Null bila pesan biasa.
+ */
+function iklanPesan(B: Baileys, c: proto.IMessage): InfoIklan | null {
+  const ctx = konteksPesan(B, c);
+  if (!ctx) return null;
+  const ad = ctx.externalAdReply;
+  const sumber = `${ctx.conversionSource ?? ""} ${ctx.entryPointConversionSource ?? ""}`.toLowerCase();
+  const dariIklan = (!!ad && (String(ad.sourceType ?? "").toLowerCase() === "ad" || !!ad.sourceId)) || /ad|ctwa/.test(sumber);
+  if (!dariIklan) return null;
+  const pendek = (x: string | null | undefined, n: number) => (x ? String(x).trim().slice(0, n) || null : null);
+  return { judul: pendek(ad?.title ?? ad?.body, 140), url: pendek(ad?.sourceUrl, 300), id: pendek(ad?.sourceId, 60) };
+}
+
+/**
  * Teks dan lampiran sebuah pesan; null untuk yang bukan pesan percakapan (protokol, reaksi, dsb.). Suntingan pesan
  * (MESSAGE_EDIT) diperlakukan sebagai pesan baru berisi versi suntingannya, ditandai `diedit`.
  */
@@ -860,6 +885,7 @@ async function pesanTiba(B: Baileys, s: Sesi, sock: WASocket, m: WAMessage): Pro
     suara: audio ? () => unduhAudio(B, s, sock, m, audio) : null,
     kutipan: m.key.fromMe ? null : kutipanPesan(B, s, sock, m, isi.konten),
     diedit: isi.diedit,
+    iklan: m.key.fromMe ? null : iklanPesan(B, isi.konten),
   });
 }
 
@@ -1676,6 +1702,18 @@ export async function kirimGambar(nama: string, alamat: string, gambar: Buffer, 
   const id = B.generateMessageIDV2(sock.user?.id);
   padaId?.(id);
   await denganBatas(sock.sendMessage(alamat, { image: gambar, mimetype: mime, caption }, { messageId: id }), 45_000, "mengirim foto");
+  return id;
+}
+
+/** Kirim satu video (materi Katalog Pintar, MP4 maks 16 MB) dengan keterangan; `padaId` seperti kirimTeks. */
+export async function kirimVideo(nama: string, alamat: string, video: Buffer, mime: string, caption: string, padaId?: (id: string) => void): Promise<string> {
+  const j = luar(nama);
+  if (j) return j.kirimVideo(nama, alamat, video, mime, caption, padaId);
+  const { sock } = aktif(nama);
+  const B = await baileys();
+  const id = B.generateMessageIDV2(sock.user?.id);
+  padaId?.(id);
+  await denganBatas(sock.sendMessage(alamat, { video, mimetype: mime, ...(caption ? { caption } : {}) }, { messageId: id }), 180_000, "mengirim video");
   return id;
 }
 

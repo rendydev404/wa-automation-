@@ -1,7 +1,8 @@
 import "server-only";
 import { db, getSetting, sekarang } from "./db";
 import { akunBerbayar } from "./langganan";
-import { BATAS_KATALOG, type KirimProduk, MAKS_HARGA_PRODUK, type Produk, pilihUntukKirim } from "./katalog-def";
+import { BATAS_KATALOG, type KirimProduk, MAKS_HARGA_PRODUK, type MateriKirim, type Produk, pilihUntukKirim } from "./katalog-def";
+import { daftarMateri, isiBerkas } from "./katalog-pintar";
 import { staf } from "./peran";
 import { modeMesin } from "./mode";
 
@@ -33,9 +34,14 @@ export function jenisFoto(d: Uint8Array): FotoMime | null {
 
 const KOLOM = "id, nama, harga, deskripsi, tersedia, foto IS NOT NULL AS \"adaFoto\", urutan, updated_at AS diubah";
 
-export async function daftarProduk(numberId: number): Promise<Produk[]> {
+/** Produk satu nomor; `materi` = sertakan materi jawaban Katalog Pintar (dibaca bersamaan, tanpa isi berkas). */
+export async function daftarProduk(numberId: number, opsi: { materi?: boolean } = {}): Promise<Produk[]> {
   const sql = await db();
-  return [...(await sql<Produk[]>`SELECT ${sql.unsafe(KOLOM)} FROM produk WHERE number_id = ${numberId} ORDER BY urutan, id`)];
+  const [baris, materi] = await Promise.all([
+    sql<Produk[]>`SELECT ${sql.unsafe(KOLOM)} FROM produk WHERE number_id = ${numberId} ORDER BY urutan, id`,
+    opsi.materi ? daftarMateri(numberId) : null,
+  ]);
+  return materi ? baris.map((p) => ({ ...p, materi: materi.get(p.id) ?? [] })) : [...baris];
 }
 
 const gk = globalThis as unknown as { __waKatalogBoleh?: Map<number, { at: number; ok: boolean }> };
@@ -153,14 +159,28 @@ export async function fotoProduk(id: number): Promise<{ numberId: number; data: 
   return r?.foto && r.foto_mime ? { numberId: r.number_id, data: r.foto, mime: r.foto_mime, diubah: r.updated_at } : undefined;
 }
 
-/** Produk (beserta fotonya) yang dikirim untuk sebuah tag AI. */
-export async function bahanKirim(numberId: number, tag: KirimProduk): Promise<{ daftar: Produk[]; daftarTeks: boolean; foto: (Produk & { data: Buffer; mime: string })[] }> {
-  const daftar = await daftarProduk(numberId);
+/** Materi yang akan dikirim beserta isi berkasnya (null = materi teks saja). */
+export type MateriBerisi = MateriKirim & { data: Buffer | null };
+
+/**
+ * Produk (beserta fotonya) dan materi (beserta berkasnya) yang dikirim untuk sebuah tag AI. `daftar` = katalog yang
+ * dipakai AI giliran ini (sudah berisi materi bila akun Katalog Pintar), supaya tidak dibaca ulang.
+ */
+export async function bahanKirim(
+  numberId: number,
+  tag: KirimProduk,
+  daftar?: Produk[],
+): Promise<{ daftar: Produk[]; daftarTeks: boolean; foto: (Produk & { data: Buffer; mime: string })[]; materi: MateriBerisi[] }> {
+  daftar ??= await daftarProduk(numberId, { materi: tag.materi.length > 0 });
   const pilih = pilihUntukKirim(daftar, tag);
-  if (!pilih.foto.length) return { daftar, daftarTeks: pilih.daftarTeks, foto: [] };
   const sql = await db();
-  const baris = await sql<{ id: number; foto: Buffer; foto_mime: string }[]>`
-    SELECT id, foto, foto_mime FROM produk WHERE number_id = ${numberId} AND id IN ${sql(pilih.foto.map((p) => p.id))} AND foto IS NOT NULL`;
+  const [baris, berkas] = await Promise.all([
+    pilih.foto.length
+      ? sql<{ id: number; foto: Buffer; foto_mime: string }[]>`
+          SELECT id, foto, foto_mime FROM produk WHERE number_id = ${numberId} AND id IN ${sql(pilih.foto.map((p) => p.id))} AND foto IS NOT NULL`
+      : [],
+    isiBerkas(numberId, pilih.materi.filter((m) => m.jenis).map((m) => m.id)),
+  ]);
   const per = new Map(baris.map((b) => [b.id, b]));
   return {
     daftar,
@@ -169,5 +189,7 @@ export async function bahanKirim(numberId: number, tag: KirimProduk): Promise<{ 
       const b = per.get(p.id);
       return b ? [{ ...p, data: b.foto, mime: b.foto_mime }] : [];
     }),
+    // Materi berjenis berkas yang berkasnya hilang dilewati; materi teks saja tetap dikirim.
+    materi: pilih.materi.flatMap((m): MateriBerisi[] => (m.jenis ? (berkas.has(m.id) ? [{ ...m, data: berkas.get(m.id)! }] : []) : [{ ...m, data: null }])),
   };
 }

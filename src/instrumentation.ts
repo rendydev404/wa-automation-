@@ -52,6 +52,9 @@ export async function register() {
       // Sapaan email untuk pembayaran paket yang tidak selesai, tiap 5 menit (tanpa WhatsApp: lihat sapa-bayar.ts).
       const { mulaiSapaBayar } = await import("@/lib/sapa-bayar");
       mulaiSapaBayar();
+      // Bot Telegram notifikasi prospek (Katalog Pintar): webhook didaftarkan sekali bila TELEGRAM_BOT_TOKEN dipasang.
+      const { daftarkanWebhook } = await import("@/lib/telegram");
+      void daftarkanWebhook();
     }
     // Analitik perilaku pengguna: event di memori ditulis berkelompok tiap ~10 dtk & baris lama dihapus tiap 6 jam.
     const { mulaiAnalitik } = await import("@/lib/analitik");

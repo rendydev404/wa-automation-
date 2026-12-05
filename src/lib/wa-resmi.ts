@@ -377,6 +377,12 @@ const jalur: JalurLuar = {
     const id = await unggahMedia(k, gambar, mime, `foto.${mime.split("/")[1] || "jpg"}`);
     return kirimPesan(k, { to, type: "image", image: { id, ...(caption ? { caption } : {}) } }, padaId);
   },
+  async kirimVideo(nama, alamat, video, mime, caption, padaId) {
+    const k = kredDari(nama);
+    const to = tujuan(alamat);
+    const id = await unggahMedia(k, video, mime, "video.mp4");
+    return kirimPesan(k, { to, type: "video", video: { id, ...(caption ? { caption } : {}) } }, padaId);
+  },
   async kirimDokumen(nama, alamat, dokumen, mime, namaBerkas, caption, padaId) {
     const k = kredDari(nama);
     const to = tujuan(alamat);
@@ -503,6 +509,7 @@ function prosesIsi(w: IsiWebhook, dari: Kred): void {
       foto: p.foto ? () => fotoDari(k, p.foto!.id) : null,
       suara: p.suara ? () => suaraDari(k, p.suara!.id) : null,
       kutipan: null,
+      iklan: p.iklan ?? null,
     };
     antre(k.sesi, () => kabariDariLuar(ev));
   }

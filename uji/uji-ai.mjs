@@ -751,9 +751,10 @@ const produkUji = [
 ];
 
 await cek("katalog: tag <kirim_produk> dipisah dari jawaban (kode P, 'semua', tag terpotong); blok sistem memuat harga & status; yang dikirim hanya produk tersedia berfoto", async () => {
-  assert.deepEqual(KT.ambilKirimProduk("Ini fotonya ya Kak 👇\n<kirim_produk>P12, P14,p12</kirim_produk>"), { teks: "Ini fotonya ya Kak 👇", produk: [12, 14] });
-  assert.deepEqual(KT.ambilKirimProduk("Ini katalog kami ya\n<kirim_produk>semua</kirim_produk>"), { teks: "Ini katalog kami ya", produk: "semua" });
-  assert.deepEqual(KT.ambilKirimProduk("Oke\n<kirim_produk>P12"), { teks: "Oke", produk: [12] });
+  const tag = (produk, materi = [], semua = false) => ({ semua, produk, materi });
+  assert.deepEqual(KT.ambilKirimProduk("Ini fotonya ya Kak 👇\n<kirim_produk>P12, P14,p12</kirim_produk>"), { teks: "Ini fotonya ya Kak 👇", produk: tag([12, 14]) });
+  assert.deepEqual(KT.ambilKirimProduk("Ini katalog kami ya\n<kirim_produk>semua</kirim_produk>"), { teks: "Ini katalog kami ya", produk: tag([], [], true) });
+  assert.deepEqual(KT.ambilKirimProduk("Oke\n<kirim_produk>P12"), { teks: "Oke", produk: tag([12]) });
   assert.deepEqual(KT.ambilKirimProduk("Biasa saja."), { teks: "Biasa saja.", produk: null });
   assert.equal(KT.ambilKirimProduk("<kirim_produk>abc</kirim_produk>").produk, null);
   const b = KT.blokKatalog(produkUji);
@@ -761,14 +762,44 @@ await cek("katalog: tag <kirim_produk> dipisah dari jawaban (kode P, 'semua', ta
   assert.match(b, /\[P13\] Roti Bakar — harga tanya admin/);
   assert.match(b, /\[P14\] Matcha Latte — Rp22\.000 — HABIS \(ada foto\)/);
   assert.equal(KT.blokKatalog([]), "");
-  assert.deepEqual(KT.pilihUntukKirim(produkUji, [12, 13, 14, 99]).foto.map((p) => p.id), [12]);
-  const semua = KT.pilihUntukKirim(produkUji, "semua");
+  assert.deepEqual(KT.pilihUntukKirim(produkUji, tag([12, 13, 14, 99])).foto.map((p) => p.id), [12]);
+  const semua = KT.pilihUntukKirim(produkUji, tag([], [], true));
   assert.deepEqual([semua.daftarTeks, semua.foto.map((p) => p.id)], [true, [12]]);
   assert.equal(KT.teksKatalog(produkUji), "*Katalog produk*\n1. *Kopi Susu Aren* — Rp18.000\n   Es, 250 ml\n2. *Roti Bakar* — harga tanya admin");
   assert.equal(KT.captionProduk(produkUji[0]), "*Kopi Susu Aren*\nRp18.000\nEs, 250 ml");
   // Jawaban AI sudah memuat daftarnya sendiri: daftar katalog tidak dikirim dua kali (fotonya tetap)
   assert.equal(KT.perluDaftar("Ini katalog kami ya 👇", produkUji), true);
   assert.equal(KT.perluDaftar("Ini katalognya:\n*Kopi Susu Aren* Rp18.000\n*Roti Bakar*", produkUji), false);
+});
+
+await cek("Katalog Pintar: materi [M..] di blok AI, tag campur P+M, materi item habis tidak dikirim, keterangan & nama berkas, sapaan + pilihan", async () => {
+  const m = (id, produkId, topik, teks, jenis) => ({ id, produkId, topik, teks, jenis, mime: null, namaBerkas: null, ukuran: 0, urutan: id, dikirimN: 0, diubah: 1 });
+  const rumah = [
+    { id: 40, nama: "Grand Aster Permata", harga: null, deskripsi: "Tipe 36 & 45", tersedia: true, adaFoto: false, urutan: 1, diubah: 1, materi: [m(7, 40, "Brosur", "", "dokumen"), m(8, 40, "Lokasi", "5 menit dari tol Cibitung.\nMaps: https://maps.app/x", "gambar")] },
+    { id: 41, nama: "Mega Aster 2", harga: null, deskripsi: "", tersedia: true, adaFoto: false, urutan: 2, diubah: 1, materi: [m(9, 41, "Video ke lokasi", "Rute dari stasiun", "video")] },
+    { id: 42, nama: "Aster Lama", harga: null, deskripsi: "", tersedia: false, adaFoto: false, urutan: 3, diubah: 1, materi: [m(10, 42, "Brosur", "", "dokumen")] },
+  ];
+  const b = KT.blokKatalog(rumah);
+  assert.match(b, /\[P40\] Grand Aster Permata[^\n]*\n   \[M7\] Brosur \(PDF\)\n   \[M8\] Lokasi \(gambar\): 5 menit dari tol Cibitung\. \/ Maps: https:\/\/maps\.app\/x/);
+  assert.match(b, /\[M9\] Video ke lokasi \(video\): Rute dari stasiun/);
+  assert.ok(!b.includes("[M10]"), "materi item yang habis tidak ditawarkan");
+  assert.match(b, /Baris \[M\.\.\]/, "aturan materi hanya muncul bila ada materi");
+  assert.ok(!KT.blokKatalog(produkUji).includes("Baris [M..]"));
+  assert.deepEqual(KT.ambilKirimProduk("Ini brosurnya ya Kak 👇\n<kirim_produk>M7, P40, m9, M7</kirim_produk>"), { teks: "Ini brosurnya ya Kak 👇", produk: { semua: false, produk: [40], materi: [7, 9] } });
+  assert.deepEqual(KT.ambilKirimProduk("<kirim_produk>M1,M2,M3,M4</kirim_produk>").produk.materi, [1, 2, 3], "maksimal 3 materi per balasan");
+  const pilih = KT.pilihUntukKirim(rumah, { semua: false, produk: [], materi: [8, 10, 99] });
+  assert.deepEqual(pilih.materi.map((x) => [x.id, x.produk]), [[8, "Grand Aster Permata"]]);
+  assert.equal(KT.captionMateri(pilih.materi[0]), "5 menit dari tol Cibitung.\nMaps: https://maps.app/x");
+  const brosur = KT.pilihUntukKirim(rumah, { semua: false, produk: [], materi: [7] }).materi[0];
+  assert.equal(KT.captionMateri(brosur), "*Grand Aster Permata* · Brosur");
+  assert.equal(KT.namaBerkasMateri(brosur), "Grand Aster Permata - Brosur.pdf");
+  assert.equal(KT.teksRiwayatMateri(brosur), "[Materi terkirim M7] Grand Aster Permata · Brosur (PDF)");
+  const s = { aktif: true, cakupan: "iklan", teks: "Halo {nama}, mau info perumahan yang mana?", pilihan: true, materi: [] };
+  assert.equal(KT.teksSapaan(s, rumah, "Budi"), "Halo Budi, mau info perumahan yang mana?\n\n1. Grand Aster Permata\n2. Mega Aster 2\n\nBalas dengan angkanya ya 🙏");
+  assert.equal(KT.teksSapaan({ ...s, pilihan: false }, rumah, null), "Halo Kak, mau info perumahan yang mana?");
+  assert.equal(KT.teksPilihan(rumah.slice(0, 1)), "", "satu item saja: tanpa daftar pilihan");
+  // Pemeriksa: "aku kirimkan brosurnya" sah karena tag materi memang mengirimnya.
+  assert.deepEqual(periksaJawaban("Siap Kak, aku kirimkan brosurnya ya 👇\n<kirim_produk>M7</kirim_produk>", `${SUMBER}\n${b}`, { katalog: true }).map((p) => p.jenis), []);
 });
 
 await cek("katalog gambar panduan (nomor CS ChatGerCep): bukan produk, tanpa harga, tidak ikut 'semua', blok terpisah ringkas", async () => {
@@ -778,8 +809,8 @@ await cek("katalog gambar panduan (nomor CS ChatGerCep): bukan produk, tanpa har
   ];
   const campur = [...produkUji, ...panduan];
   assert.equal(KT.captionProduk(panduan[0]), `*${panduan[0].nama}*\nBeri nama nomor: Tulis nama bebas.`, "tanpa 'harga tanya admin'");
-  assert.deepEqual(KT.pilihUntukKirim(campur, "semua").foto.map((p) => p.id), [12]);
-  assert.deepEqual(KT.pilihUntukKirim(campur, [30, 31]).foto.map((p) => p.id), [30, 31]);
+  assert.deepEqual(KT.pilihUntukKirim(campur, { semua: true, produk: [], materi: [] }).foto.map((p) => p.id), [12]);
+  assert.deepEqual(KT.pilihUntukKirim(campur, { semua: false, produk: [30, 31], materi: [] }).foto.map((p) => p.id), [30, 31]);
   assert.ok(!KT.teksKatalog(campur).includes("Panduan"));
   const b = KT.blokKatalog(campur);
   assert.match(b, /<katalog_produk>[\s\S]*<\/katalog_produk>\n<gambar_panduan>/);
@@ -1142,7 +1173,7 @@ await cek("penyaring prospek: tag penilaian dipisah dari jawaban; penutup, kata 
     );
   try {
     const j = await AI.tanyaAiTerjaga({ sessionId: "x", sistem: "S", pesan: "harga menu gimna?" }, `${SUMBER}\n${yangMana}`, { nilai: true, katalog: true });
-    assert.deepEqual([j.teks, j.nilai, j.kirimProduk], [yangMana, "prospek", "semua"]);
+    assert.deepEqual([j.teks, j.nilai, j.kirimProduk], [yangMana, "prospek", { semua: true, produk: [], materi: [] }]);
   } finally {
     globalThis.fetch = asli;
   }

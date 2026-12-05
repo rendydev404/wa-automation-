@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ImagePlus, Loader2, RotateCcw, Send, X } from "lucide-react";
+import { FileText, ImagePlus, Loader2, RotateCcw, Send, X } from "lucide-react";
 import { useBahasa } from "./bahasa";
 
 interface Gelembung {
@@ -10,6 +10,27 @@ interface Gelembung {
   teks: string;
   meta?: string;
   foto?: string;
+  /** Materi Katalog Pintar: video atau dokumen PDF yang di WhatsApp dikirim setelah jawaban. */
+  video?: string;
+  dokumen?: { url: string; nama: string };
+}
+
+interface MateriUji {
+  id: number;
+  jenis: "gambar" | "video" | "dokumen" | null;
+  caption: string;
+  nama: string | null;
+  v: number;
+}
+
+const urlMateri = (m: MateriUji) => `/api/katalog/materi/berkas?id=${m.id}&v=${m.v}`;
+
+/** Gelembung yang akan terkirim di WhatsApp untuk satu materi. */
+function gelembungMateri(m: MateriUji): Gelembung {
+  if (m.jenis === "gambar") return { dari: "bot", teks: m.caption, foto: urlMateri(m) };
+  if (m.jenis === "video") return { dari: "bot", teks: m.caption, video: urlMateri(m) };
+  if (m.jenis === "dokumen") return { dari: "bot", teks: m.caption, dokumen: { url: urlMateri(m), nama: m.nama ?? "Brosur.pdf" } };
+  return { dari: "bot", teks: m.caption };
 }
 
 const sesiBaru = () => Math.random().toString(36).slice(2, 14).padEnd(8, "0");
@@ -88,7 +109,7 @@ export function TestChat({ numberId }: { numberId: number }) {
           ...(lampiran ? { foto: lampiran } : {}),
         }),
       });
-      const d = (await res.json().catch(() => ({}))) as { teks?: string; ms?: number; mode?: keyof typeof MODE; pelajaran?: number; diblokir?: boolean; error?: string; abaikan?: string; selesai?: boolean; nilai?: keyof typeof NILAI | null; katalog?: { daftar: string; foto: { id: number; caption: string }[] } | null };
+      const d = (await res.json().catch(() => ({}))) as { teks?: string; ms?: number; mode?: keyof typeof MODE; pelajaran?: number; diblokir?: boolean; error?: string; abaikan?: string; selesai?: boolean; nilai?: keyof typeof NILAI | null; katalog?: { daftar: string; foto: { id: number; caption: string }[]; materi?: MateriUji[] } | null };
       if (res.ok && d.abaikan) {
         setPesan((p) => [
           ...p,
@@ -125,7 +146,13 @@ export function TestChat({ numberId }: { numberId: number }) {
           .join(" · ");
         // Katalog: di WhatsApp dikirim sebagai pesan terpisah setelah jawaban (daftar, lalu foto + nama + harga).
         const kat = d.katalog;
-        const kiriman: Gelembung[] = kat ? [...(kat.daftar ? [{ dari: "bot" as const, teks: kat.daftar }] : []), ...kat.foto.map((f) => ({ dari: "bot" as const, teks: f.caption, foto: `/api/katalog/foto?id=${f.id}` }))] : [];
+        const kiriman: Gelembung[] = kat
+          ? [
+              ...(kat.daftar ? [{ dari: "bot" as const, teks: kat.daftar }] : []),
+              ...kat.foto.map((f) => ({ dari: "bot" as const, teks: f.caption, foto: `/api/katalog/foto?id=${f.id}` })),
+              ...(kat.materi ?? []).map(gelembungMateri),
+            ]
+          : [];
         setPesan((p) => [...p, { dari: "bot", teks: d.teks!, meta }, ...kiriman]);
       } else setPesan((p) => [...p, { dari: "galat", teks: d.error ?? t(`Gagal (HTTP ${res.status}).`, `Failed (HTTP ${res.status}).`) }]);
     } catch {
@@ -172,6 +199,13 @@ export function TestChat({ numberId }: { numberId: number }) {
               {g.foto && (
                 // eslint-disable-next-line @next/next/no-img-element -- data URL lokal / foto katalog privat, bukan aset yang perlu dioptimasi
                 <img src={g.foto} alt={g.dari === "bot" ? t("Foto produk", "Product photo") : t("Foto uji", "Test photo")} className={`max-h-48 rounded-lg object-cover ${g.teks ? "mb-1.5" : ""}`} />
+              )}
+              {g.video && <video src={g.video} controls preload="metadata" className={`max-h-56 w-full rounded-lg bg-black ${g.teks ? "mb-1.5" : ""}`} />}
+              {g.dokumen && (
+                <a href={g.dokumen.url} target="_blank" rel="noopener" className={`flex items-center gap-2 rounded-lg border border-line bg-subtle px-3 py-2 text-[12.5px] font-semibold text-fg hover:bg-subtle/70 ${g.teks ? "mb-1.5" : ""}`}>
+                  <FileText className="size-4 shrink-0 text-danger" aria-hidden />
+                  <span className="min-w-0 truncate">{g.dokumen.nama}</span>
+                </a>
               )}
               {g.dari === "bot" ? <TeksWa teks={g.teks} /> : g.teks}
             </div>

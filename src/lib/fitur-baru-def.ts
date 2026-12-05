@@ -21,11 +21,32 @@ export interface FiturBaru {
   isi: Teks;
   /** Nama tur sorotan yang diputar di halaman tujuan (TUR_SAH di actions.ts). */
   tur: string;
-  /** Halaman tujuan. `nomor-qr` = tab Pengaturan nomor pertama yang tersambung lewat scan QR (pengguna tanpa nomor itu dilewati). */
-  tujuan: "nomor-qr";
+  /**
+   * Halaman tujuan. `nomor-qr` = tab Pengaturan nomor pertama yang tersambung lewat scan QR (pengguna tanpa nomor itu
+   * dilewati); `nomor-katalog` = tab Katalog nomor pertama.
+   */
+  tujuan: "nomor-qr" | "nomor-katalog";
+  /**
+   * Hanya untuk akun yang memenuhi syarat ini (mis. diizinkan staf). Fitur bersyarat juga diumumkan ke akun yang dibuat
+   * sesudah rilis, karena aksesnya baru diberikan belakangan.
+   */
+  syarat?: "katalog-pintar";
 }
 
 export const FITUR_BARU: readonly FiturBaru[] = [
+  {
+    kode: "katalog-pintar",
+    rilis: Math.floor(Date.UTC(2026, 11, 5, 7, 0) / 1000), // 5 Des 2026 14.00 WIB
+    berlakuHari: 120,
+    judul: { id: "Baru: Katalog Pintar sudah aktif di akun Anda", en: "New: Smart Catalog is now active on your account" },
+    isi: {
+      id: "AI kini bisa mengirim brosur, video, dan PDF per produk sesuai pertanyaan pelanggan, menyapa lead dari iklan Meta secara otomatis, dan melaporkan prospek hangat & panas ke Telegram Anda.",
+      en: "AI can now send brochures, videos, and PDFs per product based on the customer's question, greet Meta ad leads automatically, and report warm & hot leads to your Telegram.",
+    },
+    tur: "katalog-pintar",
+    tujuan: "nomor-katalog",
+    syarat: "katalog-pintar",
+  },
   {
     kode: "kontak-tersimpan",
     rilis: Math.floor(Date.UTC(2026, 10, 24, 7, 0) / 1000), // 24 Nov 2026 14.00 WIB
@@ -43,4 +64,4 @@ export const FITUR_BARU: readonly FiturBaru[] = [
 export const KUNCI_LIHAT = (kode: string) => `baru:${kode}`;
 
 /** Jalur halaman tujuan (tanpa awalan bahasa); `?tur=` memutar turnya begitu halaman tampil. */
-export const jalurFiturBaru = (f: FiturBaru, numberId: number) => `/nomor/${numberId}?tur=${encodeURIComponent(f.tur)}#pengaturan`;
+export const jalurFiturBaru = (f: FiturBaru, numberId: number) => `/nomor/${numberId}?tur=${encodeURIComponent(f.tur)}#${f.tujuan === "nomor-katalog" ? "katalog" : "pengaturan"}`;

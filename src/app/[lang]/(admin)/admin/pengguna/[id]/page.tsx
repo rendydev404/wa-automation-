@@ -10,7 +10,7 @@ import { nomorMilik } from "@/lib/numbers";
 import { penggunaById } from "@/lib/pengguna";
 import { kuotaBawaan, requireStaf } from "@/lib/session";
 import { infoSesi } from "@/lib/wa";
-import { AksiAkun, FormAiAkun, FormBonusKuota, FormBlokir, FormKuota, HapusAkun, HentikanLangganan, PutuskanWa } from "../../form-admin";
+import { AksiAkun, FormAiAkun, FormKatalogPintar, FormBonusKuota, FormBlokir, FormKuota, HapusAkun, HentikanLangganan, PutuskanWa } from "../../form-admin";
 import { BerikanPaket } from "../../berikan-paket";
 import { sekarang } from "@/lib/db";
 import { kursUsd } from "@/lib/kurs";
@@ -309,6 +309,14 @@ async function Isi({ params }: { params: Promise<{ id: string }> }) {
               <FormAiAkun id={u.id} penyedia={u.ai_penyedia} umum={umum} adaKunci={!!kunciAnthropic()} />
             </div>
           </section>
+          {!staf(u.peran) && (
+            <section className="card p-4 sm:p-6">
+              <h2 className="text-[15px] font-bold">Katalog Pintar</h2>
+              <div className="mt-3">
+                <FormKatalogPintar id={u.id} nyala={!!u.katalog_pintar} berbayar={!!u.paket_nama} />
+              </div>
+            </section>
+          )}
           {!staf(u.peran) && (
             <section className="card p-4 sm:p-6">
               <h2 className="text-[15px] font-bold">Kuota perangkat</h2>

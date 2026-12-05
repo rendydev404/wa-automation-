@@ -6,7 +6,9 @@ import { aiUntukAkun, catatBalasanLokal, catatKuotaHabis, daftarPaket, sisaKuota
 import { uang } from "./format";
 import { MEREK } from "./merek";
 import { adaKnowledge, susunSistem } from "./knowledge";
-import { type KirimProduk, bahanKirim, captionProduk, daftarProduk, katalogBoleh, perluDaftar, teksKatalog } from "./katalog";
+import { type KirimProduk, bahanKirim, captionMateri, captionProduk, daftarProduk, katalogBoleh, namaBerkasMateri, perluDaftar, teksKatalog, teksRiwayatMateri, teksSapaan } from "./katalog";
+import { ambilSapaan, catatMateriTerkirim, catatSapaanTerkirim, katalogPintarBoleh } from "./katalog-pintar";
+import { laporProspek } from "./telegram";
 import { type Nomor, catatStat, catatTerhubung, nomorBySesi } from "./numbers";
 import { kontakDiabaikan, kontakSaatTerhubung } from "./kontak";
 import { catatPesan, chatDipercaya, posisiPercakapan, riwayatUntukAi, tandaiBeli, tandaiMinat, tandaiProspek, tandaiSpam } from "./percakapan";
@@ -21,7 +23,7 @@ import { CATATAN_KODE_DIBLOKIR, TOLAK_KODE, adaKode } from "./penjaga";
 import { sttTerkonfigurasi, transkripsi } from "./stt";
 import type { Foto } from "./types";
 import type { WAMessage } from "baileys";
-import { type EventWa, type TemplatKirim, digitWa, infoSesi, kirimGambar, kirimTemplat, kirimTeks, mengetik, mengetikLagi, padaEvent, tandaiDibaca } from "./wa";
+import { type EventWa, type TemplatKirim, digitWa, infoSesi, kirimDokumen, kirimGambar, kirimTemplat, kirimTeks, kirimVideo, mengetik, mengetikLagi, padaEvent, tandaiDibaca } from "./wa";
 import { botBoleh, fiturBoleh, lawanNomorUji, sandboxAktif, verifikasiNomorUjiKePusat } from "./mesin/lisensi";
 import { POLA_PESAN_UJI } from "./api-def";
 
@@ -191,6 +193,14 @@ interface Antrean {
   /** Tingkat minat beli tersimpan (percakapan.minat: 0 dingin, 1 hangat, 2 panas; null = belum dinilai) & kapan dinilai. */
   minat: number | null;
   minatPada: number;
+  /** Chat yang benar-benar baru: belum pernah ada giliran AI, balasan bot, atau balasan manusia (sapaan pertama). */
+  baru: boolean;
+  /** Sapaan pertama Katalog Pintar sudah diputuskan untuk chat ini (dikirim atau tidak), sekali per antrean. */
+  sapaanCek: boolean;
+  /** Sapaan pertama yang menunggu dikirim pada giliran berikutnya (menggantikan jawaban AI untuk pesan pertama). */
+  sapaan: { teks: string; materi: number[] } | null;
+  /** Materi Katalog Pintar yang terkirim di chat ini -> kapan (ms), pengaman kiriman beruntun. */
+  materiKirim: Map<number, number>;
 }
 
 interface Keadaan {
@@ -320,13 +330,24 @@ function ubahStatus(kunci: string, a: Antrean, status: StatusChat, alasan: strin
  * Simpan tingkat minat bila naik dari tingkat saat ini (sesudah luruh), atau sama tetapi sudah > 1 hari sejak dinilai
  * (menyegarkan waktunya supaya tidak luruh selagi chat masih aktif). Selain itu tanpa tulis ke database.
  */
-function perbaruiMinat(kunci: string, a: Antrean, baru: number): void {
+function perbaruiMinat(kunci: string, a: Antrean, baru: number, userId: number | null = null): void {
   const t = sekarang();
   const kini = minatEfektif(a.minat, a.minatPada, t);
   if (kini !== null && (baru < kini || (baru === kini && t - a.minatPada < 86400))) return;
   a.minat = baru;
   a.minatPada = t;
   tulisLatar(() => tandaiMinat(kunci, baru, t));
+  // Minat NAIK ke hangat/panas: laporan ke Telegram pemilik (Katalog Pintar; anti-dobel per tingkat di telegram.ts).
+  // Ditunda sebentar supaya jawaban AI giliran ini sudah tercatat di histori dan ikut di laporan; tidak lewat antrean
+  // tulis supaya permintaan ke Telegram tidak menahan tulisan lain.
+  if (userId !== null && baru >= 1 && (kini === null || baru > kini)) {
+    const tingkat = baru;
+    setTimeout(() => {
+      void st.tulis
+        .then(() => laporProspek({ userId, numberId: a.numberId, kunci, tingkat }))
+        .catch((e) => console.warn(`[bridge] laporan prospek gagal sesi=${a.sesi}: ${e instanceof Error ? e.message : e}`));
+    }, skala(15_000));
+  }
 }
 
 /** Rapikan keluaran model ke format WhatsApp, sekaligus pengaman terakhir dari sisa penanda sistem yang bocor. */
@@ -370,6 +391,58 @@ export async function kirimSapaan(d: { numberId: number; sesi: string; alamat: s
   return id;
 }
 
+/**
+ * Sapaan pertama Katalog Pintar untuk chat baru (pengaturan per nomor, katalog-pintar.ts): teks pemilik + daftar
+ * pilihan item + sampai 3 materi. Cakupan "iklan" = hanya pesan yang membawa rujukan iklan Click-to-WhatsApp.
+ */
+async function siapkanSapaan(nomor: Nomor, ev: Extract<EventWa, { jenis: "pesan" }>): Promise<{ teks: string; materi: number[] } | null> {
+  if (nomor.user_id === null) return null;
+  const s = await ambilSapaan(nomor.id);
+  if (!s.aktif || !s.teks.trim() || (s.cakupan === "iklan" && !ev.iklan)) return null;
+  if (!(await katalogPintarBoleh(nomor.user_id))) return null;
+  const daftar = s.pilihan ? await daftarProduk(nomor.id) : [];
+  return { teks: teksSapaan(s, daftar, ev.namaPengirim ?? null), materi: s.materi };
+}
+
+/**
+ * Kirim sapaan pertama sebagai giliran chat ini: dibaca + "mengetik" seperti balasan biasa, batal bila pemilik
+ * mengambil alih. Pesan pertama dianggap terjawab (tanpa AI, tanpa memotong kuota); AI melanjutkan dari pesan
+ * berikutnya dan membaca sapaan ini dari histori (chat_state belum dibuat, jadi giliran AI pertama = sesi baru yang
+ * menyertakan histori terakhir) + catatan.
+ */
+async function kirimSapaanPertama(
+  kunci: string,
+  a: Antrean,
+  generasi: number,
+  mulaiMengetik: () => Promise<number>,
+  berhentiMengetik: () => void,
+): Promise<void> {
+  const s = a.sapaan!;
+  a.sapaan = null;
+  a.teks.length = 0;
+  a.foto.length = 0;
+  a.suara.clear();
+  const mulai = await mulaiMengetik();
+  const sisa = (st.minMengetikMs ?? acakMengetik()) - (Date.now() - mulai);
+  if (sisa > 0) await tidur(sisa);
+  berhentiMengetik();
+  if (a.generasi !== generasi || sedangDijeda(a)) return; // pemilik membalas sendiri lebih dulu
+  try {
+    await kirimTeks(a.sesi, a.alamat, s.teks, (id) => ingat(st.terkirim, id, 500));
+    a.balasanAkhir = s.teks;
+    a.kirimAkhirMs = Date.now();
+    a.kutip = null;
+    statistik(a.numberId, "dibalas");
+    tulisLatar(() => catatPesan({ numberId: a.numberId, kunci, peran: 1, teks: s.teks, waktu: sekarang() }));
+    tulisLatar(() => catatSapaanTerkirim(a.numberId));
+    if (s.materi.length) await kirimKatalog(a, kunci, { semua: false, produk: [], materi: s.materi }, s.teks);
+    catat(a, `Sapaan pembuka otomatis dari pemilik SUDAH terkirim ke pelanggan ini (lihat riwayat). Jangan menyapa ulang atau mengulang isinya; lanjutkan dari pilihan/jawaban pelanggan. Bila pelanggan membalas dengan angka, itu nomor item dari daftar pilihan di sapaan tersebut.`);
+    console.info(`[bridge] sapaan pertama Katalog Pintar terkirim sesi=${a.sesi}`);
+  } catch (e) {
+    galat(a, e);
+  }
+}
+
 function jadwalkan(kunci: string, a: Antrean, ms: number): void {
   if (a.timer) clearTimeout(a.timer);
   a.timer = setTimeout(() => void proses(kunci), ms);
@@ -395,6 +468,24 @@ async function kirimKatalog(a: Antrean, kunci: string, tag: KirimProduk, jawaban
       await kirimGambar(a.sesi, a.alamat, p.data, p.mime, captionProduk(p), (id) => ingat(st.terkirim, id, 500));
       terkirim.push(`[Foto produk] ${captionProduk(p).replace(/\n/g, " · ")}`);
     }
+    // Materi Katalog Pintar (brosur, video, PDF, teks jawaban). Materi yang sama tidak dikirim dua kali dalam 10 menit
+    // (pengaman bila AI mengulang tag); permintaan ulang sesudahnya dilayani.
+    const dikirim: number[] = [];
+    for (const m of b.materi) {
+      if (Date.now() - (a.materiKirim.get(m.id) ?? 0) < 600_000) continue;
+      await tidur(skala(m.jenis === "video" ? 1_400 : 900));
+      const padaId = (id: string) => ingat(st.terkirim, id, 500);
+      const caption = captionMateri(m);
+      if (m.jenis === "gambar" && m.data) await kirimGambar(a.sesi, a.alamat, m.data, m.mime ?? "image/jpeg", caption, padaId);
+      else if (m.jenis === "video" && m.data) await kirimVideo(a.sesi, a.alamat, m.data, m.mime ?? "video/mp4", caption, padaId);
+      else if (m.jenis === "dokumen" && m.data) await kirimDokumen(a.sesi, a.alamat, m.data, m.mime ?? "application/pdf", namaBerkasMateri(m), m.teks.trim() ? caption : "", padaId);
+      else if (m.teks.trim()) await kirimTeks(a.sesi, a.alamat, m.teks.trim(), padaId);
+      else continue;
+      a.materiKirim.set(m.id, Date.now());
+      dikirim.push(m.id);
+      terkirim.push(`${teksRiwayatMateri(m)}${m.teks.trim() ? `: ${m.teks.trim()}` : ""}`);
+    }
+    if (dikirim.length) tulisLatar(() => catatMateriTerkirim(dikirim));
     if (terkirim.length) tulisLatar(() => catatPesan({ numberId: a.numberId, kunci, peran: 1, teks: terkirim.join("\n"), waktu: sekarang() }));
   } catch (e) {
     console.warn(`[bridge] katalog gagal dikirim sesi=${a.sesi}: ${e instanceof Error ? e.message : e}`);
@@ -559,6 +650,13 @@ async function proses(kunci: string): Promise<void> {
       a.teks.length = 0;
       a.foto.length = 0;
       a.siap = null;
+      a.sapaan = null; // sapaan pertama hanya untuk pesan pertama; tidak ditunda ke pesan berikutnya
+      return;
+    }
+
+    // Sapaan pertama Katalog Pintar: menggantikan jawaban AI untuk pesan pertama chat baru (tanpa panggilan AI).
+    if (a.sapaan && a.teks.length) {
+      await kirimSapaanPertama(kunci, a, generasi, mulaiMengetik, berhentiMengetik);
       return;
     }
 
@@ -602,13 +700,16 @@ async function proses(kunci: string): Promise<void> {
         // Nomor CS ChatGerCep selalu dinilai (tingkat minat dipakai follow-up prospek), walau penyaringnya mati;
         // strike/bisu & pengalaman ML tetap hanya bila penyaring aktif.
         // Begitu juga nomor pengguna yang follow-up-nya aktif (followup-usaha.ts memakai minat & "sudah beli").
-        const mintaNilai = pakaiNilai || !!st.kaitCs?.nomorCs().ids.has(nomor.id) || !!st.kaitCs?.nomorFollowup?.().has(nomor.id);
-        const [ai, saringSpam, katalog, penilaian] = await Promise.all([
+        // Katalog Pintar juga selalu dinilai: tingkat minat dipakai laporan prospek ke Telegram (telegram.ts).
+        const pintarP = katalogPintarBoleh(nomor.user_id).catch(() => false);
+        const [ai, saringSpam, katalog, penilaian, pintar] = await Promise.all([
           aiUntukAkun(nomor.user_id),
           nomor.saring_spam && fiturBoleh("spam") ? st.tulis.then(() => chatDipercaya(kunci)).then((p) => !p, () => false) : false,
-          katalogBoleh(nomor.user_id).then((ok) => (ok ? daftarProduk(nomor.id) : []), () => []),
+          Promise.all([katalogBoleh(nomor.user_id), pintarP]).then(([ok, pintar]) => (ok ? daftarProduk(nomor.id, { materi: pintar }) : []), () => []),
           pakaiNilai && pesan.trim() ? nilaiPesan(nomor.id, pesan) : null,
+          pintarP,
         ]);
+        const mintaNilai = pakaiNilai || pintar || !!st.kaitCs?.nomorCs().ids.has(nomor.id) || !!st.kaitCs?.nomorFollowup?.().has(nomor.id);
         const lengkap = tanpaIngatan(ai.penyedia);
         const riwayat = st.tulis.then(() => riwayatUntukAi(kunci, { sesiBaru: sesi !== sesiLalu, tertunda, lengkap }));
         // Posisi obrolan (awal / sedang berjalan / kembali setelah lama): AI tidak membuka dengan salam di tengah obrolan.
@@ -646,11 +747,11 @@ async function proses(kunci: string): Promise<void> {
         if (label === "prospek" && !hasil.abaikan) {
           const dariTag = hasil.minat ? idMinat(hasil.minat) : null;
           const baru = katalog.length > 0 && hasil.kirimProduk ? Math.max(dariTag ?? 0, 1) : dariTag;
-          if (baru !== null) perbaruiMinat(kunci, a, baru);
+          if (baru !== null) perbaruiMinat(kunci, a, baru, nomor.user_id);
           // Sudah beli: tidak dibujuk lagi sebagai lead, jadi bahan pengingat order ulang (followup-usaha.ts).
           if (hasil.beli) {
             const t = sekarang();
-            perbaruiMinat(kunci, a, 2);
+            perbaruiMinat(kunci, a, 2, nomor.user_id);
             tulisLatar(() => tandaiBeli(kunci, t));
           }
           // Penyaring mati (nomor CS) atau chat yang dikenal pemilik: status prospek tetap dicatat (lead), tanpa strike/bisu.
@@ -796,13 +897,14 @@ async function antreanUntuk(kunci: string, numberId: number, sesi: string, alama
   await st.tulis; // tulis yang masih antre untuk chat ini (bila ada) harus sudah sampai sebelum dibaca
   const sql = await db();
   // Satu query lewat dua indeks unik: keadaan chat + apakah lawan bicara sudah dikenal pemilik (penyaring tidak berlaku).
-  const [r] = await sql<(Partial<BarisChat> & { tercatat: boolean; dikenal: boolean; minat: number | null; minat_pada: number | null })[]>`
+  const [r] = await sql<(Partial<BarisChat> & { tercatat: boolean; dikenal: boolean; minat: number | null; minat_pada: number | null; balas_n: number; masuk_n: number })[]>`
     SELECT c.sesi_ke, c.last_at, c.jeda_sampai, c.jendela_awal, c.jendela_n, c.prospek, c.strike, c.bisu_sampai,
-           c.kunci IS NOT NULL AS tercatat, COALESCE(p.manusia_n > 0 OR p.spam = 2, false) AS dikenal, p.minat, p.minat_pada
+           c.kunci IS NOT NULL AS tercatat, COALESCE(p.manusia_n > 0 OR p.spam = 2, false) AS dikenal, p.minat, p.minat_pada,
+           COALESCE(p.bot_n + p.manusia_n, 0)::int AS balas_n, COALESCE(p.masuk_n, 0)::int AS masuk_n
       FROM (SELECT ${kunci}::text AS k) x
       LEFT JOIN chat_state c ON c.kunci = x.k
       LEFT JOIN percakapan p ON p.kunci = x.k`;
-  const { tercatat, dikenal, minat, minat_pada, ...chat } = r;
+  const { tercatat, dikenal, minat, minat_pada, balas_n, masuk_n, ...chat } = r;
   // Selagi menunggu database, event lain untuk chat yang sama tidak mungkin lewat (event satu nomor
   // diproses berurutan), tetapi tetap dijaga supaya tidak pernah ada dua antrean untuk satu chat.
   const sudah = st.antre.get(kunci);
@@ -844,6 +946,10 @@ async function antreanUntuk(kunci: string, numberId: number, sesi: string, alama
     terlewat: null,
     minat: minat ?? null,
     minatPada: minat_pada ?? 0,
+    baru: !tercatat && !dikenal && balas_n === 0 && masuk_n <= 1,
+    sapaanCek: false,
+    sapaan: null,
+    materiKirim: new Map(),
   };
   st.antre.set(kunci, a);
   if (st.antre.size > 500) rapikanAntrean();
@@ -1207,8 +1313,22 @@ export async function tanganiEvent(ev: EventWa): Promise<void> {
     });
     if (c) catat(a, c);
   }
+  // Chat dari iklan Click-to-WhatsApp: sumbernya dicatat sekali (tampil di notifikasi prospek).
+  if (ev.iklan) {
+    const iklan = ev.iklan;
+    tulisLatar(async () => {
+      const sql = await db();
+      await sql`UPDATE percakapan SET iklan = ${sql.json({ ...iklan })} WHERE kunci = ${kunci} AND iklan IS NULL`;
+    });
+  }
+  // Sapaan pertama Katalog Pintar: diputuskan sekali, hanya untuk chat yang benar-benar baru.
+  if (!a.sapaanCek) {
+    a.sapaanCek = true;
+    if (a.baru && !a.teks.length) a.sapaan = await siapkanSapaan(nomor, ev).catch(() => null);
+    a.baru = false;
+  }
   // Penyaring prospek: chat dibisukan / bot / ucapan penutup yang tidak perlu dijawab berhenti di sini (tanpa AI).
-  if (await saringProspek(kunci, a, nomor, ev.teks.trim())) return;
+  if (!a.sapaan && (await saringProspek(kunci, a, nomor, ev.teks.trim()))) return;
   if (kodeSuara && ev.suara) {
     const ambil = ev.suara;
     a.suara.set(

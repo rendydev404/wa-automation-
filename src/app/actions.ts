@@ -78,6 +78,7 @@ import {
   penggunaById,
   resetPassword,
   setAiAkun,
+  setKatalogPintar,
   setBlokir,
   setKuota,
   setPeran,
@@ -992,6 +993,21 @@ export async function adminAiAkunAction(_lalu: Hasil | null, form: FormData): Pr
   }, `/admin/pengguna/${id}`, "/admin/pengguna");
 }
 
+/** Izinkan / cabut Katalog Pintar untuk satu akun (staf: admin atau developer). */
+export async function adminKatalogPintarAction(id: number, nyala: boolean): Promise<Hasil> {
+  const admin = await requireStaf();
+  if (!idSah(id)) return { ok: false, pesan: "Pengguna tidak valid." };
+  return jalankanAdmin(
+    [admin.id, "admin.katalog_pintar"],
+    async () => {
+      await setKatalogPintar(admin, id, nyala);
+      return nyala ? "Katalog Pintar diizinkan. Aktif selama paket akun ini berjalan." : "Izin Katalog Pintar dicabut. Datanya tetap tersimpan.";
+    },
+    `/admin/pengguna/${id}`,
+    "/admin/pengguna",
+  );
+}
+
 /** Ubah peran akun (pengguna / developer / admin). Hanya admin: developer internal tidak bisa mengatur peran. */
 export async function adminPeranAction(id: number, peran: Peran): Promise<Hasil> {
   const admin = await requireAdminUtama();
@@ -1185,7 +1201,7 @@ export async function adminAiAction(_lalu: Hasil | null, form: FormData): Promis
 
 // ---------- Tur panduan ----------
 
-const TUR_SAH = new Set(["dashboard", "nomor", "admin", "kontak"]);
+const TUR_SAH = new Set(["dashboard", "nomor", "admin", "kontak", "katalog-pintar"]);
 
 /** Pengumuman fitur baru sudah dilihat (dibuka atau ditutup): tidak ditampilkan lagi di perangkat mana pun. */
 export async function tandaiFiturBaruAction(kode: string): Promise<void> {

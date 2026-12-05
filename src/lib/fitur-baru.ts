@@ -2,6 +2,7 @@ import "server-only";
 import { db, sekarang } from "./db";
 import { FITUR_BARU, type FiturBaru, KUNCI_LIHAT, jalurFiturBaru } from "./fitur-baru-def";
 import { nomorMilik } from "./numbers";
+import { katalogPintarBoleh } from "./katalog-pintar";
 
 /**
  * Pengumuman fitur baru yang ditampilkan ke pengguna ini sekarang, atau null (lib/fitur-baru-def.ts). Satu query
@@ -14,10 +15,13 @@ export async function pengumumanFiturBaru(userId: number, kini = sekarang()): Pr
   const sql = await db();
   const [u] = await sql<{ tur_selesai: string[]; created_at: number }[]>`SELECT tur_selesai, created_at FROM users WHERE id = ${userId}`;
   if (!u || !u.tur_selesai.includes("dashboard")) return null;
-  const nomorQr = (await nomorMilik(userId)).find((n) => n.jalur !== "resmi");
+  const nomor = await nomorMilik(userId);
+  const nomorQr = nomor.find((n) => n.jalur !== "resmi");
   for (const f of aktif) {
-    if (Number(u.created_at) >= f.rilis || u.tur_selesai.includes(KUNCI_LIHAT(f.kode)) || u.tur_selesai.includes(f.tur)) continue;
+    if ((!f.syarat && Number(u.created_at) >= f.rilis) || u.tur_selesai.includes(KUNCI_LIHAT(f.kode)) || u.tur_selesai.includes(f.tur)) continue;
+    if (f.syarat === "katalog-pintar" && !(await katalogPintarBoleh(userId))) continue;
     if (f.tujuan === "nomor-qr" && nomorQr) return { f, tujuan: jalurFiturBaru(f, nomorQr.id) };
+    if (f.tujuan === "nomor-katalog" && nomor[0]) return { f, tujuan: jalurFiturBaru(f, nomor[0].id) };
   }
   return null;
 }
