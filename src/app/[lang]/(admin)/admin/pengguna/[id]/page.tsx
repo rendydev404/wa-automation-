@@ -4,7 +4,7 @@ import { tingkatPaket } from "@/lib/tingkat-paket";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronRight, Repeat } from "lucide-react";
+import { ChevronDown, ChevronRight, Repeat } from "lucide-react";
 import { formatNomor, tanggal, waktuSingkatWib } from "@/lib/format";
 import { nomorMilik } from "@/lib/numbers";
 import { penggunaById } from "@/lib/pengguna";
@@ -162,24 +162,29 @@ async function Isi({ params }: { params: Promise<{ id: string }> }) {
         </dl>
       </header>
 
-      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
-        <div className="min-w-0 space-y-6">
+      {/*
+        Tiga kolom seimbang di layar lebar (A: perangkat & pengaturan akun, B: langganan & bonus, C: tindakan, follow-up,
+        zona bahaya), dua kolom di layar sedang (C membentang di bawah, isinya dua kolom), satu kolom di HP. Form yang
+        jarang dipakai dilipat supaya halaman tidak memanjang ke bawah.
+      */}
+      <div className={`grid grid-cols-1 items-start gap-5 lg:grid-cols-2 ${staf(u.peran) ? "" : "2xl:grid-cols-3"}`}>
+        <div className="min-w-0 space-y-5">
           <section className="card overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3.5 sm:px-5">
               <div>
                 <h2 className="text-[15px] font-bold">Perangkat WhatsApp</h2>
-                <p className="text-[13px] text-muted">
+                <p className="text-[12.5px] text-muted">
                   {nomor.length} dari {staf(u.peran) ? "∞" : (u.kuota_nomor ?? bawaan)} kuota terpakai
                 </p>
               </div>
               {!terkunci && <PutuskanWa id={u.id} jumlah={nomor.filter((n) => n.wa_id).length} />}
             </div>
-            <ul className="divide-y divide-line">
+            <ul className="max-h-[22rem] divide-y divide-line overflow-y-auto">
               {nomor.map((n) => {
                 const s = infoSesi(n.sesi);
                 return (
                   <li key={n.id}>
-                    <Link href={`/nomor/${n.id}`} className="flex items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-subtle/50">
+                    <Link href={`/nomor/${n.id}`} className="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-subtle/50 sm:px-5">
                       <span className="min-w-0">
                         <span className="block truncate text-[13.5px] font-semibold">{n.label}</span>
                         <span className="block text-[12.5px] text-muted tabular-nums">{n.wa_id ? formatNomor(n.wa_id) : "Belum ada nomor tertaut"}</span>
@@ -192,20 +197,47 @@ async function Isi({ params }: { params: Promise<{ id: string }> }) {
                   </li>
                 );
               })}
-              {nomor.length === 0 && <li className="px-5 py-8 text-center text-[13px] text-muted">Belum menambahkan nomor.</li>}
+              {nomor.length === 0 && <li className="px-5 py-6 text-center text-[13px] text-muted">Belum menambahkan nomor.</li>}
             </ul>
           </section>
-          <section className="card p-4 sm:p-6">
-            <h2 className="text-[15px] font-bold">Tindakan akun</h2>
-            <div className="mt-4">
-              <AksiAkun id={u.id} nama={u.nama} email={u.email} jumlahNomor={nomor.length} peran={u.peran} pelakuAdmin={admin.peran === "admin"} diriSendiri={diriSendiri} />
+          <section className="card p-4 sm:p-5">
+            <h2 className="text-[15px] font-bold">Pengaturan akun</h2>
+            {!staf(u.peran) && (
+              <div className="mt-3">
+                <h3 className="text-[13.5px] font-bold">Katalog Pintar</h3>
+                <div className="mt-1.5">
+                  <FormKatalogPintar id={u.id} nyala={!!u.katalog_pintar} berbayar={!!u.paket_nama} />
+                </div>
+              </div>
+            )}
+            <div className={staf(u.peran) ? "mt-3" : "mt-4 border-t border-line pt-4"}>
+              <h3 className="text-[13.5px] font-bold">Mesin AI akun</h3>
+              <p className="mt-0.5 text-[12.5px] text-muted">
+                Sekarang dijawab:{" "}
+                <span className="font-semibold text-fg">{ai.penyedia === "anthropic" ? `Claude API · ${atur.model}${ai.cadanganHermes ? " (cadangan Hermes)" : ""}` : "Hermes"}</span>
+              </p>
+              <div className="mt-3">
+                <FormAiAkun id={u.id} penyedia={u.ai_penyedia} umum={umum} adaKunci={!!kunciAnthropic()} />
+              </div>
             </div>
+            {!staf(u.peran) && (
+              <div className="mt-4 border-t border-line pt-4">
+                <h3 className="text-[13.5px] font-bold">Kuota perangkat</h3>
+                <div className="mt-2">
+                  <FormKuota id={u.id} kuota={u.kuota_nomor} bawaan={bawaan} />
+                </div>
+              </div>
+            )}
           </section>
         </div>
-        <div className="min-w-0 space-y-6">
-          {!staf(u.peran) && (
-            <section className="card p-4 sm:p-6">
-              <h2 className="text-[15px] font-bold">Langganan</h2>
+
+        {!staf(u.peran) && (
+          <div className="min-w-0 space-y-5">
+            <section className="card p-4 sm:p-5">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <h2 className="text-[15px] font-bold">Langganan</h2>
+                {aktif && <HentikanLangganan id={u.id} />}
+              </div>
               <p className="mt-1 text-[13px] text-muted">
                 <span className="font-semibold text-fg">{hak.paket}</span>
                 {hak.sampai ? ` · sampai ${tanggal(hak.sampai)}` : hak.percobaanDitolak
@@ -221,26 +253,26 @@ async function Isi({ params }: { params: Promise<{ id: string }> }) {
               <p className="mt-1 text-[13px] text-muted tabular-nums">
                 Balasan AI: {angka(terpakai)} / {hak.balasan === null ? "∞" : angka(hak.balasan)}
               </p>
-              <div className="mt-5 border-t border-line pt-4">
-                <h3 className="text-[13.5px] font-bold">Berikan / perpanjang paket</h3>
-                <p className="mt-0.5 mb-4 text-[12px] text-muted">Untuk pembayaran di luar Midtrans (transfer, tunai) atau kompensasi. Pembayarannya ikut tercatat di Transaksi.</p>
-                <BerikanPaket
-                  userId={u.id}
-                  paket={paket.map((p) => ({ id: p.id, kode: p.kode, nama: p.nama, harga: p.harga, durasi_hari: p.durasi_hari, kuota_nomor: p.kuota_nomor, kuota_balasan: p.kuota_balasan, aktif: p.aktif }))}
-                  sekarang={aktif ? { paket_id: aktif.paket_id, nama_paket: aktif.nama_paket, sampai: aktif.sampai, kuota_balasan: aktif.kuota_balasan } : null}
-                  kini={kini}
-                  saran={usdCustom === null ? null : { spek: custom, konteks: { usd: usdCustom, kurs, balasanPerNomorBulan: nyata.balasanPerNomorBulan } }}
-                />
-              </div>
-              {aktif && (
-                <div className="mt-4 border-t border-line pt-3">
-                  <HentikanLangganan id={u.id} />
+              <details className="group mt-4 rounded-xl border border-line">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3.5 py-2.5 text-[13.5px] font-semibold hover:bg-subtle/50 [&::-webkit-details-marker]:hidden">
+                  Berikan / perpanjang paket
+                  <ChevronDown className="size-4 text-muted transition-transform group-open:rotate-180" aria-hidden />
+                </summary>
+                <div className="border-t border-line px-3.5 pt-3 pb-4">
+                  <p className="mb-4 text-[12px] text-muted">Untuk pembayaran di luar Midtrans (transfer, tunai) atau kompensasi. Pembayarannya ikut tercatat di Transaksi.</p>
+                  <BerikanPaket
+                    userId={u.id}
+                    paket={paket.map((p) => ({ id: p.id, kode: p.kode, nama: p.nama, harga: p.harga, durasi_hari: p.durasi_hari, kuota_nomor: p.kuota_nomor, kuota_balasan: p.kuota_balasan, aktif: p.aktif }))}
+                    sekarang={aktif ? { paket_id: aktif.paket_id, nama_paket: aktif.nama_paket, sampai: aktif.sampai, kuota_balasan: aktif.kuota_balasan } : null}
+                    kini={kini}
+                    saran={usdCustom === null ? null : { spek: custom, konteks: { usd: usdCustom, kurs, balasanPerNomorBulan: nyata.balasanPerNomorBulan } }}
+                  />
                 </div>
-              )}
+              </details>
               {riwayat.length > 0 && (
-                <div className="mt-4 border-t border-line pt-3">
+                <div className="mt-4">
                   <p className="text-[11.5px] font-semibold tracking-[0.08em] text-muted uppercase">Riwayat langganan</p>
-                  <ul className="mt-2 space-y-2">
+                  <ul className="mt-2 max-h-56 space-y-2 overflow-y-auto pr-1">
                     {riwayat.map((l) => (
                       <li key={l.id} className="flex items-start justify-between gap-3 text-[12.5px]">
                         <span className="min-w-0">
@@ -259,29 +291,22 @@ async function Isi({ params }: { params: Promise<{ id: string }> }) {
                 </div>
               )}
             </section>
-          )}
-          {!staf(u.peran) && (
-            <Suspense fallback={<div aria-hidden className="card h-56 animate-denyut" />}>
-              <FollowupAkun id={u.id} />
-            </Suspense>
-          )}
-          {!staf(u.peran) && (
-            <section className="card p-4 sm:p-6">
+            <section className="card p-4 sm:p-5">
               <h2 className="text-[15px] font-bold">Bonus kuota balasan AI</h2>
-              <p className="mt-0.5 text-[13px] text-muted">
+              <p className="mt-0.5 text-[12.5px] text-muted">
                 Gratis, tanpa tercatat di Transaksi. Berlaku di periode kuota saat ini ({hak.sampai ? `paket sampai ${tanggal(hak.sampai)}` : hak.percobaan ? "masa free trial" : "bulan ini"}) dan langsung dipakai AI.
               </p>
-              <p className="mt-3 text-[13px] tabular-nums">
+              <p className="mt-2 text-[13px] tabular-nums">
                 Kuota periode ini: <span className="font-semibold">{hak.balasan === null ? "∞" : angka(hak.balasan)}</span>
                 {hak.bonus > 0 && <span className="text-muted"> (termasuk bonus +{angka(hak.bonus)})</span>} · terpakai {angka(terpakai)}
               </p>
-              <div className="mt-4">
+              <div className="mt-3">
                 <FormBonusKuota id={u.id} />
               </div>
               {bonus.length > 0 && (
                 <div className="mt-4 border-t border-line pt-3">
                   <p className="text-[11.5px] font-semibold tracking-[0.08em] text-muted uppercase">Riwayat bonus</p>
-                  <ul className="mt-2 space-y-2">
+                  <ul className="mt-2 max-h-40 space-y-2 overflow-y-auto pr-1">
                     {bonus.map((x) => (
                       <li key={x.id} className="flex items-start justify-between gap-3 text-[12.5px]">
                         <span className="min-w-0">
@@ -298,47 +323,38 @@ async function Isi({ params }: { params: Promise<{ id: string }> }) {
                 </div>
               )}
             </section>
-          )}
-          <section className="card p-4 sm:p-6">
-            <h2 className="text-[15px] font-bold">Mesin AI akun</h2>
-            <p className="mt-0.5 text-[13px] text-muted">
-              Sekarang dijawab:{" "}
-              <span className="font-semibold text-fg">{ai.penyedia === "anthropic" ? `Claude API · ${atur.model}${ai.cadanganHermes ? " (cadangan Hermes)" : ""}` : "Hermes"}</span>
-            </p>
-            <div className="mt-4">
-              <FormAiAkun id={u.id} penyedia={u.ai_penyedia} umum={umum} adaKunci={!!kunciAnthropic()} />
-            </div>
-          </section>
-          {!staf(u.peran) && (
-            <section className="card p-4 sm:p-6">
-              <h2 className="text-[15px] font-bold">Katalog Pintar</h2>
+          </div>
+        )}
+
+        <div className={`grid min-w-0 grid-cols-1 items-start gap-5 ${staf(u.peran) ? "" : "lg:col-span-2 lg:grid-cols-2 2xl:col-span-1 2xl:grid-cols-1"}`}>
+          <div className="min-w-0 space-y-5">
+            <section className="card p-4 sm:p-5">
+              <h2 className="text-[15px] font-bold">Tindakan akun</h2>
               <div className="mt-3">
-                <FormKatalogPintar id={u.id} nyala={!!u.katalog_pintar} berbayar={!!u.paket_nama} />
+                <AksiAkun id={u.id} nama={u.nama} email={u.email} jumlahNomor={nomor.length} peran={u.peran} pelakuAdmin={admin.peran === "admin"} diriSendiri={diriSendiri} />
               </div>
             </section>
-          )}
-          {!staf(u.peran) && (
-            <section className="card p-4 sm:p-6">
-              <h2 className="text-[15px] font-bold">Kuota perangkat</h2>
-              <div className="mt-4">
-                <FormKuota id={u.id} kuota={u.kuota_nomor} bawaan={bawaan} />
-              </div>
-            </section>
-          )}
+            {!staf(u.peran) && (
+              <Suspense fallback={<div aria-hidden className="card h-56 animate-denyut" />}>
+                <FollowupAkun id={u.id} />
+              </Suspense>
+            )}
+          </div>
           {!diriSendiri && !terkunci && (
-            <section className="card p-4 sm:p-6">
-              <h2 className="text-[15px] font-bold">{u.status === "diblokir" ? "Akun diblokir" : "Blokir akun"}</h2>
-              <div className="mt-4">
-                <FormBlokir id={u.id} diblokir={u.status === "diblokir"} alasan={u.alasan_blokir} />
+            <section className="card border-danger/30 p-4 sm:p-5">
+              <h2 className="text-[15px] font-bold text-danger">Zona bahaya</h2>
+              <div className="mt-3">
+                <h3 className="text-[13.5px] font-bold">{u.status === "diblokir" ? "Akun diblokir" : "Blokir akun"}</h3>
+                <div className="mt-2">
+                  <FormBlokir id={u.id} diblokir={u.status === "diblokir"} alasan={u.alasan_blokir} />
+                </div>
               </div>
-            </section>
-          )}
-          {!diriSendiri && !terkunci && (
-            <section className="card border-danger/30 p-4 sm:p-6">
-              <h2 className="text-[15px] font-bold text-danger">Hapus akun</h2>
-              <p className="mt-0.5 text-[13px] text-muted">Semua nomor, Informasi Usaha, dan histori percakapannya ikut terhapus permanen.</p>
-              <div className="mt-4">
-                <HapusAkun id={u.id} nama={u.nama} email={u.email} jumlahNomor={nomor.length} />
+              <div className="mt-4 border-t border-line pt-4">
+                <h3 className="text-[13.5px] font-bold text-danger">Hapus akun</h3>
+                <p className="mt-0.5 text-[12.5px] text-muted">Semua nomor, Informasi Usaha, dan histori percakapannya ikut terhapus permanen.</p>
+                <div className="mt-3">
+                  <HapusAkun id={u.id} nama={u.nama} email={u.email} jumlahNomor={nomor.length} />
+                </div>
               </div>
             </section>
           )}
@@ -377,7 +393,7 @@ async function FollowupAkun({ id }: { id: number }) {
   const f = await followupAkun(id);
   const b = f.baris;
   return (
-    <section className="card p-4 sm:p-6">
+    <section className="card p-4 sm:p-5">
       <h2 className="text-[15px] font-bold">Follow-up WhatsApp</h2>
       <p className="mt-0.5 text-[13px] text-muted">
         {f.tanpaNomorCs
