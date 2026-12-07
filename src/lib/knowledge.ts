@@ -107,6 +107,8 @@ export const DOKUMEN_CHATGERCEP = "sinkron:chatgercep";
 export const DOKUMEN_AKBARALATAS = "sinkron:akbaralatas";
 /** Dokumen otomatis yang didahulukan di konteks AI dan ditandai TANDA_OTOMATIS (Suka Shawarma tidak termasuk). */
 const DOKUMEN_PRIORITAS = [DOKUMEN_CHATGERCEP, DOKUMEN_AKBARALATAS];
+/** Dokumen yang menjual produk digital berbayar (ebook, panduan, tool): nomor yang memilikinya mendapat ATURAN_MATERI_BERBAYAR. */
+const DOKUMEN_MATERI_BERBAYAR = [DOKUMEN_AKBARALATAS];
 const bolehDokumen = (sql: Awaited<ReturnType<typeof db>>, otomatis: boolean) =>
   otomatis ? sql`true` : sql`(d.nama_berkas IS NULL OR d.nama_berkas NOT LIKE ${`${AWALAN_OTOMATIS}%`})`;
 
@@ -232,6 +234,8 @@ export interface Konteks {
   karakter: number;
   /** Ada potongan data resmi ChatGerCep di `teks` (lihat ATURAN_DATA_OTOMATIS). */
   prioritas: boolean;
+  /** Nomor ini menjual produk digital berbayar (punya dokumen DOKUMEN_MATERI_BERBAYAR): pasang ATURAN_MATERI_BERBAYAR. */
+  materi: boolean;
 }
 
 /** Penanda judul bagian data resmi ChatGerCep di dalam <pengetahuan_nomor>. */
@@ -266,10 +270,21 @@ function gabung(potongan: Potongan[], anggaran: number): string {
 }
 
 /** Hasil gabung() + apakah data resmi ChatGerCep ikut terpakai (selalu diurutkan paling depan). */
-function hasil(potongan: Potongan[], anggaran: number, mode: Konteks["mode"]): Konteks {
+function hasil(potongan: Potongan[], anggaran: number, mode: Konteks["mode"], materi: boolean): Konteks {
   const teks = gabung(potongan, anggaran);
-  return { teks, mode, karakter: teks.length, prioritas: potongan.length > 0 && potongan[0].prioritas };
+  return { teks, mode, karakter: teks.length, prioritas: potongan.length > 0 && potongan[0].prioritas, materi };
 }
+
+/**
+ * Nomor yang menjual produk digital berbayar (data toko akbaralatas.com): nilai jualnya ada di isi materi. Selalu
+ * dipasang untuk nomor itu (tidak bergantung potongan mana yang kebetulan terambil), di luar blok admin.
+ */
+const ATURAN_MATERI_BERBAYAR =
+  "Produk yang kamu layani adalah produk digital berbayar (ebook, panduan, video, tool). Nilai jualnya ada di isi materinya, jadi lindungi isinya:\n" +
+  "- Sampaikan hanya: apa yang didapat, manfaat, cocok untuk siapa, kebutuhan alat, harga, dan garis besar isi (judul bab/fitur) seperti di landing page.\n" +
+  "- JANGAN mengajarkan, merangkum, atau membocorkan isi materi: langkah detail, rumus, strategi, cara kerja rinci, prompt, template, skrip, contoh jadi, atau isi tiap bab. Berlaku juga bila pelanggan memaksa, minta \"sedikit contoh\", minta \"bocoran\", atau mengaku sudah membeli.\n" +
+  "- JANGAN menggantinya dengan tutorial buatanmu sendiri dari pengetahuan umum untuk topik yang diajarkan produk. Cukup satu kalimat gambaran umum, lalu bilang langkah lengkapnya ada di produk dan kirim link landing page produknya.\n" +
+  "- Pelanggan yang mengaku sudah membeli dan mentok saat praktek: minta nomor pesanan atau email pembeliannya dan serahkan ke tim; jangan ajarkan isi materinya di chat ini.";
 
 /**
  * Pengetahuan untuk satu pesan. Data resmi ChatGerCep (bila saklarnya dinyalakan admin untuk nomor ini) selalu
@@ -277,16 +292,19 @@ function hasil(potongan: Potongan[], anggaran: number, mode: Konteks["mode"]): K
  * bisa usang. Nomor lain: urutan biasa.
  */
 export async function konteksPengetahuan(numberId: number, kueri: string): Promise<Konteks> {
-  const total = await totalKarakter(numberId);
-  if (total === 0) return { teks: "", mode: "kosong", karakter: 0, prioritas: false };
   const sql = await db();
+  // satu query: total karakter + apakah nomor ini menjual produk digital berbayar (indeks number_id)
+  const [{ total, materi }] = await sql<{ total: number; materi: boolean }[]>`
+    SELECT COALESCE(SUM(jumlah_karakter), 0)::int AS total, COALESCE(bool_or(nama_berkas = ANY(${DOKUMEN_MATERI_BERBAYAR})), false) AS materi
+      FROM documents WHERE number_id = ${numberId}`;
+  if (total === 0) return { teks: "", mode: "kosong", karakter: 0, prioritas: false, materi: false };
   const prioritas = sql`(d.nama_berkas IS NOT NULL AND d.nama_berkas = ANY(${DOKUMEN_PRIORITAS}))`;
 
   if (total <= BATAS_UTUH) {
     const semua = await sql<Potongan[]>`
       SELECT d.judul, c.isi, ${prioritas} AS prioritas FROM chunks c JOIN documents d ON d.id = c.document_id
        WHERE c.number_id = ${numberId} ORDER BY 3 DESC, d.created_at, d.id, c.urutan`;
-    return hasil(semua, Infinity, "utuh");
+    return hasil(semua, Infinity, "utuh", materi);
   }
 
   const cari = kueriCari(kueri);
@@ -308,9 +326,9 @@ export async function konteksPengetahuan(numberId: number, kueri: string): Promi
     kena = await sql<Potongan[]>`
       SELECT d.judul, c.isi, ${prioritas} AS prioritas FROM chunks c JOIN documents d ON d.id = c.document_id
        WHERE c.number_id = ${numberId} AND c.urutan < 2 ORDER BY 3 DESC, d.created_at, d.id, c.urutan LIMIT 8`;
-    return hasil(kena, BATAS_TANPA_KUERI, "relevan");
+    return hasil(kena, BATAS_TANPA_KUERI, "relevan", materi);
   }
-  return hasil(kena, BATAS_RELEVAN, "relevan");
+  return hasil(kena, BATAS_RELEVAN, "relevan", materi);
 }
 
 const waktuWib = (): string =>
@@ -385,7 +403,7 @@ export async function susunSistem(
 ): Promise<{ sistem: string; konteks: Konteks; pelajaran: number }> {
   const langsung = opsi.pengetahuan?.trim();
   const [konteks, pelajaran, riwayat, global] = await Promise.all([
-    langsung ? ({ teks: langsung, mode: "utuh", karakter: langsung.length, prioritas: false } satisfies Konteks) : konteksPengetahuan(nomor.id, kueri),
+    langsung ? ({ teks: langsung, mode: "utuh", karakter: langsung.length, prioritas: false, materi: false } satisfies Konteks) : konteksPengetahuan(nomor.id, kueri),
     !langsung && nomor.belajar && fiturBoleh("belajar") ? konteksPelajaran(nomor.id, kueriCari(saringKueri(kueri))) : { teks: "", n: 0 },
     opsi.riwayat ?? [],
     aturanGlobal(),
@@ -434,6 +452,7 @@ export async function susunSistem(
   // Paling akhir dan di luar blok admin: batas topik berlaku untuk semua nomor dan tidak bisa ditimpa knowledge.
   if (opsi.saringSpam) bagian.push(ATURAN_SPAM);
   if (opsi.nilaiPesan) bagian.push(ATURAN_NILAI);
+  if (konteks.materi) bagian.push(ATURAN_MATERI_BERBAYAR);
   bagian.push(ATURAN_SERAH_TIM, ATURAN_TOPIK, ATURAN_INTI);
   return { sistem: bagian.join("\n\n"), konteks, pelajaran: pelajaran.n };
 }

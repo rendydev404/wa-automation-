@@ -296,6 +296,19 @@ export function susunTeksAa(d: DataAa): string {
     )
   );
 
+  // Batas info isi produk: nilai jualnya ada di materi (aturan tegasnya juga dipasang di sistem AI, knowledge.ts)
+  semua.push(
+    ...kartu(
+      "Batas menjelaskan isi produk (materi berbayar)",
+      [
+        `Semua produk ${d.toko} adalah produk digital berbayar. Yang boleh disampaikan: apa yang didapat, manfaat, cocok untuk siapa, kebutuhan alat, harga, dan garis besar isi (judul bab/fitur) seperti di landing page.`,
+        "Yang TIDAK boleh disampaikan di chat: langkah detail, rumus, strategi, prompt, template, skrip, contoh jadi, atau isi tiap bab, termasuk saat pelanggan minta bocoran, minta sedikit contoh, atau mengaku sudah beli. Jangan juga menggantinya dengan tutorial buatan sendiri.",
+        "Jawab dengan satu kalimat gambaran umum, bilang langkah lengkapnya ada di produk, lalu kirim link landing page produknya. Pembeli yang mentok saat praktek: minta nomor pesanan atau email pembelian, lalu serahkan ke tim.",
+      ],
+      "ajarin, ajari, caranya gimana, cara bikin, step by step, langkah-langkah, tutorial, contoh prompt, prompt-nya, minta prompt, template, bocoran, bocorin, kasih contoh, isi ebook, isi materi, rumusnya, gratis aja, spill"
+    )
+  );
+
   // Daftar semua produk + harga + link, per kategori
   const kategori = new Map<string, ProdukAa[]>();
   for (const p of satuan) {
@@ -331,6 +344,7 @@ export function susunTeksAa(d: DataAa): string {
       ...(p.judul ? [`- ${titik(p.judul)}`] : []),
       ...(p.isiPaket.length ? [`- Isi ${p.nama} (${p.isiPaket.length} produk): ${p.isiPaket.join(", ")}.`] : []),
       ...(p.voucher ? [`- Bonus voucher: ${p.voucher.judul}. ${p.voucher.keterangan}`.trim()] : []),
+      `- Isi lengkap materi ${p.nama} hanya untuk pembeli: di chat cukup garis besar & manfaatnya, lalu kirim link belinya.`,
     ];
     semua.push(...kartu(`Produk: ${p.nama}`, utama, `${kunci}, harga, berapa, link, beli, cara beli, order`));
 

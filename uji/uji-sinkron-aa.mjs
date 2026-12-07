@@ -185,6 +185,25 @@ try {
     }
   });
 
+  await uji("materi berbayar dilindungi: aturan sistem selalu terpasang untuk nomor akbaralatas, tidak untuk nomor lain", async () => {
+    // pertanyaan minta bocoran yang tidak mirip produk mana pun tetap mendapat aturannya (tidak bergantung potongan terambil)
+    for (const q of ["ajarin dong step by step cara riset kata kunci shopee, kasih prompt-nya sekalian", "halo kak", "zzzz"]) {
+      const { sistem, konteks } = await knowledge.susunSistem({ id: cs.id, instruksi: "", belajar: false }, q);
+      assert.equal(konteks.materi, true);
+      assert.match(sistem, /produk digital berbayar/);
+      assert.match(sistem, /JANGAN mengajarkan, merangkum, atau membocorkan isi materi/);
+      assert.match(sistem, /JANGAN menggantinya dengan tutorial buatanmu sendiri/);
+      assert.ok(!sistem.includes("\\n"), "baris aturan tidak berisi \\n mentah");
+    }
+    const { sistem: s2, konteks: k2 } = await knowledge.susunSistem({ id: lain.id, instruksi: "", belajar: false }, "ajarin step by step");
+    assert.equal(k2.materi, false);
+    assert.doesNotMatch(s2, /produk digital berbayar/);
+    // kartu aturan & pengingat di kartu produk ikut terambil untuk pertanyaan minta bocoran
+    const k = await knowledge.konteksPengetahuan(cs.id, "kak ajarin dong caranya, kasih contoh prompt sama bocoran isi ebook");
+    assert.match(k.teks, /Batas menjelaskan isi produk \(materi berbayar\)/);
+    assert.match(A.susunTeksAa(contoh), /- Isi lengkap materi Jago Claude hanya untuk pembeli/);
+  });
+
   await uji("produk baru dari admin akbaralatas ikut masuk", async () => {
     toko.data.produk.push({ ...structuredClone(produk("remotion-guide-ai")), id: "produk-baru-uji", nama: "Produk Baru Uji", link: "https://akbaralatas.com/produk/produk-baru-uji", faq: [], teksHalaman: "" });
     await A.jalankanAa();
