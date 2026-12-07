@@ -41,13 +41,15 @@ import { TurOtomatis } from "@/components/tur";
 import { turSelesai } from "@/lib/pengguna";
 import { konfigurasi as konfigurasiSinkron, nomorSinkron, statusSinkron, type Status } from "@/lib/sinkron";
 import { nomorSinkronCg, statusSinkronCg, type StatusCg } from "@/lib/sinkron-cg";
+import { nomorSinkronAa, statusSinkronAa, type StatusAa } from "@/lib/sinkron-aa";
 import { deretHarian, hariTerakhir, persen } from "@/lib/tren";
 import { staf } from "@/lib/peran";
 
-function teksStatusSinkron(s: Status | StatusCg): string {
+function teksStatusSinkron(s: Status | StatusCg | StatusAa): string {
   if (s.galat) return `Tarikan terakhir gagal: ${s.galat}`;
   if (!s.waktu) return "Belum pernah menarik data.";
-  return `Terakhir diperbarui ${tanggal(s.waktu)} (${s.karakter.toLocaleString("id-ID")} karakter).`;
+  const produk = "produk" in s && s.produk ? `${s.produk} produk, ` : "";
+  return `Terakhir diperbarui ${tanggal(s.waktu)} (${produk}${s.karakter.toLocaleString("id-ID")} karakter).`;
 }
 
 export default async function HalamanNomor(props: PageProps<"/[lang]/nomor/[id]">) {
@@ -85,12 +87,14 @@ async function Isi({ params }: { params: Promise<{ id: string }> }) {
   const admin = staf(user.peran);
 
   const hari = hariTerakhir(tanggalWib(), 7);
-  const [dokumen, sinkronIds, statusSs, sinkronCgIds, statusCg, ringkasanChat, daftarChat, stat, totalPelajaran, pelajaran, tur, produkDasar, katalogAktif, ml, sisaAi, pintar] = await Promise.all([
+  const [dokumen, sinkronIds, statusSs, sinkronCgIds, statusCg, sinkronAaIds, statusAa, ringkasanChat, daftarChat, stat, totalPelajaran, pelajaran, tur, produkDasar, katalogAktif, ml, sisaAi, pintar] = await Promise.all([
     daftarDokumen(id, admin),
     admin ? nomorSinkron() : Promise.resolve([] as number[]),
     admin ? statusSinkron() : Promise.resolve(null),
     admin ? nomorSinkronCg() : Promise.resolve([] as number[]),
     admin ? statusSinkronCg() : Promise.resolve(null),
+    admin ? nomorSinkronAa() : Promise.resolve([] as number[]),
+    admin ? statusSinkronAa() : Promise.resolve(null),
     ringkasanPercakapan(id),
     daftarPercakapan(id),
     statHarian(hari[0], id),
@@ -123,6 +127,7 @@ async function Isi({ params }: { params: Promise<{ id: string }> }) {
       <p className="text-[11.5px] font-semibold tracking-[0.08em] text-muted uppercase">{t("Data otomatis · khusus admin", "Automatic data · admin only")}</p>
       <SaklarSinkron jenis="cg" id={nomor.id} aktif={sinkronCgIds.includes(nomor.id)} siap keterangan={statusCg ? teksStatusSinkron(statusCg) : ""} />
       <SaklarSinkron jenis="ss" id={nomor.id} aktif={sinkronIds.includes(nomor.id)} siap={!!konfigurasiSinkron()} keterangan={statusSs ? teksStatusSinkron(statusSs) : ""} />
+      <SaklarSinkron jenis="aa" id={nomor.id} aktif={sinkronAaIds.includes(nomor.id)} siap keterangan={statusAa ? teksStatusSinkron(statusAa) : ""} />
     </aside>
   );
   // Mesin self-host: fitur yang dimatikan dari pusat tampil terkunci (pusat: selalu terbuka).

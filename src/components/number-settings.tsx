@@ -2,7 +2,7 @@
 
 import { useActionState, useOptimistic, useState, useTransition } from "react";
 import { ArrowLeftRight, ArrowRight, ChevronDown, Filter, Info, Settings2, ShieldCheck, Trash2 } from "lucide-react";
-import { hapusNomorAction, setBotAktifAction, setSaringProspekAction, setSaringSpamAction, setSinkronAction, setSinkronCgAction, ubahNomorAction } from "@/app/actions";
+import { hapusNomorAction, setBotAktifAction, setSaringProspekAction, setSaringSpamAction, setSinkronAaAction, setSinkronAction, setSinkronCgAction, ubahNomorAction } from "@/app/actions";
 import { angka } from "@/lib/format";
 import type { StatusMl } from "@/lib/prospek";
 import { useBahasa } from "./bahasa";
@@ -234,9 +234,15 @@ const SINKRON = {
     belumSiap: "",
     aksi: setSinkronCgAction,
   },
+  aa: {
+    judul: "Data akbaralatas.com otomatis",
+    info: "Produk, harga, link landing page, promo, cara beli, kebijakan refund & FAQ dari akbaralatas.com. Diperbarui sendiri setiap kali admin akbaralatas mengubah data, plus pengecekan tiap jam.",
+    belumSiap: "",
+    aksi: setSinkronAaAction,
+  },
 } as const;
 
-/** Knowledge otomatis khusus admin: data kasir Suka Shawarma (`ss`) atau data sistem ChatGerCep sendiri (`cg`). */
+/** Knowledge otomatis khusus admin: data kasir Suka Shawarma (`ss`), data sistem ChatGerCep sendiri (`cg`), atau data toko akbaralatas.com (`aa`). */
 export function SaklarSinkron({ jenis, id, aktif: awal, siap, keterangan }: { jenis: keyof typeof SINKRON; id: number; aktif: boolean; siap: boolean; keterangan: string }) {
   const j = SINKRON[jenis];
   const [aktif, setAktif] = useOptimistic(awal);

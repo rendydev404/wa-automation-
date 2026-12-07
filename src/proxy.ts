@@ -9,7 +9,8 @@ import { modeMesin } from "@/lib/mode";
 import { JALUR_LP_PUBLIK } from "@/lib/lp/def";
 import { COOKIE_VOUCHER, UMUR_COOKIE_VOUCHER, kodeVoucherSah, normalisasiKodeVoucher } from "@/lib/voucher-def";
 
-// /api/sinkron dipanggil database (bukan browser); keabsahannya dicek lewat tanda tangan HMAC di handler-nya.
+// /api/sinkron dipanggil database (bukan browser) dan /api/sinkron-aa dipanggil server akbaralatas.com; keabsahannya
+// dicek lewat tanda tangan HMAC di handler-nya.
 // "/" = landing page publik; /api/auth/google* = masuk dengan Google (sebelum ada sesi);
 // /api/midtrans/notifikasi = webhook Midtrans (keabsahan dicek lewat tanda tangan SHA-512 + status ulang dari API).
 // /api/ipaymu/notifikasi = callback iPaymu (trx_id harus cocok dengan transaksi kita + status ulang dari API iPaymu).
@@ -18,7 +19,7 @@ import { COOKIE_VOUCHER, UMUR_COOKIE_VOUCHER, kodeVoucherSah, normalisasiKodeVou
 // tanda tangan cookie sesi, ukuran, dan batas laju).
 const BERKAS_STATIS = /\.(?:png|jpe?g|webp|avif|gif|svg|ico|mp4|webm|woff2?)$/i;
 // Landing page per industri (/laundry, /bengkel, ...), /garansi, /sitemap(-lp).xml, dan /llms.txt: publik, tanpa login.
-const PUBLIK = new Set([...JALUR_LP_PUBLIK, "/", "/sitemap.xml", "/llms.txt", "/program-afiliasi", "/panduan", "/api/health", "/api/pendaftar", "/api/sinkron", "/api/auth/google", "/api/auth/google/callback", "/api/midtrans/notifikasi", "/api/ipaymu/notifikasi", "/api/telegram/webhook", "/api/voucher/terbit", "/api/sapa-bayar/berhenti", "/api/email/berhenti", "/api/admin/kampanye-email", "/api/demo-bot", "/api/analitik", "/api/lp/event", "/mode-api"]);
+const PUBLIK = new Set([...JALUR_LP_PUBLIK, "/", "/sitemap.xml", "/llms.txt", "/program-afiliasi", "/panduan", "/api/health", "/api/pendaftar", "/api/sinkron", "/api/sinkron-aa", "/api/auth/google", "/api/auth/google/callback", "/api/midtrans/notifikasi", "/api/ipaymu/notifikasi", "/api/telegram/webhook", "/api/voucher/terbit", "/api/sapa-bayar/berhenti", "/api/email/berhenti", "/api/admin/kampanye-email", "/api/demo-bot", "/api/analitik", "/api/lp/event", "/mode-api"]);
 
 /**
  * Developer API: diautentikasi di handler masing-masing, bukan cookie. /api/v1/* = API mesin self-host (Bearer key);

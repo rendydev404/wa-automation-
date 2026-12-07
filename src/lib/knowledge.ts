@@ -101,8 +101,12 @@ export async function totalKarakter(numberId: number): Promise<number> {
  * `otomatis` = sertakan dokumen itu (admin).
  */
 export const AWALAN_OTOMATIS = "sinkron:";
-/** Dokumen data resmi ChatGerCep (sinkron-cg.ts): satu-satunya dokumen otomatis yang didahulukan di konteks AI. */
+/** Dokumen data resmi ChatGerCep (sinkron-cg.ts): didahulukan di konteks AI. */
 export const DOKUMEN_CHATGERCEP = "sinkron:chatgercep";
+/** Dokumen data toko akbaralatas.com (sinkron-aa.ts): juga didahulukan, karena PDF produk unggahan bisa usang. */
+export const DOKUMEN_AKBARALATAS = "sinkron:akbaralatas";
+/** Dokumen otomatis yang didahulukan di konteks AI dan ditandai TANDA_OTOMATIS (Suka Shawarma tidak termasuk). */
+const DOKUMEN_PRIORITAS = [DOKUMEN_CHATGERCEP, DOKUMEN_AKBARALATAS];
 const bolehDokumen = (sql: Awaited<ReturnType<typeof db>>, otomatis: boolean) =>
   otomatis ? sql`true` : sql`(d.nama_berkas IS NULL OR d.nama_berkas NOT LIKE ${`${AWALAN_OTOMATIS}%`})`;
 
@@ -218,7 +222,7 @@ export function kueriCari(pesan: string): string | null {
 interface Potongan {
   judul: string;
   isi: string;
-  /** Dari dokumen data resmi ChatGerCep (DOKUMEN_CHATGERCEP): langsung dari database, selalu yang terbaru. */
+  /** Dari dokumen data resmi yang didahulukan (DOKUMEN_PRIORITAS): disusun otomatis dari sumbernya, selalu yang terbaru. */
   prioritas: boolean;
 }
 
@@ -234,10 +238,11 @@ export interface Konteks {
 const TANDA_OTOMATIS = "[DATA OTOMATIS TERBARU]";
 
 /**
- * Khusus nomor yang dinyalakan admin "Data ChatGerCep otomatis" (hanya nomor itu yang punya DOKUMEN_CHATGERCEP).
+ * Khusus nomor yang dinyalakan admin "Data ChatGerCep otomatis" atau "Data akbaralatas.com otomatis" (hanya nomor itu
+ * yang punya dokumen di DOKUMEN_PRIORITAS).
  * Dokumen itu disusun ulang dari database setiap kali datanya berubah, sedangkan PDF/teks unggahan bisa usang
  * (mis. harga paket lama). Bila keduanya ada, AI harus memakai yang otomatis dan tidak mempersoalkan selisihnya.
- * Dokumen otomatis lain (mis. Suka Shawarma, sinkron.ts) dan nomor lain tidak terpengaruh.
+ * Dokumen otomatis Suka Shawarma (sinkron.ts) dan nomor lain tidak terpengaruh.
  */
 const ATURAN_DATA_OTOMATIS =
   `Bagian bertanda ${TANDA_OTOMATIS} diambil langsung dari database sistem saat ini dan selalu paling baru. ` +
@@ -275,7 +280,7 @@ export async function konteksPengetahuan(numberId: number, kueri: string): Promi
   const total = await totalKarakter(numberId);
   if (total === 0) return { teks: "", mode: "kosong", karakter: 0, prioritas: false };
   const sql = await db();
-  const prioritas = sql`(d.nama_berkas IS NOT NULL AND d.nama_berkas = ${DOKUMEN_CHATGERCEP})`;
+  const prioritas = sql`(d.nama_berkas IS NOT NULL AND d.nama_berkas = ANY(${DOKUMEN_PRIORITAS}))`;
 
   if (total <= BATAS_UTUH) {
     const semua = await sql<Potongan[]>`

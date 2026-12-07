@@ -90,6 +90,7 @@ import { hapusPercakapan, kunciPercakapan, tandaiBukanSpam } from "@/lib/percaka
 import { bangunkanChat } from "@/lib/bridge";
 import { konfigurasi as konfigurasiSinkron, setNomorSinkron, statusSinkron } from "@/lib/sinkron";
 import { mintaSinkronCg, setNomorSinkronCg, statusSinkronCg } from "@/lib/sinkron-cg";
+import { setNomorSinkronAa, statusSinkronAa } from "@/lib/sinkron-aa";
 import { GalatOtp, gantiPasswordDenganToken, mintaOtp, verifikasiOtp } from "@/lib/lupa-password";
 import {
   MAKS_GAGAL_LOGIN,
@@ -555,6 +556,17 @@ export async function setSinkronCgAction(id: number, aktif: boolean): Promise<Ha
   revalidatePath("/dashboard");
   revalidatePath(`/nomor/${id}`);
   return catatBila(aktif && s.galat ? { ok: false, pesan: `Gagal menyusun data: ${s.galat}` } : { ok: true }, admin.id, aktif ? "sinkron.cg_nyalakan" : "sinkron.cg_matikan");
+}
+
+/** Data toko akbaralatas.com (produk, harga, link landing page, kebijakan, FAQ) sebagai knowledge otomatis: khusus admin. */
+export async function setSinkronAaAction(id: number, aktif: boolean): Promise<Hasil> {
+  const admin = await requireStaf();
+  if (!(await nomorUntuk(admin, id))) return { ok: false, pesan: "Nomor tidak ditemukan." };
+  await setNomorSinkronAa(id, aktif);
+  const s = await statusSinkronAa();
+  revalidatePath("/dashboard");
+  revalidatePath(`/nomor/${id}`);
+  return catatBila(aktif && s.galat ? { ok: false, pesan: `Gagal mengambil data: ${s.galat}` } : { ok: true }, admin.id, aktif ? "sinkron.aa_nyalakan" : "sinkron.aa_matikan");
 }
 
 export async function hapusNomorAction(id: number): Promise<Hasil> {

@@ -29,6 +29,9 @@ export async function register() {
       // Data sistem ChatGerCep (paket, harga, komisi, metode bayar) untuk nomor yang dinyalakan admin.
       const { mulaiSinkronCg } = await import("@/lib/sinkron-cg");
       mulaiSinkronCg();
+      // Data toko akbaralatas.com (produk, harga, link landing page, kebijakan) untuk nomor yang dinyalakan admin.
+      const { mulaiSinkronAa } = await import("@/lib/sinkron-aa");
+      mulaiSinkronAa();
       // Developer API di pusat: pengirim lisensi lewat webhook + perpanjangan & pengingat bayar (hanya bila kunci lisensi dipasang).
       const { mulaiDeveloperApi } = await import("@/lib/developer-api");
       mulaiDeveloperApi();

@@ -1,0 +1,2056 @@
+{
+ "versi": 1,
+ "situs": "https://akbaralatas.com",
+ "toko": "Akbar Alatas",
+ "bagian": [
+  {
+   "judul": "INFO TOKO",
+   "isi": "- Toko produk digital AI (ebook, panduan, materi belajar, dan tools) milik Akbar Alatas di akbaralatas.com.\n- Semua produk digital, sekali bayar. Setelah lunas, produk langsung muncul di Member Area, tautannya ada di halaman pesanan, dan dikirim ke email pembeli.\n- Produk berupa file dibaca langsung di Member Area (tombol \"Baca sekarang\"); produk berupa folder/link dibuka lewat tombol \"Buka materi\".\n- Pembeli bisa konsultasi gratis lewat WhatsApp kalau mentok saat praktek.\n- Garansi 100% uang kembali kalau produk tidak sesuai yang dijanjikan. Pengajuan refund paling lambat 3 hari (3x24 jam) sejak pembayaran berhasil; lewat dari itu tidak bisa diproses. Ketentuan lengkap di bagian KEBIJAKAN REFUND (https://akbaralatas.com/kebijakan-refund).\n- Produk untuk pemakaian pribadi atau usaha sendiri, tidak boleh dibagikan ulang atau dijual kembali (https://akbaralatas.com/syarat-ketentuan).",
+   "kunci": "toko apa, jual apa, siapa akbar alatas, produk digital, produk fisik, dikirim"
+  },
+  {
+   "judul": "PROMO",
+   "isi": "- Tidak ada promo khusus yang sedang berjalan selain harga yang tertulis di katalog.",
+   "kunci": "promo, diskon, potongan, harga promo, kode promo, kupon, voucher diskon"
+  },
+  {
+   "judul": "CARA BELI & BAYAR",
+   "isi": "- Beli lewat halaman produk (https://akbaralatas.com/produk/<id>) lalu tombol beli ke https://akbaralatas.com/checkout. Isi nama, email, dan nomor WhatsApp; akses dikirim ke email itu.\n- Pembayaran di halaman pembayaran resmi (QRIS / transfer bank); pilihan metodenya tampil di sana.",
+   "kunci": "cara beli, cara order, cara pesan, beli di mana, bayar, pembayaran, transfer, qris, e-wallet, virtual account, checkout, metode bayar"
+  },
+  {
+   "judul": "KELAS MEMBER & MASA AKSES",
+   "isi": "- Masa akses Paket Lengkap: Semua Cara Cuan Pakai AI: SEUMUR HIDUP, sekali bayar tanpa biaya perpanjangan atau langganan.\n- Kartu member di beranda Member Area: saat ini SEMUA member memakai kartu kelas Silver (termasuk pembeli paket lengkap dan member VIP).\n- Kelas Soliter dan Diamond belum dibuka. Jangan menjanjikan atau menjelaskan cara naik ke kelas itu; cukup bilang akan diumumkan nanti.\n- Kelas kartu hanya tampilan; hak akses produk tetap sesuai pembelian (pembeli paket lengkap tetap dapat semua isi paketnya).\n- Sisi belakang kartu member (ketuk kartunya) berisi koleksi, progres panduan, voucher, dan masa berlaku.",
+   "kunci": "kelas member, silver, soliter, diamond, masa akses, seumur hidup, kartu member, berlaku sampai"
+  },
+  {
+   "judul": "MEMBER AREA",
+   "isi": "- Menu Member Area: \"Beranda\" (https://akbaralatas.com/member), \"Produk\" (https://akbaralatas.com/member/rak), \"Cara Dapet Duit dari AI\" (https://akbaralatas.com/member/cara-dapet-duit), \"Produk lain\" (https://akbaralatas.com/member/produk-lain), \"Tanya Akbar Alatas\" (https://akbaralatas.com/member/konsultasi), \"Berita AI\" (https://akbaralatas.com/member/berita), \"UGC Marketing\" (https://akbaralatas.com/member/studioflow), \"FAQ\" (https://akbaralatas.com/member/faq), \"Kontak\" (https://akbaralatas.com/member/kontak).\n- Beranda (https://akbaralatas.com/member): video tur Member Area 1 menit, kartu progres belajar, kartu member, dan kartu kategori belajar \"Mau jago apa?\": Konten viral, Video AI, Foto & model AI, Iklan (Ads), Robot bisnis, Bisnis & ide cuan.\n- Halaman belajar tiap kategori: Konten viral = https://akbaralatas.com/member/belajar/konten, Video AI = https://akbaralatas.com/member/belajar/video-ai, Foto & model AI = https://akbaralatas.com/member/belajar/jualan, Iklan (Ads) = https://akbaralatas.com/member/belajar/iklan, Robot bisnis = https://akbaralatas.com/member/belajar/otomasi, Bisnis & ide cuan = https://akbaralatas.com/member/belajar/cuan.\n- Urutan belajar di SEMUA kategori sama: (1) dasar prompt dulu (ebook Rahasia Prompt Gemini, Jago Claude & Rahasia Prompt ChatGPT yang dimiliki, lalu videonya; cukup sekali, kebawa ke semua kategori), (2) ebook kategori itu urut dari dasar ke lanjut, (3) terakhir video cara dapet duit dari AI sesuai kategorinya (kebuka setelah ebook-nya beres).\n- Ebook yang belum dimiliki tetap kelihatan di halaman belajar (terkunci, tombol \"Lihat produknya\") dan tidak dihitung. Progres ebook dipakai bersama di semua kategori. Ganti kategori kapan saja dari kartu kategori di Beranda.\n- Produk (https://akbaralatas.com/member/rak): semua produk yang dimiliki, dikelompokkan per kategori yang sama (diawali \"Dasar prompt AI\"), bisa dicari, disaring per kategori, dan diurutkan. Tiap kelompok punya tautan \"Urutan belajar\".\n- Tur Member Area bisa diputar ulang dari tombol \"Tur\" di kepala halaman.",
+   "kunci": "member area, login, masuk, akses produk, buka produk, rak produk, belajar, password, akun"
+  },
+  {
+   "judul": "TANYA AKBAR ALATAS",
+   "isi": "- \"Tanya Akbar Alatas\" adalah asisten AI (bukan orangnya langsung) yang menjawab dari data resmi toko.\n- Jatah tanya: 15 pertanyaan per hari per member, diisi ulang setiap pukul 00.00 WIB.\n- Untuk bicara dengan tim (masalah pesanan, pembayaran, refund, akses), pakai menu Kontak di Member Area.",
+   "kunci": "tanya akbar alatas, asisten ai member area, kuota tanya"
+  },
+  {
+   "judul": "KEBIJAKAN REFUND",
+   "isi": "Terakhir diperbarui: 28 November 2026\nGaransi 100% uang kembali kalau produk tidak sesuai yang dijanjikan di halaman produknya. Pengajuan refund maksimal 3 hari setelah pembelian.\nSemua produk di akbaralatas.com adalah produk digital (e-book, panduan, tutorial, dan akses digital). Kami ingin Anda benar-benar bisa memakainya, jadi kebijakan ini dibuat sederhana dan adil.\n## Batas waktu pengajuan\nRefund diajukan paling lambat 3 hari (3 24 jam) sejak pembayaran berhasil. Pengajuan yang masuk setelah batas waktu itu tidak dapat kami proses, karena produk digital sudah dapat diakses penuh sejak pembayaran lunas.\n## Kapan refund diberikan\n- Produk yang diterima tidak sesuai dengan yang dijanjikan di halaman produk (isi, fitur, atau manfaat yang disebutkan).\n- Akses produk tidak bisa dibuka atau tidak sampai, dan kami tidak berhasil memperbaikinya setelah Anda menghubungi kami.\n- Anda sudah dibantu lewat konsultasi, tetapi produk tetap tidak bisa dipakai sesuai yang dijanjikan.\n## Kapan refund tidak diberikan\n- Pengajuan dikirim lebih dari 3 hari setelah pembayaran berhasil.\n- Produk sudah sesuai dengan yang dijanjikan, tetapi Anda berubah pikiran setelah mengakses isinya.\n- Hasil di usaha Anda berbeda dari contoh yang ada di produk. Hasil dipengaruhi banyak hal di luar produk dan tidak kami jamin.\n- Produk dibagikan ulang atau dipakai melanggar Syarat & Ketentuan.\n## Cara mengajukan refund\n- Dalam 3 hari setelah pembelian, hubungi kami lewat WhatsApp 0821-2638-792 atau email email@akbaralatas.com.\n- Sebutkan nomor pesanan, email pembeli, dan alasan Anda singkat saja.\n- Kami akan membantu lebih dulu supaya produknya bisa Anda pakai. Kalau memang tetap tidak sesuai, kami proses refund.\n## Proses pengembalian dana\n- Refund dikembalikan sebesar 100% dari harga yang Anda bayar.\n- Dana dikembalikan ke metode pembayaran yang dipakai (melalui iPaymu atau Midtrans, sesuai penyedia yang memproses pembayaran Anda), atau ke rekening/e-wallet yang Anda berikan bila pengembalian langsung tidak memungkinkan.\n- Proses memerlukan waktu hingga 7 hari kerja sejak refund disetujui, tergantung bank atau penyedia pembayaran.\n- Setelah refund, akses ke produk dapat kami nonaktifkan.\n## Pertanyaan\nBelum yakin apakah kasus Anda termasuk? Tanyakan dulu lewat halaman Kontak. Konsultasi gratis.",
+   "kunci": "refund, garansi, uang kembali, balikin uang, batal beli, pengembalian dana, klaim garansi, 3 hari"
+  },
+  {
+   "judul": "SYARAT & KETENTUAN",
+   "isi": "Terakhir diperbarui: 28 November 2026\nDengan membeli atau memakai produk di akbaralatas.com (dikelola oleh Akbar Alatas, selanjutnya disebut “Kami”), Anda (“Pembeli”) menyetujui syarat dan ketentuan di bawah ini. Mohon dibaca sebelum membayar.\n## 1. Produk\nKami menjual produk digital: e-book, panduan, tutorial, template, dan akses digital terkait penggunaan AI. Tidak ada barang fisik dan tidak ada pengiriman kurir. Deskripsi, isi, dan harga tiap produk tertera di halaman produknya.\n## 2. Pemesanan dan pembayaran\n- Harga ditampilkan dalam Rupiah dan sudah final saat Anda membayar. Harga dapat berubah sewaktu-waktu, tetapi pesanan yang sudah dibuat memakai harga saat dipesan.\n- Pembayaran diproses lewat penyedia pembayaran pihak ketiga berlisensi, yaitu iPaymu (ipaymu.com) dan Midtrans (QRIS, transfer bank / Virtual Account, dan e-wallet). Kami tidak menyimpan data kartu, rekening, atau e-wallet Anda.\n- Pesanan dianggap lunas setelah pembayaran terkonfirmasi oleh penyedia pembayaran. Pesanan yang tidak dibayar dalam waktu yang ditentukan akan kedaluwarsa.\n- Pastikan nama, email, dan nomor WhatsApp yang Anda isi benar. Akses produk dikirim ke email tersebut.\n## 3. Pengiriman akses\n- Setelah pembayaran lunas, tautan akses produk dikirim otomatis ke email Anda dan juga tampil di halaman pesanan.\n- Jika email tidak masuk, periksa folder Spam atau Promosi. Anda juga bisa membuka kembali halaman pesanan, atau menghubungi kami dengan nomor pesanan.\n- Beberapa produk menyertakan kode voucher untuk layanan pihak lain (misalnya paket di PantauReview atau ChatGerCep). Voucher memiliki ketentuan klaim dan masa berlaku sendiri yang dijelaskan saat voucher diterima.\n## 4. Lisensi penggunaan\n- Produk dilisensikan untuk pemakaian pribadi atau usaha Anda sendiri.\n- Anda tidak diperbolehkan membagikan ulang, menjual kembali, mengunggah ke tempat umum, atau menyebarkan tautan akses dan isi produk kepada pihak lain tanpa izin tertulis dari Kami.\n- Seluruh hak cipta atas isi produk tetap milik Kami.\n## 5. Garansi dan refund\nKami memberikan garansi 100% uang kembali kalau produk tidak sesuai yang dijanjikan. Pengajuan refund paling lambat 3 hari (3 24 jam) sejak pembayaran berhasil; pengajuan setelah itu tidak dapat diproses. Ketentuan lengkap dan cara mengajukan ada di Kebijakan Refund.\n## 6. Batasan tanggung jawab\n- Produk berisi panduan dan pengetahuan. Hasil di usaha atau akun Anda dapat berbeda dan tidak kami jamin.\n- Alat dan layanan pihak ketiga yang dibahas di produk (misalnya platform AI) dapat berubah fitur, harga, atau kebijakannya di luar kendali Kami.\n- Kami tidak bertanggung jawab atas kerugian tidak langsung akibat penggunaan produk, sejauh diizinkan hukum yang berlaku.\n## 7. Data pembeli dan privasi\n- Kami mengumpulkan nama, email, dan nomor WhatsApp Anda untuk memproses pesanan, mengirim akses produk, dan memberi bantuan.\n- Data tidak dijual kepada pihak lain. Data hanya dibagikan kepada penyedia pembayaran (iPaymu dan Midtrans) dan layanan yang diperlukan untuk menyelesaikan pesanan Anda (misalnya pengiriman email atau penerbitan voucher).\n- Situs memakai pelacak iklan (seperti Meta Pixel dan TikTok Pixel) untuk mengukur kunjungan dan pembelian. Data pembayaran Anda tidak dikirim ke pelacak tersebut.\n- Untuk meminta penghapusan atau perbaikan data, hubungi kami lewat halaman Kontak.\n## 8. Perubahan syarat\nKami dapat memperbarui syarat ini sewaktu-waktu. Versi terbaru selalu ada di halaman ini beserta tanggal pembaruannya. Pembelian setelah pembaruan berarti Anda menyetujui versi terbaru.\n## 9. Hukum yang berlaku\nSyarat ini tunduk pada hukum Republik Indonesia. Perselisihan diupayakan diselesaikan secara musyawarah terlebih dahulu.\n## 10. Kontak\nPertanyaan tentang syarat ini: email@akbaralatas.com atau halaman Kontak.",
+   "kunci": "syarat ketentuan, aturan, boleh dibagikan, dijual lagi, lisensi, share akun"
+  },
+  {
+   "judul": "FAQ",
+   "isi": "- T: Produk apa saja yang dijual?\n  J: Produk digital berupa e-book, panduan, dan tutorial tentang penggunaan AI untuk usaha dan pembuatan konten. Daftar lengkapnya ada di katalog produk .\n- T: Apakah ada barang fisik yang dikirim?\n  J: Tidak. Semua produk berbentuk digital, jadi tidak ada pengiriman kurir dan tidak ada ongkos kirim.\n- T: Apakah harganya sudah termasuk semuanya?\n  J: Ya. Harga yang tampil di halaman produk dan checkout adalah total yang Anda bayar, sekali bayar tanpa langganan.\n- T: Apakah saya harus ahli teknis?\n  J: Tidak. Panduan disusun langkah demi langkah untuk pemula. Kalau mentok saat praktik, Anda bisa konsultasi gratis lewat WhatsApp.\n- T: Bagaimana cara membayar?\n  J: Pilih produk, klik tombol beli, isi nama, email, dan nomor WhatsApp, lalu pilih metode bayar. Tersedia QRIS, transfer bank / Virtual Account, dan e-wallet. Pembayaran diproses lewat penyedia pembayaran berlisensi iPaymu dan Midtrans.\n- T: Apakah pembayaran aman?\n  J: Ya. Pembayaran diproses oleh penyedia pembayaran resmi, yaitu iPaymu dan Midtrans. Kami tidak menyimpan data kartu, rekening, atau e-wallet Anda.\n- T: Saya sudah bayar tapi status masih menunggu.\n  J: Beberapa metode butuh beberapa menit untuk terkonfirmasi. Buka kembali halaman pesanan Anda, statusnya diperbarui otomatis. Kalau lebih dari 1 jam belum berubah, hubungi kami dengan bukti bayar dan nomor pesanan.\n- T: Kapan dan di mana saya mendapat produknya?\n  J: Segera setelah pembayaran lunas. Tautan akses tampil di halaman pesanan dan dikirim otomatis ke email yang Anda isi.\n- T: Email akses tidak masuk, bagaimana?\n  J: Cek folder Spam atau Promosi . Anda juga bisa membuka kembali halaman pesanan dari tautan setelah bayar. Kalau tetap tidak ada, hubungi kami dengan nomor pesanan atau email yang dipakai saat membeli.\n- T: Apakah ada batas waktu akses?\n  J: Anda mendapat tautan akses ke produk yang sudah dibeli. Simpan tautannya. Kalau hilang, hubungi kami dan kami bantu kirim ulang.\n- T: Bolehkah produknya dibagikan ke teman?\n  J: Produk untuk pemakaian pribadi atau usaha Anda sendiri. Membagikan ulang atau menjual kembali tidak diperbolehkan, lihat Syarat & Ketentuan .\n- T: Apa itu kode voucher di pembelian Panduan PantauReview dan ChatGerCep?\n  J: Beberapa panduan menyertakan kode voucher untuk mengaktifkan paket di layanan terkait (PantauReview Pro atau paket ChatGerCep). Kode muncul di halaman pesanan dan di email setelah bayar, lengkap dengan tombol klaim.\n- T: Kode voucher tidak muncul atau tidak bisa diklaim.\n  J: Kadang kode datang beberapa menit setelah email akses. Kalau belum ada, buka kembali halaman pesanan. Kalau masih bermasalah, hubungi kami dengan nomor pesanan.\n- T: Bagaimana garansi uang kembali?\n  J: Kami memberi garansi 100% uang kembali kalau produk tidak sesuai yang dijanjikan. Pengajuan paling lambat 3 hari setelah pembelian . Cara mengajukan dan ketentuannya ada di Kebijakan Refund .\n- T: Bagaimana kalau saya kesulitan memakai produknya?\n  J: Konsultasi gratis untuk semua pembeli lewat WhatsApp. Kami bantu sampai Anda bisa.\n- T: Bagaimana cara menghubungi kalian?\n  J: Lewat email email@akbaralatas.com atau WhatsApp 0821-2638-792 . Detail lengkap ada di halaman Kontak .\n- [Member Area · Member Area] T: Bagaimana cara membaca produk yang sudah dibeli?\n  J: Buka menu Produk, lalu pilih produk yang mau lo baca. E-book terbuka langsung di halaman ini, bisa dari HP atau laptop, tanpa perlu mengunduh.\n- [Member Area · Member Area] T: Kenapa ada produk yang tombolnya Buka materi?\n  J: Produk itu berupa folder atau tautan materi (misalnya Google Drive berisi video, tools, atau beberapa file). Klik Buka materi, materinya terbuka di tab baru.\n- [Member Area · Member Area] T: Produk yang saya beli tidak muncul di sini.\n  J: Member Area menampilkan semua pesanan lunas dengan email yang sama dengan akun ini. Kalau dulu membeli pakai email lain, masuk dengan email itu, atau hubungi kami supaya dibantu cek.\n- [Member Area · Member Area] T: Status produk saya \"Proses\" / sedang disiapkan.\n  J: Akses produk itu sedang disiapkan admin dan biasanya selesai maksimal 1x24 jam. Begitu siap, tombolnya otomatis muncul di kartu produk.\n- [Member Area · Member Area] T: Kenapa ada tulisan akbaralatas.com di halaman baca?\n  J: Itu tanda air (watermark) untuk melindungi produk dari pembajakan. Tulisannya tipis dan tidak mengganggu isi e-book.\n- [Member Area · Member Area] T: Bagaimana cara ganti atau reset password?\n  J: Klik Keluar, lalu di halaman masuk pilih tab \"Atur / lupa password\". Kami kirim tautan ke email pembelian lo untuk membuat password baru.\n- [Member Area · Akses produk] T: Kapan dan di mana saya mendapat produknya?\n  J: Segera setelah pembayaran lunas. Produk muncul di Member Area, tautannya tampil di halaman pesanan, dan dikirim otomatis ke email yang diisi saat membeli.\n- [Member Area · Akses produk] T: Email akses tidak masuk, bagaimana?\n  J: Cek folder Spam atau Promosi. Semua produk yang sudah lunas tetap bisa dibuka dari Member Area ini. Kalau masih ada kendala, hubungi kami dengan email yang dipakai saat membeli.\n- [Member Area · Akses produk] T: Bolehkah produknya dibagikan ke teman?\n  J: Produk untuk pemakaian pribadi atau usaha lo sendiri. Membagikan ulang atau menjual kembali tidak diperbolehkan, sesuai Syarat & Ketentuan.\n- [Member Area · Voucher] T: Apa itu kode voucher di Panduan PantauReview dan ChatGerCep?\n  J: Beberapa panduan menyertakan kode voucher untuk mengaktifkan paket di layanan terkait (PantauReview Pro atau paket ChatGerCep). Kodenya tampil di kartu produk ini, lengkap dengan tombol klaim.\n- [Member Area · Voucher] T: Kode voucher tidak muncul atau tidak bisa diklaim.\n  J: Kadang kode datang beberapa menit setelah pembayaran. Muat ulang halaman ini. Kalau masih bermasalah, hubungi kami dan sebutkan produknya.\n- [Member Area · Pembayaran & garansi] T: Saya sudah bayar tapi produk belum muncul.\n  J: Beberapa metode bayar butuh beberapa menit untuk terkonfirmasi, dan produk muncul otomatis setelah lunas. Kalau lebih dari 1 jam belum muncul, hubungi kami dengan bukti bayar.\n- [Member Area · Pembayaran & garansi] T: Bagaimana garansi uang kembali?\n  J: Kami memberi garansi 100% uang kembali kalau produk tidak sesuai yang dijanjikan, diajukan paling lambat 3 hari setelah pembelian. Ketentuan dan cara mengajukannya ada di halaman Kebijakan Refund.\n- [Member Area · Pembayaran & garansi] T: Bagaimana kalau saya kesulitan memakai produknya?\n  J: Konsultasi gratis untuk semua pembeli lewat WhatsApp. Buka menu Kontak, pilih topik \"Bantu pakai produk\", dan kami bantu sampai bisa.",
+   "kunci": "pertanyaan umum, faq, gimana, bagaimana, kenapa, kok"
+  },
+  {
+   "judul": "KONTAK RESMI",
+   "isi": "- WhatsApp: 0821-2638-792 (https://wa.me/628212638792)\n- Instagram: @akbaralatas\n- Email: email@akbaralatas.com\n- Menu Kontak di Member Area (https://akbaralatas.com/member/kontak)",
+   "kunci": "kontak, admin, cs, customer service, nomor wa, whatsapp, email, instagram, hubungi"
+  }
+ ],
+ "produk": [
+  {
+   "id": "paket-semua",
+   "jenis": "paket",
+   "nama": "Paket Lengkap: Semua Cara Cuan Pakai AI",
+   "kategori": "Paket",
+   "subjudul": "Semua produk, sekali bayar",
+   "label": "",
+   "harga": 500000,
+   "hargaCoret": null,
+   "link": "https://akbaralatas.com/paket-promo",
+   "kataKunci": [
+    "promo paket",
+    "paket promo",
+    "halaman promo paket",
+    "promo spesial paket komplit"
+   ],
+   "judul": "",
+   "deskripsi": "Semua produk digital Akbar Alatas dalam satu paket: panduan, ebook, tools, dan video tutorial AI.",
+   "keunggulan": [
+    "Semua produk digital yang ada sekarang",
+    "Akses langsung setelah lunas",
+    "Garansi 100% uang kembali (klaim maks. 3 hari)"
+   ],
+   "masalah": [],
+   "isiJudul": "",
+   "isi": [],
+   "dapat": [],
+   "langkah": [],
+   "cocok": [],
+   "faq": [],
+   "voucher": null,
+   "isiPaket": [
+    "Robot Penjaga Review Google",
+    "Robot Admin WA 24 Jam",
+    "Asisten AI Pribadi",
+    "Jago Iklan Facebook Pakai AI",
+    "Jago Iklan TikTok Pakai AI",
+    "Jago Jualan Shopee Pakai AI",
+    "Bikin Video Timelapse AI",
+    "Kembaran AI",
+    "Video Benda Ngomong Viral",
+    "Bikin Video Animasi Pakai AI",
+    "Bikin Iklan Kartun Pakai AI",
+    "Bikin Influencer AI dari 1 Foto",
+    "Foto Produk Naik Kelas",
+    "Rahasia Konten AI Viral",
+    "Jago Bikin Video Iklan AI",
+    "UGC Marketing",
+    "Jago Claude",
+    "Rahasia Prompt Gemini",
+    "Rahasia Prompt ChatGPT",
+    "20 Jurus Strategi Bisnis Pakai AI",
+    "Rahasia Cara Hasilkan Cuan dari AI"
+   ],
+   "teksHalaman": ""
+  },
+  {
+   "id": "paket-master-ai",
+   "jenis": "paket",
+   "nama": "Paket Iklan & Video AI (4 Panduan)",
+   "kategori": "Paket",
+   "subjudul": "Iklan Facebook, TikTok, Google Flow, video animasi",
+   "label": "Paket 4 Panduan · Iklan, Konten & Video AI",
+   "harga": 299000,
+   "hargaCoret": 370000,
+   "link": "https://akbaralatas.com/produk/paket-master-ai",
+   "kataKunci": [
+    "Paket Master AI",
+    "paket iklan",
+    "paket video AI",
+    "paket 4 panduan"
+   ],
+   "judul": "Iklan, konten, dan video pakai AI. Semuanya dikerjain AI, lo tinggal jalanin.",
+   "deskripsi": "4 panduan lengkap dalam satu paket: Jago Iklan Facebook Pakai AI, Jago Iklan TikTok Pakai AI, Jago Bikin Video Iklan AI, dan Video Animasi AI dengan Claude. Tanpa tim, tanpa skill editing, tanpa pengalaman iklan.",
+   "keunggulan": [
+    "4 panduan lengkap: FB Ads, TikTok Ads, Google Flow, Video Animasi AI",
+    "Hemat dibanding beli satuan, akses selamanya",
+    "Garansi uang kembali 100% (klaim maks. 3 hari)"
+   ],
+   "masalah": [],
+   "isiJudul": "",
+   "isi": [],
+   "dapat": [],
+   "langkah": [],
+   "cocok": [],
+   "faq": [],
+   "voucher": null,
+   "isiPaket": [
+    "Jago Iklan Facebook Pakai AI",
+    "Jago Iklan TikTok Pakai AI",
+    "Jago Bikin Video Iklan AI",
+    "Bikin Iklan Kartun Pakai AI"
+   ],
+   "teksHalaman": "Akbar Alatas Semua cara cuan pakai AI, ada di sini\nPAKET KOMPLIT · 4 PANDUAN SEKALIGUS\nKuasai Iklan, Konten & Video Pakai AI. Semuanya Dikerjain AI, Lo Tinggal Jalanin.\n4 panduan lengkap: FB Ads pakai Claude, TikTok Ads pakai Claude, bikin video dengan Google Flow, dan bikin video animasi AI sendiri. Cukup modal langganan AI. Ga perlu tim, ga perlu skill editing, ga perlu pengalaman iklan.\nAMBIL PAKET KOMPLITNYA\nLIHAT ISI PAKET\nAkses langsung dikirim setelah lunas\nBayar aman QRIS, bank, e-wallet\nGaransi 100% uang kembali kalau tidak sesuai, klaim 3 hari\nHEMAT Rp71rb\n4 panduan dalam satu paket\nSekali bayar akses selamanya\nFB ADS PAKAI CLAUDE TIKTOK ADS PAKAI CLAUDE VIDEO AI DENGAN GOOGLE FLOW VIDEO ANIMASI AI TANPA TIM TANPA SKILL EDITING\nFB ADS PAKAI CLAUDE TIKTOK ADS PAKAI CLAUDE VIDEO AI DENGAN GOOGLE FLOW VIDEO ANIMASI AI TANPA TIM TANPA SKILL EDITING\nPernah Ngerasain Ini?\nKalau salah satunya kena, paket ini dibuat buat lo.\nDuit habis, penjualan nol. Udah coba iklan di FB / TikTok, tapi asal boncos settingannya.\nGa bisa editing. Mau bikin video iklan, tapi sewa editor mahal.\nBingung mulai dari mana. Tau AI itu canggih, tapi belum ngerti cara pakainya buat bisnis.\nStuck di situ-situ aja. Bisnis jalan, tapi ga ada yang bantu marketing.\nMasalahnya bukan lo kurang usaha. Lo cuma belum tau caranya nyuruh AI kerja buat lo.\nYang Lo Dapet di Paket Iklan & Video AI\n4 panduan lengkap yang biasanya dijual terpisah, sekarang jadi satu paket.\nPANDUAN 1\nJago Iklan Facebook Pakai AI\nRaha"
+  },
+  {
+   "id": "all-in",
+   "jenis": "paket",
+   "nama": "Paket Lengkap: Semua Cara Cuan Pakai AI",
+   "kategori": "Paket",
+   "subjudul": "Semua produk, sekali bayar",
+   "label": "Paket Lengkap · 20 Produk AI dalam Satu Paket",
+   "harga": 249000,
+   "hargaCoret": 1320000,
+   "link": "https://akbaralatas.com/produk-all-in",
+   "kataKunci": [
+    "Paket ALL IN",
+    "all in",
+    "paket lengkap",
+    "paket semua produk",
+    "bundling",
+    "bundle",
+    "beli semua sekaligus",
+    "paket hemat"
+   ],
+   "judul": "Cari duit pake AI, semuanya ada disini.",
+   "deskripsi": "Semua panduan, ebook, tools, dan video tutorial AI dari Akbar Alatas dalam satu paket: iklan, konten, video, robot bisnis, sampai strategi cuan pakai AI.",
+   "keunggulan": [
+    "20 produk AI lengkap dalam satu pembayaran",
+    "Bayar sekali, akses Member Area seumur hidup",
+    "Garansi uang kembali 100% (klaim maks. 3 hari)"
+   ],
+   "masalah": [],
+   "isiJudul": "",
+   "isi": [],
+   "dapat": [],
+   "langkah": [],
+   "cocok": [],
+   "faq": [],
+   "voucher": null,
+   "isiPaket": [
+    "Robot Penjaga Review Google",
+    "Robot Admin WA 24 Jam",
+    "Asisten AI Pribadi",
+    "Jago Iklan Facebook Pakai AI",
+    "Jago Iklan TikTok Pakai AI",
+    "Jago Bikin Video Iklan AI",
+    "Bikin Iklan Kartun Pakai AI",
+    "Bikin Video Timelapse AI",
+    "Kembaran AI",
+    "Video Benda Ngomong Viral",
+    "UGC Marketing",
+    "Bikin Video Animasi Pakai AI",
+    "Bikin Influencer AI dari 1 Foto",
+    "Foto Produk Naik Kelas",
+    "Rahasia Konten AI Viral",
+    "Jago Claude",
+    "Rahasia Prompt Gemini",
+    "Rahasia Prompt ChatGPT",
+    "20 Jurus Strategi Bisnis Pakai AI",
+    "Rahasia Cara Hasilkan Cuan dari AI"
+   ],
+   "teksHalaman": "akbaralatas PANDUAN, VIDEO & TOOLS AI BUAT JUALAN\nPanduan, video & tools AI\nIklan, konten, dan video jualan. Sekarang bisa dikerjain AI.\nNggak perlu tim, nggak perlu jago editing. AI yang kerjain, lo yang jalanin.\n162 juta orang udah pakai AI. Yang pakai buat jualan, masih sedikit.\nDulu telat jualan online. Sekarang jangan telat di AI.\nOrang lain udah kerja bareng AI. Lo masih nanya AI itu apa?\nFoto produk, iklan, sampai balas chat pelanggan. Semua bisa dibantu AI.\nYang paham AI kerjanya lebih cepat. Yang nggak paham, cuma dengar ceritanya.\nMulai dari nol juga bisa. Tinggal ikutin langkahnya.\nJago jualan pake AI , semuanya ada disini .\nBaru mulai juga nggak apa-apa, gue temenin lo belajar . Ada 20 produk , berita & peluang usaha AI, plus konsultasi sama gue 24 jam.\nGue ambil\n+17 3.600+ pesanan produk digital\nSekali bayar Akses seumur hidup\nLangsung aktif Setelah lunas\nGaransi 100% Uang kembali, klaim 3 hari\nKonsultasi 24 jam Asisten AI di Member Area\nBelajar sampai bisa 3 tahap, step by step\nTools AI yang dipelajari ChatGPT Gemini Claude Google Flow Remotion TikTok Ads\nTermasuk di paket\nAkbar Alatas\nSiapa yang bikin\nKenalin, gue Akbar Alatas.\nGue pengusaha yang tiap hari pakai AI buat bisnis gue sendiri . Semua panduan di sini gue bikin dari yang beneran gue pakai, bukan teori dari buku.\nGue tahu rasanya lihat orang lain jualan makin gampang pake AI sementara lo sendiri bingung mulai dari mana. Makanya gue rapihin semuanya jadi langkah yang gampang diikutin , biar lo langsung"
+  },
+  {
+   "id": "panduan-pantaureview",
+   "jenis": "produk",
+   "nama": "Robot Penjaga Review Google",
+   "kategori": "AI Buat Bisnis",
+   "subjudul": "",
+   "label": "",
+   "harga": 79000,
+   "hargaCoret": 159000,
+   "link": "https://akbaralatas.com/produk/panduan-pantaureview",
+   "kataKunci": [
+    "PantauReview",
+    "Panduan Robot Penjaga Review Google",
+    "robot review Google Maps",
+    "rating"
+   ],
+   "judul": "",
+   "deskripsi": "Panduan pasang robot AI yang mantau dan bantu bales review Google usaha lo, pakai PantauReview.",
+   "keunggulan": [],
+   "masalah": [],
+   "isiJudul": "",
+   "isi": [],
+   "dapat": [],
+   "langkah": [],
+   "cocok": [],
+   "faq": [],
+   "voucher": {
+    "judul": "Voucher PantauReview Pro 60 hari",
+    "keterangan": "Aktifin akun PantauReview lo jadi Pro selama 60 hari, buat semua cabang usaha lo."
+   },
+   "isiPaket": [],
+   "teksHalaman": "Akbar Alatas Semua cara cuan pakai AI, ada di sini\nRobot AI PantauReview · Pro 2 bulan, semua cabang\nReview masuk, dibales robot AI . Laporannya nyampe ke WhatsApp lo tiap minggu.\nLo ga perlu lagi buka Google Maps satu-satu. Pantau Review ngecek review usaha lo 24 jam, bales otomatis pakai AI, dan ngirim rangkuman mingguan ke nomor WhatsApp yang lo daftarin. Panduan ini ngajarin cara pasang dan pakainya, step by step.\nBalas review otomatis, nadanya lo yang pilih\nLaporan mingguan masuk ke WhatsApp yang didaftarin\nBonus akun Pro 2 bulan, buat semua cabang\nAmbil robot + panduannya, Rp159.000 Rp79.000\nLihat cara kerjanya\nLaporan mingguan · Cabang Depok Paling dipuji: pelayanan ramah. Paling dikeluhkan: waktu tunggu. contoh laporan ke WhatsApp\nBalasan otomatis terkirim Ulasan ★2 dibales: \"Terima kasih masukannya, kami perbaiki ya.\" contoh balasan AI\nReview baru? Gue balesin otomatis\nBONUS Pro 2 bulan\nBalas otomatis AI nada balasan lo yang atur\nLaporan tiap minggu langsung ke WhatsApp\nDicek tiap 15 menit 24 jam, semua cabang\nLogin resmi Google tanpa kasih password\nLo atur sekali, robotnya kerja terus\nRobot PantauReview ga libur dan ga lupa. Panduannya nuntun lo ngatur tiga hal ini, sisanya jalan sendiri.\n1. Daftarin nomor WhatsApp lo Nomor ini yang nerima laporan mingguan. Mau dikirim ke HP lo, atau HP manajer, terserah.\n2. Nyalain balas otomatis Pilih nada balasan: ramah, formal, atau santai. Robot baca tiap review baru dan bales dalam hitungan detik.\n3. Terima laporan tiap minggu"
+  },
+  {
+   "id": "panduan-chatgercep",
+   "jenis": "produk",
+   "nama": "Robot Admin WA 24 Jam",
+   "kategori": "AI Buat Bisnis",
+   "subjudul": "",
+   "label": "",
+   "harga": 79000,
+   "hargaCoret": 159000,
+   "link": "https://akbaralatas.com/produk/panduan-chatgercep",
+   "kataKunci": [
+    "ChatGercep",
+    "ChatGerCep",
+    "Panduan Robot Admin WA 24 Jam",
+    "robot WhatsApp",
+    "admin WA otomatis",
+    "24/7"
+   ],
+   "judul": "",
+   "deskripsi": "E-Book panduan + paket aktif robot AI yang balesin chat WhatsApp pelanggan otomatis 24/7.",
+   "keunggulan": [],
+   "masalah": [],
+   "isiJudul": "",
+   "isi": [],
+   "dapat": [],
+   "langkah": [],
+   "cocok": [],
+   "faq": [],
+   "voucher": {
+    "judul": "Voucher Paket Panduan ChatGerCep",
+    "keterangan": "Aktifin akun ChatGerCep lo sesuai kuota Paket Panduan, gratis tanpa bayar lagi."
+   },
+   "isiPaket": [],
+   "teksHalaman": "Akbar Alatas Robot AI WhatsApp 24/7\nE-Book Panduan + Paket Aktif Robot AI WA\nLo Tidur, Robot AI Tetap Balas Chat WhatsApp Pelanggan 24/7 Nonstop.\nTelat balas 5 menit, calon pembeli pindah ke toko sebelah. Pasang Robot AI di nomor WhatsApp Anda yang sekarang untuk membalas pertanyaan harga, menu, stok, dan ongkir secara otomatis 24 jam penuh.\n1. E-Book Panduan 22 Halaman\nPanduan bergambar langkah demi langkah khusus orang awam.\n2. Gratis Paket Aktif Robot AI\nDapat voucher kuota balasan Robot AI siap pakai, tanpa bayar lagi.\nPakai nomor WhatsApp lama Anda (WA biasa & WA Business), tidak perlu ganti nomor\nBisa dipasang lewat laptop maupun cuma modal 1 HP saja (panduan lengkap di e-book)\nJawab akurat dari info usaha Anda sendiri, dijamin tidak mengarang\nAmbil E-Book + Paket Robot AI\nSekali bayar · Dapat keduanya\nRp79.000 Rp159.000\nRobot AI WA Aktif Membalas\nONLINE 24/7\nE-Book 22 Hal Full Gambar\nRobot AI WhatsApp\nMembalas otomatis dalam 2 detik\nKak, masih buka? Kalau pesan paket A kirim ke Bekasi besok pagi bisa?\n02.14 WIB\nDibalas Otomatis oleh Robot AI\nHalo Kak! Masih bisa banget untuk pengiriman besok pagi ke Bekasi. Paket A harganya Rp85.000, mau dipesan berapa paket Kak?\n02.14 WIB\nPesan 2 paket ya kak, transfer ke mana?\n02.15 WIB\nDibalas Otomatis oleh Robot AI\nSiap Kak, total 2 Paket A jadi Rp170.000. Ini nomor rekening resmi kami ya Kak. Begitu kirim foto bukti transfer, langsung kami proses.\n02.15 WIB\nTermasuk Voucher Paket Robot AI WhatsApp\nKlaim otomatis 1 klik setelah pem"
+  },
+  {
+   "id": "cara-buat-ai-agent",
+   "jenis": "produk",
+   "nama": "Asisten AI Pribadi",
+   "kategori": "AI Buat Bisnis",
+   "subjudul": "Bikin asisten AI lo sendiri, bisa diajak chat di Telegram",
+   "label": "Ebook · Ramah pemula",
+   "harga": 79000,
+   "hargaCoret": 150000,
+   "link": "https://akbaralatas.com/produk/cara-buat-ai-agent",
+   "kataKunci": [
+    "Ebook Cara Buat AI Agent",
+    "AI Agent",
+    "Hermes Agent",
+    "asisten AI Telegram"
+   ],
+   "judul": "Bikin AI Agent pribadi sendiri, dari nol.",
+   "deskripsi": "Belajar bikin asisten AI pakai Hermes Agent, lengkap dengan Memory, Skills, SOUL.md, dan Telegram, tanpa harus jago coding. Dari instalasi sampai AI Agent pribadi lo bisa dipakai lewat chat Telegram.",
+   "keunggulan": [
+    "Panduan visual step-by-step, ramah pemula",
+    "Pakai model AI gratis maupun berbayar",
+    "AI Agent lo bisa di-chat lewat Telegram"
+   ],
+   "masalah": [
+    "Cuma bisa pakai AI, belum punya sendiri: Bangun AI Agent milik lo sendiri, dengan karakter dan gaya komunikasi yang lo atur di SOUL.md.",
+    "Takut harus jago coding: Panduannya step-by-step dengan visual lengkap, plus perintah yang tinggal copy-paste.",
+    "AI-nya lupa terus: Atur Memory biar AI Agent nyimpen informasi penting buat percakapan berikutnya.",
+    "Bingung milih dan nyambungin model AI: Hubungin model AI gratis maupun berbayar lewat 9Router, plus combo model dengan opsi cadangan."
+   ],
+   "isiJudul": "6 bab, dari nol sampai jalan di Telegram",
+   "isi": [
+    {
+     "judul": "Bab 1: Mengenal AI Agent",
+     "teks": "Beda chatbot biasa sama AI Agent, kenalan sama Hermes Agent, dan gambaran agent NOVA yang bakal lo bikin."
+    },
+    {
+     "judul": "Bab 2: Persiapan & Instalasi",
+     "teks": "Apa aja yang dibutuhin, cara buka terminal di Windows dan Mac, install Hermes, dan konfigurasi pertama."
+    },
+    {
+     "judul": "Bab 3: Menghubungkan Model AI",
+     "teks": "Pilih model AI, atur provider lewat 9Router, bikin combo model cadangan, dan percakapan pertama."
+    },
+    {
+     "judul": "Bab 4: Memory & Skills",
+     "teks": "Bikin agent inget info soal lo, cari skills, dan praktek bikin skill sederhana buat ide konten."
+    },
+    {
+     "judul": "Bab 5: Personalisasi SOUL.md",
+     "teks": "Atur identitas, kepribadian, dan prinsip agent, lalu uji apakah gayanya udah sesuai."
+    },
+    {
+     "judul": "Bab 6: Nyambung ke Telegram",
+     "teks": "Bikin bot lewat BotFather, sambungin ke Hermes, testing, dan atasi masalah yang sering muncul."
+    }
+   ],
+   "dapat": [
+    "E-book digital dengan panduan visual lengkap",
+    "Tutorial praktik step-by-step",
+    "Contoh prompt dan perintah siap copy-paste",
+    "Panduan model AI gratis dan berbayar",
+    "Tutorial bikin AI Agent lewat Telegram"
+   ],
+   "langkah": [
+    {
+     "judul": "Install Hermes Agent",
+     "teks": "Ikutin bab 2, buka terminal, jalanin perintah install, terus setup."
+    },
+    {
+     "judul": "Sambungin model AI dan atur karakternya",
+     "teks": "Pilih model AI, isi memory, tambah skill, dan atur kepribadian lewat SOUL.md."
+    },
+    {
+     "judul": "Chat lewat Telegram",
+     "teks": "Bikin bot di BotFather, sambungin ke Hermes, dan mulai ngobrol sama agent lo dari HP."
+    }
+   ],
+   "cocok": [
+    "Pemula",
+    "Content creator",
+    "Freelancer",
+    "Pelaku bisnis",
+    "Penggemar AI"
+   ],
+   "faq": [
+    {
+     "t": "Harus bayar model AI?",
+     "j": "Belum tentu. Hermes Agent itu open-source dan gratis. Model AI-nya bisa pakai provider yang punya akses gratis dengan batas pemakaian, atau yang berbayar. Ebooknya bahas dua-duanya."
+    },
+    {
+     "t": "Harus bisa coding?",
+     "j": "Ga perlu nulis kode. Tapi lo bakal ngetik beberapa perintah di terminal. Cara buka terminal di Windows dan Mac juga dijelasin."
+    },
+    {
+     "t": "Bisa dikerjain dari HP aja?",
+     "j": "Install dan setup harus di laptop atau komputer (Windows, macOS, atau Linux). Setelah jalan, lo bisa chat sama agent lewat Telegram di HP, selama gateway-nya tetap nyala di komputer."
+    },
+    {
+     "t": "Cocok buat pemula?",
+     "j": "Cocok. Tiap langkah dijelasin satu-satu pakai gambar, dan ada bab buat ngatasin masalah umum kalau bot ga bales."
+    }
+   ],
+   "voucher": null,
+   "isiPaket": [],
+   "teksHalaman": ""
+  },
+  {
+   "id": "ai-timelapse",
+   "jenis": "produk",
+   "nama": "Bikin Video Timelapse AI",
+   "kategori": "Bikin Konten AI",
+   "subjudul": "Tutorial, tools, dan konsultasi sampai hasilnya mulus",
+   "label": "Paling laris · 1.800+ terjual",
+   "harga": 79000,
+   "hargaCoret": 159000,
+   "link": "https://akbaralatas.com/produk/ai-timelapse",
+   "kataKunci": [
+    "AI Timelapse Tutorial + Tools",
+    "video timelapse renovasi"
+   ],
+   "judul": "Timelapse AI lo masih kelihatan random? Kuncinya di workflow dan prompt.",
+   "deskripsi": "Bikin timelapse yang smooth dan cinematic itu bukan soal hoki. Paket ini ngasih lo tutorial eksklusif, automated prompting tool, dan konsultasi 1-on-1 biar prosesnya ga trial & error lagi.",
+   "keunggulan": [
+    "Tutorial eksklusif: The Secret of AI Timelapse",
+    "Automated Prompting Tool, ga nyusun prompt dari nol",
+    "Konsultasi 1-on-1 kalau ada kendala"
+   ],
+   "masalah": [
+    "Gerakan antar frame ga smooth: Workflow step-by-step dari tutorialnya bikin transisi antar frame lebih mulus dan cinematic.",
+    "Bentuk objek berubah-ubah: Tool-nya nyusun semua prompt dengan sudut kamera dan patokan yang sama, biar objek tetap konsisten.",
+    "Prompt susah dibikin konsisten: Automated Prompting Tool bantu bikin prompt lebih cepat, terstruktur, dan konsisten.",
+    "Trial & error berkali-kali: Pakai workflow yang udah dirangkum, jadi lo bisa fokus ke ide, visual, dan hasil akhirnya."
+   ],
+   "isiJudul": "Web tool + 2 video tutorial + prompt siap pakai",
+   "isi": [
+    {
+     "judul": "Web tool Timelapse AI Prompt Generator",
+     "teks": "Nyusun prompt keyframe Nano Banana dan prompt video Veo 3, dari awal sampai selesai."
+    },
+    {
+     "judul": "Mode Upload Foto",
+     "teks": "AI analisis foto lo dan jadiin patokan timelapse, posisinya bisa awal, tengah, atau akhir."
+    },
+    {
+     "judul": "Mode Ketik Ide",
+     "teks": "Ceritain ide lo, AI kasih 3 saran cerita timelapse."
+    },
+    {
+     "judul": "9 template timelapse",
+     "teks": "Golden hour, pertumbuhan bunga, siang ke malam, konstruksi gedung, 4 musim, bintang, badai, pasang laut, dan pabrik diambil alam."
+    },
+    {
+     "judul": "Pengaturan transisi & kamera",
+     "teks": "Pilih 1 sampai 10 transisi dan gaya kamera Static atau Cinematic Move."
+    },
+    {
+     "judul": "Video tutorial AI Timelapse Generator",
+     "teks": "Cara pakai web tool-nya dari awal."
+    },
+    {
+     "judul": "Video tutorial renovasi rumah + prompt Gemini",
+     "teks": "Contoh bikin timelapse renovasi rumah 4 tahap, lengkap dengan prompt yang tinggal copy."
+    },
+    {
+     "judul": "Tutorial API key",
+     "teks": "Panduan bergambar cara ambil API key Gemini buat jalanin tool-nya."
+    }
+   ],
+   "dapat": [
+    "Tutorial eksklusif The Secret of AI Timelapse",
+    "Automated Prompting Tool (web tool generator prompt)",
+    "Workflow step-by-step + 9 template timelapse",
+    "Konsultasi 1-on-1",
+    "Panduan bergambar ambil API key"
+   ],
+   "langkah": [
+    {
+     "judul": "Set API key",
+     "teks": "Ikutin panduan bergambarnya buat ambil API key Gemini gratis, terus simpan di tool-nya."
+    },
+    {
+     "judul": "Upload foto atau ketik ide",
+     "teks": "Pakai foto lo sendiri, ceritain idenya, atau pilih salah satu dari 9 template."
+    },
+    {
+     "judul": "Generate dan copy",
+     "teks": "Copy prompt keyframe ke Nano Banana dan prompt video ke Veo 3, lalu sambung hasilnya di editing."
+    }
+   ],
+   "cocok": [
+    "Kreator konten",
+    "Kontraktor & jasa renovasi",
+    "Bisnis properti",
+    "Desainer interior",
+    "Pemula AI"
+   ],
+   "faq": [
+    {
+     "t": "Harus bayar API atau langganan AI?",
+     "j": "Tool-nya butuh API key Gemini, yang bisa diambil gratis. Gambar dan videonya lo generate di Nano Banana dan Veo 3, yang pemakaiannya tergantung kuota atau kredit akun Google lo."
+    },
+    {
+     "t": "Tool-nya langsung bikinin video?",
+     "j": "Nggak. Tool-nya bikinin semua prompt gambar dan prompt video. Generate-nya lo lakuin sendiri di Nano Banana dan Veo 3, terus disambung di editing."
+    },
+    {
+     "t": "API key gue aman?",
+     "j": "Menurut catatan rilisnya, API key disimpan di browser lo sendiri dan tidak dikirim ke server mana pun."
+    },
+    {
+     "t": "Cuma bisa buat renovasi rumah?",
+     "j": "Nggak. Contoh di tutorialnya renovasi rumah, tapi tool-nya bisa buat ide apa aja, plus ada 9 template dari alam, kota, sampai konstruksi."
+    }
+   ],
+   "voucher": null,
+   "isiPaket": [],
+   "teksHalaman": ""
+  },
+  {
+   "id": "clone-yourself",
+   "jenis": "produk",
+   "nama": "Kembaran AI",
+   "kategori": "Bikin Konten AI",
+   "subjudul": "Bikin avatar AI diri lo, konten jalan tanpa syuting",
+   "label": "AI Avatar System · 550+ terjual",
+   "harga": 49000,
+   "hargaCoret": 99000,
+   "link": "https://akbaralatas.com/produk/clone-yourself",
+   "kataKunci": [
+    "Clone Yourself With AI",
+    "AI Avatar",
+    "kembaran AI"
+   ],
+   "judul": "Bikin konten edukasi profesional, tanpa harus syuting wajah sendiri.",
+   "deskripsi": "Pakai AI Avatar System: lo bikin kembaran AI diri lo sendiri, terus jadiin konten video. Ga perlu dandan, ga perlu setting lighting, dan ga bingung lagi pilih tool mana yang beneran kerja.",
+   "keunggulan": [
+    "Ga perlu muncul di depan kamera",
+    "Ga perlu dandan atau setting lighting",
+    "Tools yang dipakai udah dipilihin, tinggal ikutin"
+   ],
+   "masalah": [
+    "Mau muncul di kamera, tapi ga pede: Kembaran AI lo yang tampil di video. Lo cukup nyiapin materinya.",
+    "Satu video makan waktu berjam-jam: Karakter AI lo bisa dipakai berulang di banyak scene, jadi produksi konten jauh lebih cepet.",
+    "Kebanyakan tool AI malah bikin pusing: Tool-nya udah dipilihin dan dirangkai jadi satu alur, dari bikin karakter sampai jadi video.",
+    "Ilmu lo ga pernah sampai ke audiens: Dengan avatar AI, alasan teknisnya hilang. Lo bisa mulai rutin bikin konten edukasi."
+   ],
+   "isiJudul": "9 video tutorial + panduan Update 2.0",
+   "isi": [
+    {
+     "judul": "Basic Tutorial (5 video)",
+     "teks": "Dasar-dasar bikin AI avatar pakai tools gratis, biar lo paham fundamentalnya dulu."
+    },
+    {
+     "judul": "Podcast AI (4 video)",
+     "teks": "Contoh nyata bikin konten podcast pakai AI avatar, dari bagian 1 sampai 4."
+    },
+    {
+     "judul": "Update 2.0: Pembuatan karakter",
+     "teks": "Bikin karakter AI influencer dari nol pakai Gems Gemini dan Nano Banana di Google Flow."
+    },
+    {
+     "judul": "Update 2.0: Character sheet",
+     "teks": "Bikin gambar karakter dari 3 sudut supaya wajahnya konsisten di semua konten."
+    },
+    {
+     "judul": "Update 2.0: Still image",
+     "teks": "Taruh karakter lo di scene apa aja pakai fitur agent di Google Flow, cukup perintah sederhana."
+    },
+    {
+     "judul": "Update 2.0: Image to video",
+     "teks": "Gerakin gambar jadi video pakai Veo 3.1, prompt-nya dibantu Gems khusus."
+    }
+   ],
+   "dapat": [
+    "9 video tutorial (5 basic + 4 materi podcast AI)",
+    "Panduan tertulis Update 2.0, langkah demi langkah",
+    "2 link Gems Gemini siap pakai (prompt karakter + prompt Veo 3.1)",
+    "Prompt character sheet siap copy-paste",
+    "Akses folder Google Drive"
+   ],
+   "langkah": [
+    {
+     "judul": "Tonton video basic-nya",
+     "teks": "Pahami dulu dasar AI avatar pakai tools gratis sebelum masuk ke alur yang lebih baru."
+    },
+    {
+     "judul": "Bikin karakter lo",
+     "teks": "Jelasin karakter yang lo mau ke Gems, generate di Google Flow, lalu bikin character sheet-nya."
+    },
+    {
+     "judul": "Jadiin konten",
+     "teks": "Taruh karakter di scene yang lo mau, gerakin pakai Veo 3.1, terus rapihin di editing."
+    }
+   ],
+   "cocok": [
+    "Kreator konten edukasi",
+    "Yang ga pede di depan kamera",
+    "Pemilik usaha",
+    "Coach & trainer",
+    "Pemula AI"
+   ],
+   "faq": [
+    {
+     "t": "Harus langganan AI berbayar?",
+     "j": "Materi dasarnya pakai tools gratis. Di Update 2.0, gambar dibuat pakai Nano Banana di Google Flow yang bisa dipakai gratis. Video Veo 3.1 makan kredit Flow, jadi berapa banyak yang bisa lo bikin tergantung kuota akun Google lo."
+    },
+    {
+     "t": "Gue belum pernah pakai AI sama sekali, bisa ngikutin?",
+     "j": "Bisa. Panduannya runut dan banyak screenshot, prompt pentingnya udah disediain tinggal copy. Yang perlu lo lakuin cuma jelasin karakter dan scene yang lo mau."
+    },
+    {
+     "t": "Tools apa aja yang dipakai?",
+     "j": "Di Update 2.0: Gemini (Gems), Google Flow dengan Nano Banana buat gambar, dan Veo 3.1 buat video. Editing akhirnya bebas pakai aplikasi edit video yang biasa lo pakai."
+    },
+    {
+     "t": "Bisa bikin karakter dari foto gue sendiri?",
+     "j": "Panduannya nyebut dua cara: dari nol atau dari foto yang udah ada. Yang dibahas step by step di Update 2.0 adalah cara dari nol."
+    }
+   ],
+   "voucher": null,
+   "isiPaket": [],
+   "teksHalaman": ""
+  },
+  {
+   "id": "speakit-prompt-generator",
+   "jenis": "produk",
+   "nama": "Video Benda Ngomong Viral",
+   "kategori": "Bikin Konten AI",
+   "subjudul": "Tool SpeakIT: naskah dan prompt jadi dalam sekali klik",
+   "label": "Prompt Generator · Konten AI",
+   "harga": 49000,
+   "hargaCoret": 99000,
+   "link": "https://akbaralatas.com/produk/speakit-prompt-generator",
+   "kataKunci": [
+    "SpeakIT",
+    "Viral Object Prompt Generator",
+    "konten benda ngomong",
+    "organ tubuh ngomong",
+    "objek"
+   ],
+   "judul": "Bikin konten viral objek ngomong, tanpa mikirin ide dari nol.",
+   "deskripsi": "Konten organ tubuh, buah, sayuran, atau benda sehari-hari yang tiba-tiba punya cerita sendiri? Sekarang lo bisa bikin sendiri dengan mudah dan cepat. SpeakIt bikinin script, image prompt, dan video prompt sekaligus.",
+   "keunggulan": [
+    "8 kategori objek, atau masukin objek apa aja",
+    "8 gaya visual, dari 3D Pixar sampai Claymation",
+    "Output 3-in-1: script, image prompt, video prompt"
+   ],
+   "masalah": [
+    "Pengen bikin konten objek ngomong, ga tau mulainya: Tinggal ketik nama objek dan mau ngebahas apa, sisanya AI yang urus.",
+    "Ide cerita cepet habis: Pilih kategori sesuai niche lo, SpeakIt bantu nyusun cerita lengkap dengan struktur Hook, Isi, dan Closing.",
+    "Karakternya beda-beda tiap scene: Prompt-nya disusun presisi biar karakter tetap konsisten di setiap scene, sampai 8 scene.",
+    "Nulis prompt gambar & video satu-satu: Sekali generate, lo dapet script, image prompt, dan video prompt yang siap dipakai."
+   ],
+   "isiJudul": "Web tool siap pakai + video tutorial",
+   "isi": [
+    {
+     "judul": "8 kategori objek",
+     "teks": "Organ Tubuh, Obat-obatan, Alat Medis, Buah & Sayur, Skincare, Makanan, Herbal, dan Benda Lainnya, atau ketik objek sendiri."
+    },
+    {
+     "judul": "Nama objek & topik",
+     "teks": "Ketik objeknya apa dan mau bahas apa, sisanya AI yang susun."
+    },
+    {
+     "judul": "Upload gambar referensi (opsional)",
+     "teks": "Kasih gambar contoh, output-nya disesuaiin sama visual itu."
+    },
+    {
+     "judul": "8 gaya visual",
+     "teks": "3D Pixar, Anime, Realistic CGI, 2D Flat, Claymation, Watercolor, Dark Cinema, sampai Retro Cartoon."
+    },
+    {
+     "judul": "1 sampai 8 scene",
+     "teks": "Geser slider sesuai panjang konten, strukturnya udah ada hook, isi, dan closing."
+    },
+    {
+     "judul": "5 pilihan tone",
+     "teks": "Humor & Relatable, Dramatis & Emosional, Edukatif, Sarkas & Nyinyir, atau Motivasi."
+    },
+    {
+     "judul": "Output 3-in-1",
+     "teks": "Naskah konten, image prompt buat AI gambar, dan video prompt buat AI video."
+    }
+   ],
+   "dapat": [
+    "Akses web tool SpeakIt",
+    "8 kategori objek + objek bebas",
+    "8 gaya visual & 5 pilihan tone (Humor, Dramatis, Edukatif, Sarkas, Motivasi)",
+    "Video tutorial cara pakai",
+    "Akses folder Google Drive"
+   ],
+   "langkah": [
+    {
+     "judul": "Tonton tutorialnya",
+     "teks": "Liat dulu video tutorialnya biar ga bingung pas pertama pakai."
+    },
+    {
+     "judul": "Pasang API key Gemini",
+     "teks": "Ambil API key gratis di Google AI Studio, tempel di SpeakIt. Key-nya cuma disimpan di browser lo."
+    },
+    {
+     "judul": "Generate, lalu bikin kontennya",
+     "teks": "Pilih objek, gaya, tone, dan jumlah scene, terus copy prompt-nya ke AI gambar dan AI video."
+    }
+   ],
+   "cocok": [
+    "Kreator TikTok & Reels",
+    "Konten edukasi kesehatan",
+    "Brand & UMKM",
+    "Kreator konten anak",
+    "Pemula AI"
+   ],
+   "faq": [
+    {
+     "t": "SpeakIt langsung bikinin gambar dan videonya?",
+     "j": "Engga. SpeakIt itu prompt generator: dia ngehasilin instruksi (prompt) presisi tinggi. Gambar dan videonya lo bikin terpisah di platform AI pilihan lo, misalnya Flow atau Veo."
+    },
+    {
+     "t": "Harus bayar langganan AI?",
+     "j": "Web tool-nya butuh API key Gemini yang bisa diambil gratis. Caranya ada di video tutorial."
+    },
+    {
+     "t": "Objeknya harus dari 8 kategori itu?",
+     "j": "Engga. Selain 8 kategori pilihan, lo bisa masukin objek apa aja yang lo mau sendiri."
+    },
+    {
+     "t": "Bisa pakai gambar referensi?",
+     "j": "Bisa, opsional. Punya referensi visual? Upload aja langsung di tool-nya."
+    }
+   ],
+   "voucher": null,
+   "isiPaket": [],
+   "teksHalaman": ""
+  },
+  {
+   "id": "remotion-guide-ai",
+   "jenis": "produk",
+   "nama": "Bikin Video Animasi Pakai AI",
+   "kategori": "Bikin Konten AI",
+   "subjudul": "Panduan Remotion + Claude, tinggal salin perintahnya",
+   "label": "Panduan · Animasi Video AI",
+   "harga": 19000,
+   "hargaCoret": 39000,
+   "link": "https://akbaralatas.com/produk/remotion-guide-ai",
+   "kataKunci": [
+    "Remotion Guide AI",
+    "Remotion"
+   ],
+   "judul": "Animasi video profesional, tanpa berjam-jam trial & error.",
+   "deskripsi": "Bikin Video Animasi Pakai AI berisi kumpulan prompt dan workflow buat bikin berbagai jenis animasi video pakai Remotion dan AI, lebih cepat dan terstruktur. Tinggal copy, paste, dan sesuaiin kebutuhan lo.",
+   "keunggulan": [
+    "Prompt Claude AI siap pakai",
+    "Struktur prompt profesional yang gampang dipahami",
+    "Cocok buat YouTube, TikTok, Instagram, dan dokumenter"
+   ],
+   "masalah": [
+    "Bikin animasi makan waktu berjam-jam: Bikin animasi lebih cepat dengan bantuan AI dan Remotion.",
+    "Trial & error nulis prompt: Prompt dengan struktur profesional yang tinggal copy-paste, jadi trial & error berkurang.",
+    "Visual kelihatan amatir: Template animasi komentar viral, timeline dokumenter cinematic, UI animation modern, dan motion graphic edukasi."
+   ],
+   "isiJudul": "1 perintah install + 4 prompt animasi",
+   "isi": [
+    {
+     "judul": "Install Remotion di Claude",
+     "teks": "Satu perintah buat masang skill Remotion supaya Claude ngerti cara bikin animasi video."
+    },
+    {
+     "judul": "Animasi Pop-Up Komentar",
+     "teks": "Komentar positif muncul makin cepat sampai menuhin layar, tampilannya kayak screenshot komentar asli."
+    },
+    {
+     "judul": "Animasi Timeline Dokumenter",
+     "teks": "Timeline tahun yang geser mulus dengan gaya VHS jadul, lengkap sama kursor dan ikon loading."
+    },
+    {
+     "judul": "UI Bar dengan Logo Aplikasi",
+     "teks": "Bar berisi logo CapCut, Final Cut, DaVinci, Premiere, After Effects dengan efek hover dan klik."
+    },
+    {
+     "judul": "Explainer 3 Scene Tombol Subscribe",
+     "teks": "Video 12 detik: ngetik prompt, Claude nulis kode, terus tombol subscribe dengan counter naik ke 10.000."
+    },
+    {
+     "judul": "Video Tutorial",
+     "teks": "Link video yang nunjukin cara praktekinnya dari awal."
+    }
+   ],
+   "dapat": [
+    "Prompt animasi siap pakai (komentar viral, timeline dokumenter, UI animation, motion graphic)",
+    "Struktur prompt profesional",
+    "Perintah install skill Remotion buat Claude",
+    "Link video tutorial caranya"
+   ],
+   "langkah": [
+    {
+     "judul": "Pasang skill Remotion",
+     "teks": "Jalanin satu perintah install yang ada di panduan."
+    },
+    {
+     "judul": "Copas prompt-nya",
+     "teks": "Pilih salah satu dari 4 prompt, tempel ke Claude, dan jawab pertanyaan Claude soal gaya animasinya."
+    },
+    {
+     "judul": "Cek dan modif",
+     "teks": "Liat hasilnya, terus ganti teks, warna, atau durasi sesuai konten lo."
+    }
+   ],
+   "cocok": [
+    "Content creator",
+    "Video editor",
+    "AI creator",
+    "Freelancer",
+    "Agency",
+    "Pemula yang mau belajar Remotion"
+   ],
+   "faq": [
+    {
+     "t": "Harus bisa coding?",
+     "j": "Ga perlu nulis kode sendiri, Claude yang nulis. Tapi lo bakal jalanin perintah di terminal, jadi ikutin video tutorialnya pelan-pelan."
+    },
+    {
+     "t": "Bisa dari HP?",
+     "j": "Ga. Butuh laptop atau komputer karena pakai terminal buat install dan jalanin Remotion."
+    },
+    {
+     "t": "Perlu Claude berbayar?",
+     "j": "Skill Remotion dipasang ke Claude lewat terminal, dan cara ini umumnya dipakai di Claude Code yang butuh paket Claude berbayar. Cek video tutorialnya buat setup lengkapnya."
+    },
+    {
+     "t": "Isinya sedikit?",
+     "j": "Iya, ini panduan singkat. Isinya fokus ke perintah install dan 4 prompt yang udah teruji, plus video tutorial buat praktek."
+    }
+   ],
+   "voucher": null,
+   "isiPaket": [],
+   "teksHalaman": ""
+  },
+  {
+   "id": "video-iklan-2d-ai",
+   "jenis": "produk",
+   "nama": "Bikin Iklan Kartun Pakai AI",
+   "kategori": "Bikin Konten AI",
+   "subjudul": "Ebook + video tutorial iklan animasi 2D berkarakter",
+   "label": "Ebook + Video · Iklan Animasi 2D",
+   "harga": 79000,
+   "hargaCoret": 159000,
+   "link": "https://akbaralatas.com/produk/video-iklan-2d-ai",
+   "kataKunci": [
+    "Remotion Video 2D + Claude/GPT",
+    "video iklan 2D",
+    "iklan animasi kartun",
+    "chatgpt",
+    "karakter",
+    "elevenlabs"
+   ],
+   "judul": "Bikin video iklan animasi 2D pakai AI, tanpa bisa desain atau coding.",
+   "deskripsi": "Ebook 80 halaman + video tutorial. Karakter digambar ChatGPT, video disusun Claude + Remotion, suara narator dari ElevenLabs (ada opsi gratisnya). Dari folder kosong sampai file MP4 iklan sekitar 43 detik, buat produk apa aja.",
+   "keunggulan": [
+    "Tinggal ikutin 4 tahap: folder, karakter, video, MP4",
+    "Prompt siap salin untuk 5 jenis usaha, ga perlu nulis kode",
+    "Karakter bisa ngomong, mulutnya gerak ngikutin suara"
+   ],
+   "masalah": [
+    "Bikin video iklan animasi mahal: Lo bikin sendiri pakai ChatGPT, Claude, dan Remotion. Hasilnya iklan animasi 2D siap unggah.",
+    "Ga bisa desain, ga bisa coding: Karakter digambar ChatGPT, kodenya ditulis Claude. Lo tinggal salin prompt dan klik izinkan.",
+    "Bingung mulai dari mana: Ada bab persiapan: alat, akun, biaya gratis vs berbayar, dan istilah penting dijelasin pakai bahasa sehari-hari.",
+    "Mentok di tengah jalan: Ada bab Kalau Macet: masalah yang sering muncul dan cara beresinnya, plus checklist akhir."
+   ],
+   "isiJudul": "Ebook 80 halaman, 10 bab + video tutorial",
+   "isi": [
+    {
+     "judul": "Hasil Akhir & 4 Tahapnya",
+     "teks": "Gambaran iklan 43 detik: masalah, produk, harga promo, ajakan beli. Plus 4 tahap bikinnya."
+    },
+    {
+     "judul": "Persiapan: Alat, Akun & Biaya",
+     "teks": "Laptop yang dibutuhin, aplikasi yang dipasang, dan biaya paket gratis vs berbayar tiap alat."
+    },
+    {
+     "judul": "Tahap 1: Bikin Folder Kerja",
+     "teks": "Satu folder buat semua file iklan, dipakai bareng ChatGPT dan Claude."
+    },
+    {
+     "judul": "Tahap 2: Bikin Karakter di ChatGPT",
+     "teks": "Lembar karakter 2D full body dengan beberapa pose, lengkap sama revisinya."
+    },
+    {
+     "judul": "Tahap 3: Suruh Claude Bikin Videonya",
+     "teks": "Tempel gambar karakter ke Claude, salin satu prompt. Claude nulis naskah, bikin suara, dan nyusun animasinya pakai Remotion."
+    },
+    {
+     "judul": "Tahap 4: Render, Cek Hasil & Revisi",
+     "teks": "Jadiin file MP4, cek hasilnya, dan minta revisi kalau ada yang kurang pas."
+    },
+    {
+     "judul": "Opsi Gratis: Voice Over Tanpa ElevenLabs",
+     "teks": "Cara dapet suara narator tanpa langganan ElevenLabs."
+    },
+    {
+     "judul": "Prompt Siap Salin",
+     "teks": "Semua prompt yang dipakai di panduan, tinggal salin dan tempel."
+    },
+    {
+     "judul": "Kalau Macet: Masalah & Solusi",
+     "teks": "Masalah yang sering muncul dan cara beresinnya."
+    },
+    {
+     "judul": "Checklist Akhir & Glosarium",
+     "teks": "Cek ulang sebelum iklan diunggah, plus arti istilah teknis."
+    },
+    {
+     "judul": "Video Tutorial",
+     "teks": "Video yang nunjukin prosesnya dari awal sampai jadi."
+    }
+   ],
+   "dapat": [
+    "Ebook PDF 80 halaman, 10 bab",
+    "Video tutorial praktek dari awal sampai jadi",
+    "Prompt siap salin untuk 5 jenis usaha",
+    "Opsi voice over gratis tanpa ElevenLabs"
+   ],
+   "langkah": [
+    {
+     "judul": "Bikin karakter",
+     "teks": "Suruh ChatGPT gambar lembar karakter 2D pakai prompt dari ebook."
+    },
+    {
+     "judul": "Suruh Claude bikin videonya",
+     "teks": "Tempel gambar karakter ke Claude, salin prompt-nya, lalu izinkan Claude kerja."
+    },
+    {
+     "judul": "Render jadi MP4",
+     "teks": "Claude ngerender iklan lo jadi file MP4 siap unggah. Percobaan pertama sekitar 30–60 menit."
+    }
+   ],
+   "cocok": [
+    "Pemilik UMKM",
+    "Kreator konten",
+    "Pemula total",
+    "Freelancer video",
+    "Yang mau iklan tanpa sewa animator"
+   ],
+   "faq": [
+    {
+     "t": "Bisa dari HP?",
+     "j": "Belum bisa. Butuh laptop Windows 10/11 64-bit atau Mac (macOS 15 ke atas). Laptop chip Snapdragon (Windows ARM) belum didukung resmi oleh Remotion."
+    },
+    {
+     "t": "Perlu langganan berbayar?",
+     "j": "Claude wajib paket Pro (sekitar $20/bulan) biar fitur Code-nya bisa dipakai. ChatGPT bisa pakai versi gratis. Buat suara ada opsi gratis, tapi kalau iklannya buat jualan, pakai ElevenLabs Starter (sekitar $6/bulan) karena paket gratisnya ga boleh buat komersial. Rincian biayanya ada di Bab 2."
+    },
+    {
+     "t": "Harus bisa coding atau desain?",
+     "j": "Ga perlu. Gambar karakternya dari ChatGPT, kodenya ditulis Claude. Lo tinggal salin prompt dan ngikutin langkahnya."
+    },
+    {
+     "t": "Bedanya sama Bikin Video Animasi Pakai AI?",
+     "j": "Bikin Video Animasi Pakai AI isinya prompt animasi singkat (komentar viral, timeline, UI). Yang ini panduan lengkap bikin video iklan berkarakter yang bisa ngomong, dari nol sampai MP4."
+    },
+    {
+     "t": "Berapa lama bikin satu iklan?",
+     "j": "Percobaan pertama sekitar 30–60 menit, belum termasuk daftar akun dan pasang aplikasi. Render pertama lebih lama karena Remotion masih ngunduh komponennya."
+    }
+   ],
+   "voucher": null,
+   "isiPaket": [],
+   "teksHalaman": "E-book · 80 halaman · by @akbaralatas\nBikin Video Iklan Animasi 2D Pakai AI\nPanduan langkah demi langkah dari nol sampai file MP4 siap upload. Karakter lo bisa ngomong, mulutnya gerak ikut suara. Buat produk apa aja, tanpa skill desain, edit video, atau coding.\nScreenshot asli di tiap langkah\n22 prompt siap pakai, tinggal salin & isi\nAda opsi voice over gratis\nAmbil E-booknya Sekarang\nCuma Rp79rb\nFile PDF, enak dibaca di HP. Akses langsung setelah bayar.\nGak perlu sewa animator. Gak perlu tampil depan kamera.\nMau punya video iklan,\ntapi mentok di sini?\nJasa animator mahal\nSatu video animasi bisa ratusan ribu sampai jutaan. Revisi? Nambah biaya, nambah hari.\nGak pede depan kamera\nRekam berkali-kali, cari angle, dandan. Yang malu tampil akhirnya gak pernah bikin video.\nSoftware animasi ribet\nBelajar After Effects atau aplikasi animasi butuh berbulan-bulan. Waktu jualan habis buat belajar.\nSekarang AI yang gambar, nulis naskah, ngisi suara, dan merakit videonya. Lo tinggal ngikutin e-book.\nIni hasil dari tutorialnya\nIklan 43 detik ini dibikin AI , dari nol\nKarakter, naskah, suara narator, sampai animasinya dikerjain AI. Mulut karakternya gerak ikut suara.\nKlik play buat lihat hasil aslinya (pakai suara).\n1. Masalah\n2. Produk\n3. Harga promo\n4. Ajakan beli\nCuma 4 tahap . Semua ada screenshot-nya.\nPercobaan pertama biasanya sekitar 30–60 menit, tergantung laptop dan internet lo.\nTAHAP 1\nSiapin tempat kerja\nCukup sekali di awal, kurang dari 5 menit. Gak perlu pasang software ribet.\n"
+  },
+  {
+   "id": "influensync-ai",
+   "jenis": "produk",
+   "nama": "Bikin Influencer AI dari 1 Foto",
+   "kategori": "Bikin Konten AI",
+   "subjudul": "Tool InfluenSync: prompt influencer AI sesuai gaya lo",
+   "label": "Baru · AI Influencer",
+   "harga": 49000,
+   "hargaCoret": 99000,
+   "link": "https://akbaralatas.com/produk/influensync-ai",
+   "kataKunci": [
+    "InfluenSync",
+    "InfluenSync AI",
+    "AI influencer"
+   ],
+   "judul": "Capek harus selalu muncul di depan kamera? Sekarang ga perlu lagi.",
+   "deskripsi": "Tool InfluenSync bantu lo bikin AI influencer personal dari foto lo sendiri, siap dipakai buat konten brand, jualan online, atau portofolio digital.",
+   "keunggulan": [
+    "Upload 1 foto",
+    "Ceritain vibe yang lo mau lewat chat",
+    "Dapet prompt Nano Banana siap pakai dalam hitungan detik"
+   ],
+   "masalah": [
+    "Capek harus selalu tampil di kamera: Bikin AI influencer versi lo sendiri dari satu foto, tanpa sesi foto tiap hari.",
+    "Sewa model atau fotografer mahal: Satu foto selfie lo cukup buat jadi bahan konten berbagai gaya.",
+    "Ga ngerti nulis prompt AI: Lo cukup cerita vibe yang lo mau lewat chat. InfluenSync yang nyusun prompt Nano Banana-nya.",
+    "Konten kurang estetik: Hasilnya bisa disesuaiin buat konten brand, jualan, atau portofolio yang lebih estetik."
+   ],
+   "isiJudul": "Web tool + video tutorial",
+   "isi": [
+    {
+     "judul": "Upload 1 foto, langsung dianalisis",
+     "teks": "AI ngenalin fitur wajah dan karakteristik lo sebagai dasar persona."
+    },
+    {
+     "judul": "Chat bebas soal vibes lo",
+     "teks": "Ceritain outfit, background, pose, atau suasana yang lo mau, pakai bahasa sehari-hari."
+    },
+    {
+     "judul": "Prompt Nano Banana siap pakai",
+     "teks": "Output-nya prompt detail yang langsung bisa dipakai di Nano Banana Pro atau Gemini Image."
+    },
+    {
+     "judul": "Video tutorial cara pakai",
+     "teks": "Panduan video dari buka web tool sampai dapet prompt."
+    }
+   ],
+   "dapat": [
+    "Akses web tool InfluenSync",
+    "Video tutorial cara pakai web",
+    "Panduan singkat cara mulai",
+    "Akses folder Google Drive"
+   ],
+   "langkah": [
+    {
+     "judul": "Upload foto lo",
+     "teks": "Pakai satu foto selfie yang jelas, biar wajah lo kebaca dengan bener."
+    },
+    {
+     "judul": "Cerita mau foto kayak apa",
+     "teks": "Jelasin outfit, background, pose, atau vibe-nya sedetail mungkin."
+    },
+    {
+     "judul": "Copy prompt-nya, generate fotonya",
+     "teks": "Tempel prompt ke Nano Banana Pro atau Gemini Image, dan foto AI influencer lo jadi."
+    }
+   ],
+   "cocok": [
+    "Seller Shopee & TikTok Shop",
+    "UMKM",
+    "Brand fashion & beauty",
+    "Freelancer",
+    "Kreator konten"
+   ],
+   "faq": [
+    {
+     "t": "InfluenSync langsung bikinin fotonya?",
+     "j": "Nggak. InfluenSync bikinin prompt yang detail. Fotonya lo generate sendiri di Nano Banana Pro atau Gemini Image."
+    },
+    {
+     "t": "Foto kayak apa yang bagus buat di-upload?",
+     "j": "Foto selfie yang jelas, wajah keliatan terang dan ga blur. Makin jelas foto dan penjelasan lo, makin pas hasilnya."
+    },
+    {
+     "t": "Perlu skill desain atau prompt?",
+     "j": "Nggak. Lo cukup cerita pakai bahasa biasa, prompt teknisnya disusun sama AI."
+    },
+    {
+     "t": "Harus bayar langganan AI?",
+     "j": "Web tool-nya ga perlu daftar. Buat generate fotonya lo pakai Nano Banana Pro atau Gemini Image, dan batas pemakaiannya ikut akun Google lo."
+    }
+   ],
+   "voucher": null,
+   "isiPaket": [],
+   "teksHalaman": ""
+  },
+  {
+   "id": "ai-foto-level-up",
+   "jenis": "produk",
+   "nama": "Foto Produk Naik Kelas",
+   "kategori": "Bikin Konten AI",
+   "subjudul": "Foto biasa jadi visual iklan, lengkap dengan copy",
+   "label": "Baru · Foto Iklan AI",
+   "harga": 35000,
+   "hargaCoret": 99000,
+   "link": "https://akbaralatas.com/produk/ai-foto-level-up",
+   "kataKunci": [
+    "AI Foto Level Up",
+    "foto produk AI"
+   ],
+   "judul": "Foto HP biasa, jadi visual iklan yang profesional.",
+   "deskripsi": "Punya produk bagus tapi foto iklannya biasa aja? Foto Produk Naik Kelas adalah tutorial + tools buat ngubah foto HP biasa jadi visual iklan yang profesional, tanpa budget fotografer.",
+   "keunggulan": [
+    "Video tutorial modul lengkap",
+    "Tools gratis selamanya, unlimited generate",
+    "Konsultasi gratis + live support"
+   ],
+   "masalah": [
+    "Produk bagus, foto iklannya biasa aja: Upload foto produk lo, AI bikinin prompt gambar iklan yang kelihatan profesional.",
+    "Iklan di Shopee/Tokopedia kalah dari kompetitor: Pilih format layout dan gaya visual yang cocok buat marketplace dan media sosial.",
+    "Pengen hasil profesional, budget terbatas: Tools-nya bisa dipakai selamanya, unlimited generate, jadi ga ada biaya per foto.",
+    "Bingung nulis copy iklannya: Selain prompt gambar, lo juga dapet copy iklan buat Instagram, TikTok, dan Facebook."
+   ],
+   "isiJudul": "Isi paketnya",
+   "isi": [
+    {
+     "judul": "Web tool AdPrompt",
+     "teks": "Upload foto produk (plus logo kalau ada), AI analisis, lalu keluarin prompt gambar dan copy iklan."
+    },
+    {
+     "judul": "8 format layout",
+     "teks": "Hero shot, lifestyle, UGC, flat lay, close-up, occasion/seasonal, model, dan bahan baku. Bisa pilih satu atau generate semuanya."
+    },
+    {
+     "judul": "6 style visual",
+     "teks": "Minimalis, editorial, lifestyle, bold, playful, dan moody, tinggal pilih yang cocok sama brand lo."
+    },
+    {
+     "judul": "Mode foto & mode desain",
+     "teks": "Pilih foto produk realistis, atau gambar desain lengkap sama layout, tipografi, dan warna."
+    },
+    {
+     "judul": "Copy iklan per platform",
+     "teks": "Atur target Instagram, TikTok, Facebook, atau semua platform, plus tone iklannya."
+    },
+    {
+     "judul": "Tutorial dapet API key",
+     "teks": "Panduan bergambar 4 langkah buat ngambil API key yang dipakai tool-nya."
+    },
+    {
+     "judul": "Video tutorial eksklusif",
+     "teks": "Video panduan pemakaian yang bisa lo tonton ulang kapan aja."
+    }
+   ],
+   "dapat": [
+    "Video tutorial modul lengkap",
+    "Tools gratis selamanya (unlimited generate)",
+    "8 format layout & 6 gaya visual",
+    "Copy iklan buat Instagram, TikTok, Facebook",
+    "Komunitas + live support + konsultasi gratis"
+   ],
+   "langkah": [
+    {
+     "judul": "Siapin API key",
+     "teks": "Ikutin tutorial bergambarnya, ambil API key dari Google AI Studio, terus tempel di menu API Key tool-nya."
+    },
+    {
+     "judul": "Upload foto produk",
+     "teks": "Pakai foto yang jelas, lalu atur format, style visual, platform, dan tone iklannya."
+    },
+    {
+     "judul": "Generate dan pakai",
+     "teks": "Copy prompt gambarnya ke Nano Banana di Gemini, copy iklannya langsung ke postingan lo."
+    }
+   ],
+   "cocok": [
+    "Seller Shopee & Tokopedia",
+    "UMKM",
+    "Pemilik toko online",
+    "Dropshipper",
+    "Brand lokal"
+   ],
+   "faq": [
+    {
+     "t": "Tool ini langsung ngeluarin gambar jadi?",
+     "j": "Ngga. Tool-nya ngeluarin prompt gambar dan copy iklan. Gambarnya lo generate sendiri di Nano Banana (Gemini) pakai prompt itu."
+    },
+    {
+     "t": "Perlu API key? Bayar ga?",
+     "j": "Perlu API key punya lo sendiri, dari Google AI Studio atau Anthropic. Cara bikin API key Google ada di tutorial bergambarnya. Kuota dan biaya pemakaian API ikut aturan provider-nya."
+    },
+    {
+     "t": "Harus install aplikasi?",
+     "j": "Ngga. Tool-nya berbasis web, cukup dibuka lewat browser."
+    },
+    {
+     "t": "Foto kayak gimana yang hasilnya bagus?",
+     "j": "Foto produk yang jelas dan ga blur. Makin jelas foto dan keterangan tambahan yang lo isi, makin pas prompt yang keluar."
+    }
+   ],
+   "voucher": null,
+   "isiPaket": [],
+   "teksHalaman": ""
+  },
+  {
+   "id": "rahasia-konten-ai-viral",
+   "jenis": "produk",
+   "nama": "Rahasia Konten AI Viral",
+   "kategori": "Bikin Konten AI",
+   "subjudul": "",
+   "label": "Ebook · Konten AI",
+   "harga": 49000,
+   "hargaCoret": 99000,
+   "link": "https://akbaralatas.com/produk/rahasia-konten-ai-viral",
+   "kataKunci": [
+    "Ebook Rahasia Konten AI Viral"
+   ],
+   "judul": "Punya AI, tapi masih bingung mau bikin konten apa?",
+   "deskripsi": "Study case, formula, dan cara bikin konten AI dari nol yang bikin penasaran dan bikin penonton ikut komentar. Bukan teori rumit, tapi formula praktis yang bisa langsung lo modifikasi buat konten lo sendiri.",
+   "keunggulan": [
+    "Formula: Hook → Pertanyaan → Jawaban AI → Visual → CTA",
+    "Study case akun @akbaralatasjourney",
+    "Bonus 30 ide konten + 20 template prompt"
+   ],
+   "masalah": [
+    "Ide konten cepet habis: Sistem kategori konten dan cara pakai AI sebagai mesin pencari ide.",
+    "Pertanyaannya terasa biasa: Cara bikin pertanyaan yang jawabannya ga terlalu jelas, biar penonton bertahan dan ikut komentar.",
+    "Konten AI terasa monoton: Konsep 1 pertanyaan ke beberapa AI dengan jawaban berbeda, dikemas jadi konten yang bikin penasaran.",
+    "Bingung nyatuin visual sampai siap upload: Workflow visual pakai ElevenLabs, Nano Banana, Pinterest, dan CapCut sampai video siap upload."
+   ],
+   "isiJudul": "10 bagian, dari ide sampai siap upload",
+   "isi": [
+    {
+     "judul": "Study Case @akbaralatasjourney",
+     "teks": "Bedah konsep akunnya: satu pertanyaan dikasih ke beberapa AI, lalu jawabannya dibandingin."
+    },
+    {
+     "judul": "Formula Konten",
+     "teks": "Hook, pertanyaan, jawaban beberapa AI, visual pendukung, dan ending/CTA."
+    },
+    {
+     "judul": "Cara Cari Ide Konten",
+     "teks": "8 kategori ide, contoh prompt buat nyari ide pakai AI, dan cara satu kategori jadi banyak ide."
+    },
+    {
+     "judul": "Rahasia Bikin Pertanyaan",
+     "teks": "Bikin pertanyaan dilema yang jawabannya ga ketebak, biar penonton ikut milih."
+    },
+    {
+     "judul": "Cara Bikin Script dengan AI",
+     "teks": "Dari ide mentah jadi pertanyaan kuat, kirim ke beberapa AI, terus ringkas jawabannya. Lengkap sama template prompt."
+    },
+    {
+     "judul": "Cara Bikin Visual",
+     "teks": "Suara pakai ElevenLabs, gambar pakai Nano Banana, visual pendukung dari Pinterest, lalu disatuin di CapCut."
+    },
+    {
+     "judul": "Hook, Editing & Retention",
+     "teks": "Cara buka video, jaga tempo biar ga monoton, dan CTA yang bikin komentar naik."
+    },
+    {
+     "judul": "Bonus: Template Siap Pakai",
+     "teks": "30 ide konten dan 20 prompt buat bikin pertanyaan."
+    }
+   ],
+   "dapat": [
+    "Ebook full visual: formula + study case",
+    "30 ide konten AI",
+    "20 template prompt pertanyaan",
+    "Template script & prompt visual",
+    "Checklist sebelum upload"
+   ],
+   "langkah": [
+    {
+     "judul": "Pahami formulanya",
+     "teks": "Baca study case dan formulanya dulu, biar lo ngerti kenapa format ini bikin orang nonton."
+    },
+    {
+     "judul": "Bikin konten pertama",
+     "teks": "Ambil satu ide dari bonus 30 ide, lempar ke beberapa AI, terus susun script-nya."
+    },
+    {
+     "judul": "Edit, lalu upload",
+     "teks": "Gabungin suara, gambar, dan subtitle di CapCut, terus tutup pakai CTA yang ngajak komentar."
+    }
+   ],
+   "cocok": [
+    "Yang mau mulai bikin konten AI",
+    "Yang sering kehabisan ide",
+    "Kreator TikTok & Reels",
+    "Yang mau formula konten berulang",
+    "Pemula"
+   ],
+   "faq": [
+    {
+     "t": "Harus langganan semua AI-nya?",
+     "j": "Ebook ini ga ngewajibin langganan tertentu. Lo bisa mulai dari AI yang udah lo punya. Fitur dan kuota gratis tiap alat, termasuk ElevenLabs, ikut aturan masing-masing."
+    },
+    {
+     "t": "Cocok buat yang belum pernah bikin konten?",
+     "j": "Cocok. Alurnya dijabarin langkah per langkah, dari nyari ide sampai editing, dan tiap halamannya banyak visual."
+    },
+    {
+     "t": "Dijamin viral?",
+     "j": "Ga ada yang bisa jamin. Ebook ini ngasih formula dan cara kerjanya, hasilnya tetap tergantung eksekusi dan konsistensi lo."
+    },
+    {
+     "t": "Ebook-nya pakai bahasa apa?",
+     "j": "Bahasa Indonesia yang santai."
+    }
+   ],
+   "voucher": null,
+   "isiPaket": [],
+   "teksHalaman": ""
+  },
+  {
+   "id": "claude-mastery-basic",
+   "jenis": "produk",
+   "nama": "Jago Claude",
+   "kategori": "Jago Pakai AI",
+   "subjudul": "Kuasai Claude, AI pintar selain ChatGPT, dari baru kenal sampai mahir",
+   "label": "Belajar AI · 550+ terjual",
+   "harga": 49000,
+   "hargaCoret": 99000,
+   "link": "https://akbaralatas.com/produk/claude-mastery-basic",
+   "kataKunci": [
+    "Claude Mastery for Basic",
+    "ebook Claude",
+    "belajar Claude"
+   ],
+   "judul": "Capek ngetik prompt panjang, tapi hasilnya gitu-gitu aja?",
+   "deskripsi": "Panduan lengkap dari nol buat siapa pun, dari pelajar, freelancer, kreator, sampai pemilik bisnis, yang pengen nguasain Claude AI tanpa latar belakang teknis. Ga cuma teori, langsung praktek pakai workflow AI modern.",
+   "keunggulan": [
+    "Ebook 60+ halaman, dari bikin akun sampai workflow",
+    "Template prompt siap copy-paste",
+    "Materi update 2026"
+   ],
+   "masalah": [
+    "Prompt panjang, hasilnya gitu-gitu aja: Formula prompting: Layer Prompting, Chaining, sampai Claude Thinking biar jawaban makin pinter dan presisi.",
+    "Bingung AI bisa bantu kerjaan apa: Studi kasus nyata: konten viral IG & TikTok, riset market bisnis, tugas kuliah, sampai proposal klien.",
+    "Bingung milih model Claude: Langkah demi langkah dari bikin akun sampai paham model Claude terbaru: Opus 4.7, Sonnet 4.6, dan Haiku 4.5.",
+    "Belum bisa nyambungin AI ke tools lain: Workflow AI modern: duet Claude bareng Canva, Vercel, Cursor, sampai Veo & ElevenLabs."
+   ],
+   "isiJudul": "19 bab, dari dasar sampai workflow",
+   "isi": [
+    {
+     "judul": "Kenalan sama Claude (Bab 1-4)",
+     "teks": "Apa itu Claude, kenapa banyak yang pindah, cara bikin akun, paket gratis vs Pro, model-modelnya, Skills, dan Co Work."
+    },
+    {
+     "judul": "Dasar Prompting & Formula Prompt (Bab 5-6)",
+     "teks": "Cara ngasih instruksi yang jelas dan struktur prompt yang bener."
+    },
+    {
+     "judul": "Kesalahan Pemula (Bab 7)",
+     "teks": "Hal-hal yang bikin jawaban Claude jelek, dan cara ngindarinnya."
+    },
+    {
+     "judul": "Claude Sesuai Kebutuhan Lo (Bab 8-12)",
+     "teks": "Pemakaian Claude buat content creator, bisnis, pelajar & mahasiswa, freelancer, dan produktivitas harian."
+    },
+    {
+     "judul": "Prompt Super Detail & Claude Thinking (Bab 13-15)",
+     "teks": "Teknik bikin prompt detail, kasih referensi, dan multi-step prompting biar jawaban lebih pinter."
+    },
+    {
+     "judul": "Studi Kasus (Bab 16)",
+     "teks": "Contoh nyata pemakaian Claude buat konten, bisnis, marketing, dan produktivitas, lengkap sama prompt dan hasilnya."
+    },
+    {
+     "judul": "Template Prompt Siap Pakai (Bab 17)",
+     "teks": "Template prompt buat content creator, bisnis, dan marketing yang tinggal lo isi."
+    },
+    {
+     "judul": "Workflow AI Modern (Bab 18)",
+     "teks": "Contoh alur kerja Claude + Canva, Claude + Cursor + Vercel, dan Claude + Veo 3 + ElevenLabs."
+    }
+   ],
+   "dapat": [
+    "Ebook PDF 64 halaman, 19 bab",
+    "Template prompt siap pakai buat konten, bisnis, marketing",
+    "Studi kasus pemakaian Claude lengkap sama contoh prompt",
+    "3 contoh workflow Claude bareng tools lain",
+    "Daftar kesalahan pemula dan cara benerinnya"
+   ],
+   "langkah": [
+    {
+     "judul": "Bikin akun Claude",
+     "teks": "Ikutin bab 3. Lo bisa mulai dari akun gratis dulu."
+    },
+    {
+     "judul": "Pelajari cara nulis prompt",
+     "teks": "Baca bab dasar prompting dan formula prompt, terus langsung coba di Claude."
+    },
+    {
+     "judul": "Pakai template buat kerjaan lo",
+     "teks": "Ambil template di bab 17, ganti bagian yang di dalam kurung, dan pakai buat kerjaan sehari-hari."
+    }
+   ],
+   "cocok": [
+    "Pelajar & mahasiswa",
+    "Freelancer",
+    "Kreator konten",
+    "Pemilik bisnis",
+    "Karyawan kantoran",
+    "Pemula AI"
+   ],
+   "faq": [
+    {
+     "t": "Harus langganan Claude berbayar?",
+     "j": "Ga wajib. Ebooknya ngebahas beda paket gratis dan Pro. Lo bisa mulai belajar pakai akun gratis, beberapa fitur lanjutan baru butuh paket berbayar."
+    },
+    {
+     "t": "Gue gaptek, bisa ngikutin?",
+     "j": "Bisa. Ebook ini dibuat buat yang ga punya latar belakang teknis, bahasanya ringan dan langsung praktek."
+    },
+    {
+     "t": "Harus bisa coding?",
+     "j": "Ga. Hampir semua isinya soal nulis prompt. Ada satu contoh workflow pakai Cursor dan Vercel buat bikin web, itu opsional."
+    },
+    {
+     "t": "Bisa dibaca di HP?",
+     "j": "Bisa, formatnya PDF. Ukuran filenya lumayan besar karena full desain, jadi download pakai WiFi lebih enak."
+    }
+   ],
+   "voucher": null,
+   "isiPaket": [],
+   "teksHalaman": ""
+  },
+  {
+   "id": "prompt-engineering-gemini",
+   "jenis": "produk",
+   "nama": "Rahasia Prompt Gemini",
+   "kategori": "Jago Pakai AI",
+   "subjudul": "Cara nanya ke Gemini biar jawabannya persis yang lo mau",
+   "label": "Belajar AI · 520+ terjual",
+   "harga": 49000,
+   "hargaCoret": 99000,
+   "link": "https://akbaralatas.com/produk/prompt-engineering-gemini",
+   "kataKunci": [
+    "Gemini Unlocked",
+    "Rahasia Prompt Engineering Gemini",
+    "ebook Gemini"
+   ],
+   "judul": "Gemini jawabnya kaku dan ngaco? Yang perlu dibenerin itu cara lo merintahnya.",
+   "deskripsi": "Banyak orang ngerasa AI itu \"bodoh\" karena jawabannya kaku, ga relevan, atau asal ngomong. Ebook \"Gemini Unlocked\" ngajarin lo seni memerintah AI pakai framework profesional, bukan cuma cara bertanya.",
+   "keunggulan": [
+    "Framework nyusun prompt biar hasilnya presisi",
+    "Prinsip anti-ngaco biar AI ga ngalor-ngidul",
+    "Studi kasus + contoh prompt siap pakai"
+   ],
+   "masalah": [
+    "Jawaban AI kaku dan ga relevan: Lo belajar framework nyusun prompt biar hasil AI langsung presisi tanpa banyak revisi.",
+    "AI suka asal ngomong (halusinasi): Prinsip anti-ngaco: teknik ngejaga konteks biar AI ga ngalor-ngidul.",
+    "AI yang harusnya bantu, malah jadi beban: Ada contoh perintah siap pakai buat bisnis, konten, sampai riset mendalam.",
+    "Ketinggalan dari yang udah jago: Kuasai skill prompt engineering, jadiin Gemini asisten pribadi yang beneran kepake."
+   ],
+   "isiJudul": "6 bab, dari dasar sampai teknik lanjut",
+   "isi": [
+    {
+     "judul": "Bab 1: Fundamental",
+     "teks": "Kenalan sama Gemini, framework dasar nyusun prompt, dan 6 prinsip biar hasilnya ga ngaco."
+    },
+    {
+     "judul": "Bab 2: Prompting untuk Output yang Berbeda",
+     "teks": "5 gaya jawaban (kreatif, fakta, tanya-jawab singkat, daftar, ngobrol santai) dan cara ngecek hasilnya."
+    },
+    {
+     "judul": "Bab 3: Pentingnya Konteks",
+     "teks": "Jenis-jenis konteks, takaran yang pas, contoh prompt level menengah sampai master, plus 5 latihan."
+    },
+    {
+     "judul": "Bab 4: Improving Prompts",
+     "teks": "6 langkah ngerevisi prompt, dari cek hasil sampai nyimpen 'resep' prompt yang berhasil."
+    },
+    {
+     "judul": "Bab 5: Ngatur Panjang & Format Output",
+     "teks": "Cara bikin Gemini jawab sesuai jatah: jumlah kalimat, format, template isian, dan pertanyaan lanjutan."
+    },
+    {
+     "judul": "Bab 6: Advanced Prompt Design",
+     "teks": "6 teknik lanjut: hemat token, thread referencing, multi-role, self-reflection, deep research, dan multimodal."
+    }
+   ],
+   "dapat": [
+    "Ebook PDF 91 halaman",
+    "6 bab materi prompt engineering Gemini",
+    "Contoh prompt yang bisa langsung dicoba",
+    "Latihan praktek + contoh jawaban perbaikan",
+    "Teknik lanjut buat kerjaan yang lebih berat"
+   ],
+   "langkah": [
+    {
+     "judul": "Baca bab dasarnya",
+     "teks": "Pahami framework dan 6 prinsipnya dulu. Ga perlu latar belakang teknis."
+    },
+    {
+     "judul": "Praktekin di Gemini",
+     "teks": "Coba latihan dan contoh prompt-nya langsung di aplikasi Gemini lo."
+    },
+    {
+     "judul": "Naik ke teknik lanjut",
+     "teks": "Kalau dasarnya udah lancar, pakai teknik di bab 6 buat riset dan kerjaan yang lebih rumit."
+    }
+   ],
+   "cocok": [
+    "Pelajar & mahasiswa",
+    "Karyawan kantoran",
+    "Pemilik bisnis",
+    "Kreator konten",
+    "Pengguna Gemini sehari-hari"
+   ],
+   "faq": [
+    {
+     "t": "Harus langganan Gemini berbayar?",
+     "j": "Ngga wajib. Contoh-contohnya bisa lo coba di Gemini biasa. Beberapa fitur yang dibahas, kayak Deep Research, disebut ada di versi berbayar."
+    },
+    {
+     "t": "Cocok buat yang baru pertama pakai AI?",
+     "j": "Cocok. Bab 1 mulai dari kenalan sama Gemini, dan contohnya pakai kasus sehari-hari kayak resep, rencana liburan, sampai pesan izin kerja."
+    },
+    {
+     "t": "Ebook-nya pakai bahasa apa?",
+     "j": "Bahasa Indonesia yang santai. Istilah teknis dijelasin pakai contoh."
+    },
+    {
+     "t": "Ilmunya cuma kepake di Gemini?",
+     "j": "Contohnya fokus ke Gemini, tapi prinsip kayak ngasih peran, konteks, format, dan revisi prompt juga bisa lo pakai di AI chat lain."
+    }
+   ],
+   "voucher": null,
+   "isiPaket": [],
+   "teksHalaman": ""
+  },
+  {
+   "id": "prompt-engineering-chatgpt",
+   "jenis": "produk",
+   "nama": "Rahasia Prompt ChatGPT",
+   "kategori": "Jago Pakai AI",
+   "subjudul": "Cara nanya ke ChatGPT biar jawabannya persis yang lo mau",
+   "label": "Belajar AI · Baru",
+   "harga": 49000,
+   "hargaCoret": 99000,
+   "link": "https://akbaralatas.com/produk/prompt-engineering-chatgpt",
+   "kataKunci": [
+    "ChatGPT Unlocked",
+    "Rahasia Prompt Engineering ChatGPT",
+    "ebook ChatGPT",
+    "openai"
+   ],
+   "judul": "ChatGPT jawabnya kaku dan muter-muter? Yang perlu dibenerin itu cara lo merintahnya.",
+   "deskripsi": "Ebook \"ChatGPT Unlocked\" ngajarin cara berpikir di balik prompt, bukan kumpulan \"prompt ajaib\" yang lo salin lalu lupa. Begitu paham cara ChatGPT membaca perintah, lo bisa bikin prompt sendiri buat jualan, konten, kerjaan kantor, sampai belajar.",
+   "keunggulan": [
+    "Rumus KOPI biar prompt lo langsung kena",
+    "70+ contoh prompt siap pakai",
+    "12 latihan lengkap dengan contoh jawaban"
+   ],
+   "masalah": [
+    "Jawabannya kaku kayak surat edaran: Lo belajar ngatur gaya & nada bicara ChatGPT sesuai kebutuhan.",
+    "Panjang, muter-muter, ga kepake: Teknik ngatur panjang & format jawaban: berapa kalimat, bentuknya apa.",
+    "Generik, bisa dipakai siapa aja: Kekuatan konteks: takaran informasi yang bikin jawabannya terasa ditulis buat lo.",
+    "Meyakinkan, tapi ternyata salah: 6 prinsip anti-ngaco plus teknik cek diri & riset dengan sumber."
+   ],
+   "isiJudul": "6 bab + bonus, dari dasar sampai teknik lanjut",
+   "isi": [
+    {
+     "judul": "Bab 1: Fundamental",
+     "teks": "Kenalan sama ChatGPT, Rumus KOPI, dan 6 prinsip biar jawabannya ga ngaco."
+    },
+    {
+     "judul": "Bab 2: Kamu Sutradaranya",
+     "teks": "6 gaya jawaban dan cara ngatur nada bicara sesuai kebutuhan."
+    },
+    {
+     "judul": "Bab 3: Kekuatan Konteks",
+     "teks": "Takaran konteks yang pas, level prompt dari pemula sampai master."
+    },
+    {
+     "judul": "Bab 4: Memoles Prompt",
+     "teks": "5 langkah memperbaiki prompt dan evolusi prompt biasa jadi luar biasa."
+    },
+    {
+     "judul": "Bab 5: Panjang & Format",
+     "teks": "Ngatur jawaban: berapa panjang, bentuknya apa, dan ingatan permanen."
+    },
+    {
+     "judul": "Bab 6: Teknik Lanjut",
+     "teks": "Multi-peran, cek diri, riset dengan sumber, file & foto, sampai bikin asisten sendiri."
+    },
+    {
+     "judul": "Bonus: 20 prompt siap pakai",
+     "teks": "Prompt buat bisnis, konten, dan kerjaan harian, tinggal ganti isinya."
+    }
+   ],
+   "dapat": [
+    "Ebook PDF 81 halaman",
+    "6 bab materi prompt engineering ChatGPT + bonus",
+    "70+ contoh prompt siap pakai",
+    "12 latihan + contoh jawaban",
+    "20 prompt bonus buat bisnis, konten & kerjaan"
+   ],
+   "langkah": [
+    {
+     "judul": "Baca bab dasarnya",
+     "teks": "Pahami Rumus KOPI dan 6 prinsipnya dulu. Ga perlu latar belakang teknis."
+    },
+    {
+     "judul": "Praktekin di ChatGPT",
+     "teks": "Buka ChatGPT di sebelah ebook, ketik ulang contohnya pakai kasus lo sendiri."
+    },
+    {
+     "judul": "Naik ke teknik lanjut",
+     "teks": "Kalau dasarnya udah lancar, pakai teknik bab 6 buat riset, file & foto, dan asisten sendiri."
+    }
+   ],
+   "cocok": [
+    "Pelajar & mahasiswa",
+    "Karyawan kantoran",
+    "Pemilik bisnis",
+    "Kreator konten",
+    "Pengguna ChatGPT sehari-hari"
+   ],
+   "faq": [
+    {
+     "t": "Harus langganan ChatGPT berbayar?",
+     "j": "Ngga wajib. Versi gratis udah cukup buat hampir semua latihan. Beberapa fitur lanjutan, kayak riset mendalam, mungkin butuh paket berbayar."
+    },
+    {
+     "t": "Cocok buat yang baru pertama pakai AI?",
+     "j": "Cocok. Bab 1 mulai dari kenalan sama ChatGPT, dan contohnya pakai bahasa sehari-hari yang bisa langsung lo coba."
+    },
+    {
+     "t": "Bedanya sama ebook Gemini Unlocked?",
+     "j": "Konsepnya sama, tapi semua contoh, fitur, dan tekniknya disesuaikan buat ChatGPT. Cocok kalau AI yang paling sering lo pakai itu ChatGPT."
+    },
+    {
+     "t": "Ebook-nya pakai bahasa apa?",
+     "j": "Bahasa Indonesia yang santai. Istilah teknis dijelasin pakai contoh."
+    }
+   ],
+   "voucher": null,
+   "isiPaket": [],
+   "teksHalaman": ""
+  },
+  {
+   "id": "ai-strategy-playbook",
+   "jenis": "produk",
+   "nama": "20 Jurus Strategi Bisnis Pakai AI",
+   "kategori": "Jago Pakai AI",
+   "subjudul": "20 prompt siap pakai, tinggal salin ke AI",
+   "label": "Ebook · AI Buat Bisnis",
+   "harga": 49000,
+   "hargaCoret": 99000,
+   "link": "https://akbaralatas.com/produk/ai-strategy-playbook",
+   "kataKunci": [
+    "The AI Strategy Playbook",
+    "AI Strategy Playbook",
+    "strategi bisnis AI"
+   ],
+   "judul": "Stop pakai AI cuma buat bikin caption.",
+   "deskripsi": "Ebook ini ngubah AI jadi konsultan strategis buat bisnis lo. Ada 20 prompt rahasia yang ngebedah bisnis dari segala sisi. Bukan teori, tapi rencana aksi yang bisa langsung lo copy-paste ke bisnis lo hari ini.",
+   "keunggulan": [
+    "20 prompt strategi bisnis siap copy-paste",
+    "Dari roadmap konversi sampai rencana pendanaan",
+    "Hasilnya rapi dalam bentuk tabel"
+   ],
+   "masalah": [
+    "Pakai AI cuma buat bikin caption: 20 prompt yang bikin AI mikir kayak konsultan strategis buat bisnis lo.",
+    "Bingung ngubah audiens jadi pembeli: Roadmap Konversi: ngubah audiens jadi pembeli setia secara sistematis.",
+    "Target tim ga jelas ukurannya: SMART KPI: tetapin metrik sukses tim yang akurat dan terukur.",
+    "Ga tau celah pasar yang belum digarap: Market Dominance: temuin celah profit yang kompetitor lo belum sadari, plus rencana pendanaan dan efisiensi anggaran."
+   ],
+   "isiJudul": "20 prompt, dari strategi penjualan sampai exit strategy",
+   "isi": [
+    {
+     "judul": "Strategi Penjualan & Indikator Performa",
+     "teks": "Rancang kanal dan taktik penjualan, plus KPI SMART lengkap sama target dan frekuensi ukurnya."
+    },
+    {
+     "judul": "Rencana Pendanaan & Proyeksi Keuangan",
+     "teks": "Petain sumber dana, jumlah, dan waktunya, plus proyeksi keuangan beberapa tahun ke depan."
+    },
+    {
+     "judul": "Visi, Misi, Business Goal & Objektif",
+     "teks": "Rumusin visi-misi dan turunin jadi tujuan bisnis yang bisa diukur."
+    },
+    {
+     "judul": "Strategi Operasional & Update Rencana",
+     "teks": "Ubah tujuan jadi rencana kerja dengan timeline dan sumber daya, lalu review rencana secara berkala."
+    },
+    {
+     "judul": "SWOT, Studi Kelayakan & Model Bisnis",
+     "teks": "Bedah kekuatan-kelemahan bisnis, cek kelayakan ide, dan susun model bisnisnya."
+    },
+    {
+     "judul": "Target Pasar, Kompetitor & Marketing",
+     "teks": "Identifikasi target pasar, analisis kompetitor, dan bikin outline rencana marketing."
+    },
+    {
+     "judul": "Ekspansi & Strategi Bisnis",
+     "teks": "Rencana masuk pasar atau lokasi baru, plus pengembangan strategi bisnis secara umum."
+    },
+    {
+     "judul": "Executive Summary, Business Plan & Exit Strategy",
+     "teks": "Susun ringkasan eksekutif, business plan, sampai rencana exit."
+    }
+   ],
+   "dapat": [
+    "Ebook PDF 63 halaman",
+    "20 template prompt strategi bisnis",
+    "Tujuan & tips strategis di tiap prompt",
+    "Contoh pengisian data bisnis di tiap prompt",
+    "Format output yang udah ditentuin"
+   ],
+   "langkah": [
+    {
+     "judul": "Pilih prompt-nya",
+     "teks": "Mau nyusun KPI, cek kompetitor, atau bikin business plan, tinggal ambil prompt yang sesuai."
+    },
+    {
+     "judul": "Isi data bisnis lo",
+     "teks": "Ganti bagian dalam kurung siku pakai kondisi asli bisnis lo. Makin spesifik, makin tajam hasilnya."
+    },
+    {
+     "judul": "Tempel ke AI, lalu review",
+     "teks": "Paste ke ChatGPT atau AI chat lain, terus cek dan sesuaikan hasilnya sama data lo."
+    }
+   ],
+   "cocok": [
+    "Pemilik bisnis",
+    "UMKM",
+    "Founder startup",
+    "Manajer & tim marketing",
+    "Konsultan"
+   ],
+   "faq": [
+    {
+     "t": "Harus pakai ChatGPT berbayar?",
+     "j": "Ngga wajib. Ebook-nya nyebut ChatGPT, tapi prompt-nya teks biasa yang bisa lo tempel di AI chat apa aja, termasuk versi gratisnya."
+    },
+    {
+     "t": "Bisnis gue masih kecil, relevan ga?",
+     "j": "Relevan. Lo isi ukuran bisnis, anggaran, dan target pasar sesuai kondisi lo, jadi hasilnya ikut nyesuain. Contoh di ebook juga beragam, dari agensi konten, produsen minuman, sampai kontraktor renovasi."
+    },
+    {
+     "t": "Ebook-nya pakai bahasa apa?",
+     "j": "Bahasa Indonesia. Prompt-nya juga udah dalam Bahasa Indonesia, tinggal diisi."
+    },
+    {
+     "t": "Hasil dari AI bisa langsung dipakai?",
+     "j": "Anggap aja draf awal. Angka dan proyeksi dari AI tetap perlu lo cek dan sesuaikan sama data asli bisnis lo."
+    }
+   ],
+   "voucher": null,
+   "isiPaket": [],
+   "teksHalaman": ""
+  },
+  {
+   "id": "rahasia-cuan-ai",
+   "jenis": "produk",
+   "nama": "Rahasia Cara Hasilkan Cuan dari AI",
+   "kategori": "Jago Pakai AI",
+   "subjudul": "",
+   "label": "Panduan Lengkap · Ebook + Video",
+   "harga": 99000,
+   "hargaCoret": 199000,
+   "link": "https://akbaralatas.com/produk/rahasia-cuan-ai",
+   "kataKunci": [
+    "Rahasia Cuan AI",
+    "jualan produk digital pakai AI"
+   ],
+   "judul": "Bingung mulai cari cuan dari AI dari mana?",
+   "deskripsi": "Panduan lengkap bangun produk digital dengan AI. Dibikin buat lo yang mau belajar menghasilkan uang dari AI dengan cara simpel dan praktis, walau ga bisa desain dan coding. Bukan cuma ebook, ada video tutorialnya juga.",
+   "keunggulan": [
+    "Dari cari ide produk sampai jualan di Lynk.id",
+    "Bonus video tutorial step by step",
+    "Template prompt + workflow AI creator"
+   ],
+   "masalah": [
+    "Bingung mulai cari cuan dari AI dari mana: Alurnya dijelasin urut: cari ide produk yang laku, bikin, bikin konten, pasang iklan, sampai jualan.",
+    "Takut AI terlalu rumit: Caranya simpel dan praktis, langsung bisa dipraktekin, ada video tutorialnya juga.",
+    "Pengen punya produk digital, ga bisa desain & coding: Workflow bikin ebook premium 100% pakai AI, desain pakai ChatGPT & Canva, sampai bikin tools & website pakai AI.",
+    "Udah punya produk, ga tau jualnya: Cara upload & jual di Lynk.id, bikin konten viral dengan AI, dan jalanin Meta Ads buat produk digital."
+   ],
+   "isiJudul": "13 bab, dari ide sampai jualan",
+   "isi": [
+    {
+     "judul": "Awal Mula Cuan dari AI & Studi Kasus",
+     "teks": "Kenapa AI jadi peluang dan kenapa produk digital cocok buat dimulai, plus breakdown produk AI yang pernah dijual."
+    },
+    {
+     "judul": "Framework Mesin Cuan AI",
+     "teks": "Alur Ide, Build, Content, Ads, Sell dan peran AI di tiap tahapnya."
+    },
+    {
+     "judul": "Cara Nemuin Ide Produk yang Laku",
+     "teks": "Cari ide, liat produk yang lagi viral, dan validasi sebelum dibikin."
+    },
+    {
+     "judul": "Workflow Bikin Ebook & Desain Premium pakai AI",
+     "teks": "Bikin isi ebook pakai ChatGPT dan bikin cover sama visual pakai AI."
+    },
+    {
+     "judul": "Bikin Tools & Website pakai AI",
+     "teks": "Cara AI bantu coding dan deploy website, plus kenapa produk tools punya value tinggi."
+    },
+    {
+     "judul": "Upload & Jualan di Lynk.id",
+     "teks": "Bikin akun, upload produk, thumbnail, deskripsi, harga, sampai link checkout."
+    },
+    {
+     "judul": "Konten AI & Strategi FB Ads",
+     "teks": "Bikin hook, carousel, script TikTok, dan jalanin iklan pertama lo."
+    },
+    {
+     "judul": "Sistem Kerja AI Creator & Template Prompt",
+     "teks": "Tools yang dipakai, cara produksi konten lebih cepat, dan prompt siap pakai."
+    }
+   ],
+   "dapat": [
+    "Ebook premium full visual",
+    "Video tutorial: bikin ebook pakai ChatGPT & Canva",
+    "Video tutorial: bikin akun & upload produk di Lynk.id",
+    "Video tutorial: jalanin iklan pertama di Meta Ads",
+    "Template prompt siap pakai + workflow AI creator",
+    "Studi kasus real penjualan produk digital"
+   ],
+   "langkah": [
+    {
+     "judul": "Baca alurnya dulu",
+     "teks": "Pahami framework Ide, Build, Content, Ads, Sell biar lo tau urutan kerjanya."
+    },
+    {
+     "judul": "Bikin produk pertama lo",
+     "teks": "Cari ide, terus pakai template prompt buat bikin ebook dan desainnya."
+    },
+    {
+     "judul": "Pasang dan promosiin",
+     "teks": "Upload ke Lynk.id ikutin videonya, terus mulai bikin konten atau iklan."
+    }
+   ],
+   "cocok": [
+    "Pemula belajar AI",
+    "Content creator",
+    "Affiliate marketer",
+    "Freelancer",
+    "Pebisnis online",
+    "Seller produk digital"
+   ],
+   "faq": [
+    {
+     "t": "Dijamin langsung dapet penghasilan?",
+     "j": "Ga ada jaminan hasil. Ini panduan cara kerjanya dari ide sampai jualan. Hasilnya tergantung produk, eksekusi, dan konsistensi lo."
+    },
+    {
+     "t": "Harus langganan AI berbayar?",
+     "j": "Ga wajib. Tools yang dipakai kayak ChatGPT, Canva, dan Claude punya versi gratis buat mulai. Kalau lo jalanin iklan, itu butuh budget iklan sendiri."
+    },
+    {
+     "t": "Harus bisa coding?",
+     "j": "Ga. Sebagian besar isinya soal ide, konten, dan jualan. Bab bikin tools dan website dibantu AI, itu opsional."
+    },
+    {
+     "t": "Bisa dipraktekin dari HP?",
+     "j": "Ebook dan videonya bisa dibuka di HP. Buat bikin produk dan desain, pakai laptop lebih nyaman."
+    }
+   ],
+   "voucher": null,
+   "isiPaket": [],
+   "teksHalaman": ""
+  },
+  {
+   "id": "master-claude-ads",
+   "jenis": "produk",
+   "nama": "Jago Iklan Facebook Pakai AI",
+   "kategori": "AI Buat Bisnis",
+   "subjudul": "Riset, nulis, dan baca angka iklan dibantu Claude",
+   "label": "Ebook PDF · Facebook Ads",
+   "harga": 97000,
+   "hargaCoret": 150000,
+   "link": "https://akbaralatas.com/produk/master-claude-ads",
+   "kataKunci": [
+    "Master Claude Ads",
+    "iklan Facebook",
+    "Meta Ads",
+    "FB Ads",
+    "untung",
+    "rugi"
+   ],
+   "judul": "Iklan Facebook Ads tanpa mikir. Biar Claude yang kerja.",
+   "deskripsi": "Ebook PDF 60 halaman, 30 gambar, 15 bab, dan 12 prompt siap copas. Claude yang riset pembeli, nulis iklan, baca angka akunmu, lalu nunjukin iklan mana yang untung dan mana yang bocor, dalam rupiah. Modal cuma Claude Pro.",
+   "keunggulan": [
+    "Claude yang riset pembeli dan nulis iklannya",
+    "Baca angka akun iklan, untung-rugi tiap iklan dalam rupiah",
+    "12 prompt siap copas, modal cuma Claude Pro"
+   ],
+   "masalah": [],
+   "isiJudul": "",
+   "isi": [],
+   "dapat": [],
+   "langkah": [],
+   "cocok": [],
+   "faq": [],
+   "voucher": null,
+   "isiPaket": [],
+   "teksHalaman": "Akbar Alatas Semua cara cuan pakai AI, ada di sini\nPANDUAN PEMULA · FACEBOOK ADS\nIklan Facebook Ads tanpa mikir. Biar Claude yang kerja.\nClaude yang riset pembeli, nulis iklan, baca angka akun lo, lalu nunjukin iklan mana yang untung dan mana yang bocor. Dalam rupiah. Lo tinggal memutuskan.\nGRATIS Coba Bank Prompt Claude\nDapatkan Ebook + Video — Rp97.000\nRp150.000 · Garansi uang kembali (klaim 3 hari) · PDF 60 halaman, 30 gambar + 4 video\nEbook PDF\n60 halaman\nMASTER CLAUDE ADS\nBAB 15 12 Prompt Siap Copas Dari riset sampai laporan\nPAPAN SKOR ROI contoh UNTUNG BERSIH Rp1,94 jt ROAS 2,06 PEMENANG 3 iklan\nVIDEO\nTUTORIAL Video 1 Video 2 Video 3 Bonus 3 video + 1 bonus\nMember Area Ebook Video 1 Video 2 Video 3 Bonus\nEbook 60 halaman 4 video 12 prompt akses Member Area Produk digital, tidak ada barang yang dikirim.\nRISET PEMBELI NULIS IKLAN BACA ANGKA AKUN UNTUNG-RUGI DALAM RUPIAH EBOOK + 4 VIDEO 12 PROMPT SIAP COPAS MODAL CUMA CLAUDE PRO RISET PEMBELI NULIS IKLAN BACA ANGKA AKUN UNTUNG-RUGI DALAM RUPIAH EBOOK + 4 VIDEO 12 PROMPT SIAP COPAS MODAL CUMA CLAUDE PRO\nGRATIS Tools buat lo\nCoba dulu, gratis: Bank Prompt Claude Ads\n20 perintah siap salin untuk mengatur iklan Facebook pakai Claude. Isi data bisnis lo sekali, semua prompt langsung terisi sendiri. Tanpa daftar, tanpa bayar.\n20 prompt siap salin: mulai, periksa harian, bikin iklan, naikin budget, laporan, sampai darurat.\nData bisnis terisi otomatis ke semua prompt, tersimpan di HP atau laptop lo saja.\nTinggal salin, tempel di C"
+  },
+  {
+   "id": "master-google-flow",
+   "jenis": "produk",
+   "nama": "Jago Bikin Video Iklan AI",
+   "kategori": "Bikin Konten AI",
+   "subjudul": "Panduan Google Flow dari klip pertama sampai video jadi",
+   "label": "Ebook PDF · Video AI",
+   "harga": 97000,
+   "hargaCoret": 150000,
+   "link": "https://akbaralatas.com/produk/master-google-flow",
+   "kataKunci": [
+    "Master Google Flow",
+    "Google Flow",
+    "Veo"
+   ],
+   "judul": "Bikin video iklan sendiri pakai AI. Tanpa kamera, tanpa talent, tanpa studio.",
+   "deskripsi": "Ebook PDF 69 halaman, 21 bab, 25 gambar, dan 40 prompt siap salin. Panduan Google Flow dari nol sampai mahir: klip pertama, tokoh yang wajahnya tetap sama, sampai video iklan 40 detik jadi, lengkap dengan hitungan biaya per video.",
+   "keunggulan": [
+    "Klip pertama dalam 10 menit, lengkap rumus prompt 5 bagian",
+    "Tokoh yang wajahnya tetap sama di semua klip",
+    "Biaya dihitung sampai rupiah per video"
+   ],
+   "masalah": [],
+   "isiJudul": "",
+   "isi": [],
+   "dapat": [],
+   "langkah": [],
+   "cocok": [],
+   "faq": [],
+   "voucher": null,
+   "isiPaket": [],
+   "teksHalaman": "Akbar Alatas Semua cara cuan pakai AI, ada di sini\nPEMULA SAMPAI MAHIR · VIDEO AI\nBikin video iklan sendiri pakai AI. Tanpa kamera, tanpa talent, tanpa studio.\nPanduan Google Flow dari nol sampai mahir. Dari klip pertama, tokoh yang wajahnya tetap sama, sampai video 40 detik siap tayang, lengkap dengan hitungan biaya per videonya.\nDapatkan Ebook-nya — Rp97.000\nRp150.000 · Garansi uang kembali (klaim 3 hari) · PDF 69 halaman, 40 prompt\nKlip pertama 10 menit\nTokoh yang konsisten\nBiaya per video dihitung\n40 prompt siap salin\nKLIP PERTAMA 10 MENIT TOKOH YANG KONSISTEN FLOW AGENT 40 PROMPT SIAP SALIN BIAYA DIHITUNG 4 RESEP VIDEO KLIP PERTAMA 10 MENIT TOKOH YANG KONSISTEN FLOW AGENT 40 PROMPT SIAP SALIN BIAYA DIHITUNG 4 RESEP VIDEO\nMasalahnya\nKlip pertama gampang. Video yang layak tayang, itu cerita lain.\nSemua orang bisa mengetik prompt dan dapat satu klip. Yang bikin kebanyakan orang menyerah adalah yang terjadi setelahnya.\nWajah tokoh berubah di tiap klip. Adegan satu perempuan berhijab krem, adegan dua sudah jadi orang lain.\nKredit habis sebelum videonya selesai. Coba-coba di video 720p, tahu-tahu jatah sebulan lenyap dalam sehari.\nHasilnya terlihat \"AI banget\". Terlalu mulus, gerak kamera kacau, dan klip-klipnya tidak nyambung jadi satu cerita.\nSolusinya\nSatu panduan, empat tahap. Dari belum pernah buka Flow sampai produksi rutin.\n1 TAHAP 1 · PEMULA Klip pertama dalam 10 menit\nPaham biaya, kenal layarnya, dan menulis prompt dengan rumus 5 bagian.\n2 TAHAP 2 · MENENGAH Tokoh yan"
+  },
+  {
+   "id": "master-tiktok-ads",
+   "jenis": "produk",
+   "nama": "Jago Iklan TikTok Pakai AI",
+   "kategori": "AI Buat Bisnis",
+   "subjudul": "Kelola dan analisis iklan TikTok dibantu Claude",
+   "label": "Ebook PDF · TikTok Ads",
+   "harga": 97000,
+   "hargaCoret": 150000,
+   "link": "https://akbaralatas.com/produk/master-tiktok-ads",
+   "kataKunci": [
+    "Master TikTok Ads",
+    "iklan TikTok",
+    "TikTok Shop",
+    "GMV Max",
+    "claude",
+    "untung",
+    "rugi"
+   ],
+   "judul": "Stop bakar uang di TikTok Ads. Biar Claude yang nunjukin iklan mana yang untung.",
+   "deskripsi": "Ebook PDF 70 halaman, 16 bab plus bonus TikTok Shop, 30 tips dan trik, dan prompt siap copas. Claude yang riset, nulis naskah video, baca angka akunmu tiap pagi, lalu bilang: matikan yang ini, tambah budget yang itu. Modalnya cuma Claude Pro.",
+   "keunggulan": [
+    "Claude yang riset, nulis naskah video, dan baca angka akunmu",
+    "Aturan keputusan tertulis: matikan, biarkan, atau tambah budget",
+    "Basic sampai advance, untuk website maupun TikTok Shop"
+   ],
+   "masalah": [],
+   "isiJudul": "",
+   "isi": [],
+   "dapat": [],
+   "langkah": [],
+   "cocok": [],
+   "faq": [],
+   "voucher": null,
+   "isiPaket": [],
+   "teksHalaman": "Akbar Alatas Semua cara cuan pakai AI, ada di sini\nTIKTOK ADS · WEBSITE DAN TIKTOK SHOP\nStop bakar uang di TikTok Ads. Biar Claude yang nunjukin iklan mana yang untung.\nClaude yang riset, nulis naskah video, baca angka akunmu tiap pagi, lalu bilang: matikan yang ini, tambah budget yang itu. Kamu tinggal memutuskan. Modalnya cuma Claude Pro.\nDapatkan Ebook-nya — Rp97.000\nRp150.000 · Garansi uang kembali (klaim 3 hari) · PDF 70 halaman · Website dan TikTok Shop\nClaude yang riset\nNaskah video & hook\nBaca angka tiap pagi\nMatikan atau tambah budget\nRISET NASKAH VIDEO LAPORAN PAGI MATIKAN ATAU TAMBAH BUDGET BASIC SAMPAI ADVANCE TIKTOK SHOP 30 TIPS DAN TRIK RISET NASKAH VIDEO LAPORAN PAGI MATIKAN ATAU TAMBAH BUDGET BASIC SAMPAI ADVANCE TIKTOK SHOP 30 TIPS DAN TRIK\nMasalahnya\nIklan TikTok itu cepat. Uangmu bisa habis sebelum kamu sempat paham.\nBukan karena kamu kurang pintar. Kamu cuma mengerjakan pekerjaan satu tim sendirian.\nVideo cepat basi. Yang bagus minggu ini melemah minggu depan, dan idemu sudah habis.\nAngka naik turun bikin panik. Hari ini bagus, besok jelek. Kamu matikan iklan yang sebenarnya akan menang.\nBudget jalan terus saat kamu tidur. Satu iklan jelek bisa menghabiskan jatah sehari tanpa ada yang melihat.\nRamai tapi tidak tahu untung atau tidak. Tayangan ratusan ribu, dan kamu tetap tidak bisa menjawab: saya untung berapa?\nSolusinya\nSistem 4 Mesin. Claude yang kerja, kamu yang memutuskan.\n1 MESIN 1 · OTAK IKLAN Claude hafal bisnismu\nProduk, pembeli, dan batas untungmu"
+  },
+  {
+   "id": "studioflow-ai",
+   "jenis": "produk",
+   "nama": "UGC Marketing",
+   "kategori": "Bikin Konten AI",
+   "subjudul": "Tool video iklan UGC pakai AI",
+   "label": "Web Tool AI · Video Iklan UGC",
+   "harga": 79000,
+   "hargaCoret": 179000,
+   "link": "https://akbaralatas.com/produk/ugc-marketing",
+   "kataKunci": [
+    "StudioFlow",
+    "StudioFlow AI",
+    "Penyusun Prompt Video Iklan",
+    "video UGC",
+    "video review AI",
+    "affiliate",
+    "google",
+    "veo",
+    "nano",
+    "banana",
+    "generator",
+    "karakter",
+    "konsisten",
+    "kartun",
+    "minecraft"
+   ],
+   "judul": "Video jualan kayak review asli. Tanpa kamera.",
+   "deskripsi": "Web tool penyusun video iklan gaya review asli (UGC) untuk Google Flow. Pakai foto avatar & produkmu sendiri, termasuk baju dan aksesoris yang dipakai avatar. Naskah dan prompt tiap adegan tinggal tempel, dipandu klik demi klik. Bisa ditambah ebook Master Google Flow di checkout.",
+   "keunggulan": [
+    "Foto avatar & produk sendiri, produk bisa dipegang atau dipakai di badan",
+    "Naskah + prompt tiap adegan, panduan Google Flow klik demi klik",
+    "Tambahan ebook Master Google Flow cuma Rp23.000 di checkout"
+   ],
+   "masalah": [],
+   "isiJudul": "",
+   "isi": [],
+   "dapat": [],
+   "langkah": [],
+   "cocok": [],
+   "faq": [],
+   "voucher": null,
+   "isiPaket": [],
+   "teksHalaman": "akbaralatas . UGC Marketing · Video iklan AI\nTanya dulu\nVideo jualan\nkayak review asli.\nTanpa kamera.\nGa perlu tampil, ga perlu sewa kreator, ga perlu jago edit. Kamu tinggal isi nama produknya, tool ini susun naskah dan perintah tiap adegan, videonya dibuat AI di Google Flow.\nLihat caranya ↓ Lihat harga\nTAMBAHAN Ebook Master Google Flow cuma Rp23.000\nBuat affiliate, penjual online, dan pemilik usaha\nSemua video ini ga ada yang direkam\nGa ada kamera, ga ada talent, ga ada studio. Semuanya dibuat AI dari naskah dan prompt yang disusun tool ini.\nHasil asli dari tool ini\nIklan 20 detik, ga ada satu pun yang direkam\nCowok yang ngomong, suaranya, gerakannya, dan cara dia nunjukin produk semuanya dibuat AI. Bahannya cuma nama produk dan satu foto produk, lalu prompt dari tool ditempel di Google Flow.\n1 foto foto produk\n4 adegan @ 5 detik\n0 kamera tanpa talent, tanpa studio\nSiap posting tegak 9:16\nContoh gaya UGC lainnya\nUGC Review produk langsung ke kamera\nUGC Demo aplikasi di HP\nUGC Rekomendasi santai dari kamar\nUGC Pakai produk sambil kerja di meja\nUGC Iklan sabun cuci muka pria\nUGC Menjelaskan sambil mencatat\nUGC Ngomong ke kamera, latar polos\nUGC Cerita pengalaman dari perpustakaan\nKenapa link affiliate kamu sepi?\n\"Malu kalau harus tampil.\" Padahal video yang laku hampir semuanya ada orang yang ngomong dan nunjukin produknya.\n\"Ga sempat rekam tiap hari.\" Satu video bisa makan waktu berjam-jam: rekam ulang, edit, kasih teks. Besoknya harus bikin lagi.\n\"Bayar kreator mahal.\" Seka"
+  },
+  {
+   "id": "jago-jualan-shopee",
+   "jenis": "produk",
+   "nama": "Jago Jualan Shopee Pakai AI",
+   "kategori": "AI Buat Bisnis",
+   "subjudul": "Cari tahap yang bocor di toko Shopee kamu, AI yang bikinin perbaikannya",
+   "label": "Tool + Panduan · Khusus penjual Shopee",
+   "harga": 97000,
+   "hargaCoret": 150000,
+   "link": "https://akbaralatas.com/produk/jago-jualan-shopee",
+   "kataKunci": [
+    "jualan Shopee",
+    "seller Shopee",
+    "Shopee Ads",
+    "kalkulator boncos",
+    "marketplace"
+   ],
+   "judul": "Penjualan Shopee 3x lipat itu bukan sulap. Ini hitungannya.",
+   "deskripsi": "Tool 12 prompt AI yang langsung terisi data toko kamu, panduan 33 halaman, dan kalkulator anti boncos. Cari tahap yang bocor, lalu AI yang bikinin perbaikannya. Contoh hitungan, bukan jaminan hasil.",
+   "keunggulan": [
+    "12 prompt AI yang langsung terisi data toko kamu",
+    "Cari tahap yang bocor: dicari, diklik, atau dibeli",
+    "Kalkulator potongan Shopee dan batas uang iklan per penjualan"
+   ],
+   "masalah": [],
+   "isiJudul": "Tool + panduan 33 halaman, dari judul sampai iklan",
+   "isi": [
+    {
+     "judul": "Tool 12 prompt AI",
+     "teks": "Isi data toko sekali; Kata kunci, judul, deskripsi, ulasan, produk andalan, iklan; Tinggal salin ke AI yang kamu punya."
+    },
+    {
+     "judul": "Rumus 3x lipat",
+     "teks": "Naikkan dicari, diklik, dan dibeli sedikit demi sedikit; Cara cari tahap yang bocor."
+    },
+    {
+     "judul": "Judul, foto, harga, dan deskripsi",
+     "teks": "Kata kunci yang diketik pembeli; Judul dengan kata kunci di depan; Deskripsi yang menjawab keraguan."
+    },
+    {
+     "judul": "Ulasan dan produk andalan",
+     "teks": "Balas ulasan jelek dengan sopan; Pilih produk yang paling layak didorong."
+    },
+    {
+     "judul": "Iklan tanpa boncos",
+     "teks": "Batas uang iklan per penjualan; Baca laporan iklan; Persiapan tanggal kembar."
+    },
+    {
+     "judul": "Rencana 30 hari",
+     "teks": "Satu minggu satu tahap; Rutinitas cek 10 menit seminggu."
+    }
+   ],
+   "dapat": [
+    "Tool 12 prompt AI yang terisi data toko kamu",
+    "Ebook panduan 33 halaman",
+    "Bonus kalkulator anti boncos (potongan Shopee + batas iklan)",
+    "Bonus rutinitas 10 menit seminggu"
+   ],
+   "langkah": [],
+   "cocok": [
+    "Toko Shopee yang produknya sepi",
+    "Penjual yang udah pakai iklan",
+    "Admin dan pengelola toko",
+    "Penjual Shopee Mall"
+   ],
+   "faq": [
+    {
+     "t": "Harus sambungin toko Shopee saya?",
+     "j": "Ga perlu. Tool ini ga minta akses ke toko kamu. Kamu cukup mengetik angka dari Seller Centre, jadi akun kamu aman."
+    },
+    {
+     "t": "Apa penjualan pasti naik?",
+     "j": "Ga ada yang bisa jamin, karena tergantung produk, harga, dan seberapa rutin kamu menerapkan. Yang pasti, kamu jadi tau bagian mana yang perlu diperbaiki dan dapat perbaikannya siap pakai."
+    },
+    {
+     "t": "Harus punya AI berbayar?",
+     "j": "Ga wajib. Prompt-nya bisa dipakai di versi gratis Claude, ChatGPT, atau Gemini."
+    }
+   ],
+   "voucher": null,
+   "isiPaket": [],
+   "teksHalaman": "Akbar Alatas Semua cara cuan pakai AI, ada di sini\nTool + panduan Khusus penjual Shopee\nPenjualan Shopee 3x lipat itu bukan sulap. Ini hitungannya.\nNaikkan tiga angka kecil di toko kamu, dan penjualannya ikut berlipat. AI yang cari bagian mana yang bocor dan bikinin perbaikannya, kamu tinggal tempel.\n12 prompt AI yang langsung terisi data toko kamu\nPanduan 33 halaman, dari judul sampai iklan\nBonus kalkulator anti boncos dan rutinitas 10 menit\nAmbil sekarang, Rp150.000 Rp97.000\nCek judul\nAkses langsung setelah lunas\nBayar aman QRIS, bank, e wallet\nGaransi 100% uang kembali, klaim maks. 3 hari\n1 Isi data toko sekali SIMULASI Produk Serum bibir 10ml Pembeli Cewek 18-30 Harga Rp89.000 Modal Rp35.000 Data tersimpan, 12 prompt langsung terisi\n2 Cari tahap yang bocor SIMULASI Dicari 10.000 tampil Dilihat 3% klik Diklik 300 kunjungan Dibeli 9 pesanan Bocor di tahap Dibeli: deskripsi dan ulasan\n3 AI bikinin judul baru SIMULASI Buatkan 5 pilihan judul, kata kunci di depan. Serum Bibir Pelembap 10ml Vitamin E untuk Bibir Kering Rp89.000 Skor judul 5/5\n4 Balas ulasan jelek SIMULASI Ulasan pembeli Barangnya lama sampai, kecewa. Mohon maaf, Kak. Kami cek ke kurir dan siapkan voucher buat belanja berikutnya.\n5 Penjualan berlipat SIMULASI Pesanan 9 26 contoh hitungan\nKata kunci pembeli\nRumus 3x lipat\nIklan tanpa boncos\nPanduan PDF\n33 halaman\nTOOL + PANDUAN AI Jago Jualan Shopee Pakai AI\nJAGO JUALAN SHOPEE\nDI DALAMNYA 12 Prompt AI terisi data toko + Kalkulator anti boncos\nISI PANDUAN 33 HLM 0"
+  }
+ ],
+ "dibuat": "2026-12-07T10:00:00.000Z",
+ "hash": "z7Gl7t3HqmpNbGbSTq0IUmw1iIf5_QWs"
+}

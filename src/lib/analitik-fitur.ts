@@ -112,6 +112,8 @@ const DAFTAR_FITUR = {
   "sinkron.kasir_matikan": "Matikan sinkron data kasir",
   "sinkron.cg_nyalakan": "Nyalakan Informasi Usaha otomatis ChatGerCep",
   "sinkron.cg_matikan": "Matikan Informasi Usaha otomatis ChatGerCep",
+  "sinkron.aa_nyalakan": "Nyalakan data akbaralatas.com otomatis",
+  "sinkron.aa_matikan": "Matikan data akbaralatas.com otomatis",
 
   // ---------- Panel admin ----------
   "admin.ubah_kuota": "Ubah kuota nomor pengguna",
