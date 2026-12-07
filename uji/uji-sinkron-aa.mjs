@@ -138,6 +138,17 @@ try {
     assert.equal((await dokOtomatis(cs.id)).id, a.id);
   });
 
+  await uji("proses baru (deploy): tarikan pertama tanpa ETag supaya format kartu baru terpakai; isi sama = tidak ditulis ulang", async () => {
+    const a = await dokOtomatis(cs.id);
+    globalThis.__waSinkronAa.penuh = true; // seperti server baru menyala
+    const n = toko.etagDikirim.length;
+    await A.jalankanAa();
+    assert.equal(toko.etagDikirim[n], null, "badan lengkap diminta");
+    assert.equal((await dokOtomatis(cs.id)).id, a.id, "susunan sama -> dokumen tetap");
+    await A.jalankanAa();
+    assert.equal(toko.etagDikirim[n + 1], etagData(), "tarikan berikutnya kembali memakai ETag");
+  });
+
   await uji("harga berubah + 5 sinyal beruntun lewat route -> satu tarikan, harga baru dipakai AI", async () => {
     const p = produk("claude-mastery-basic");
     const lama = p.harga;

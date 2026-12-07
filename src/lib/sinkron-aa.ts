@@ -52,9 +52,11 @@ interface Keadaan {
   jaga: ReturnType<typeof setInterval> | null;
   jalan: Promise<void> | null;
   ulang: boolean;
+  /** Tarikan pertama sejak proses menyala selalu meminta badan lengkap (tanpa ETag): format kartu di versi baru ikut terpakai walau data toko tidak berubah. */
+  penuh: boolean;
 }
 const g = globalThis as unknown as { __waSinkronAa?: Keadaan };
-const st = (g.__waSinkronAa ??= { jeda: null, jaga: null, jalan: null, ulang: false });
+const st = (g.__waSinkronAa ??= { jeda: null, jaga: null, jalan: null, ulang: false, penuh: true });
 
 // ---------- Nomor yang ikut ----------
 
@@ -202,6 +204,7 @@ async function tarik(): Promise<void> {
     lama = null;
   }
   let pakaiEtag = false;
+  if (st.penuh) lama = null; // proses baru: susun ulang dari badan lengkap sekali
   if (lama?.etag) {
     const sql = await db();
     const [r] = await sql<{ n: number }[]>`SELECT COUNT(*)::int AS n FROM settings WHERE kunci = ANY(${ids.map((id) => `${KUNCI_HASH}${id}`)}) AND nilai = ${lama.hash}`;
@@ -216,6 +219,7 @@ async function tarik(): Promise<void> {
   const teks = rapikanTeks(susunTeksAa(data));
   const hash = createHash("sha256").update(teks).digest("hex");
   await perbaruiDokumenOtomatis({ penanda: PENANDA, judul: JUDUL, kunciHash: KUNCI_HASH, ids, teks, hash });
+  st.penuh = false;
   if (data.etag) await setSetting(KUNCI_ETAG, JSON.stringify({ etag: data.etag, hash } satisfies Etag));
   await setSetting(KUNCI_STATUS, JSON.stringify({ waktu: sekarang(), karakter: teks.length, produk: data.produk.length, galat: null } satisfies StatusAa));
 }
