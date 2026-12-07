@@ -17,14 +17,15 @@ import {
 import { Delta, KartuStat, KartuUtama, Meter, Sparkline } from "@/components/stat";
 import { GrafikAktivitas } from "@/components/grafik-aktivitas";
 import { angka, angkaRingkas, rupiahRingkas, tanggal, waktuSingkatWib } from "@/lib/format";
-import { HARI_GRAFIK, MIN_TUNAI, kpiAdmin, labelPeriode, type KpiAdmin, type Periode } from "@/lib/kpi";
+import { HARI_GRAFIK, MIN_TUNAI, PILIHAN_PERIODE, kpiAdminSemuaPeriode, labelPeriode, type KpiAdmin, type Periode } from "@/lib/kpi";
 import { infoKurs } from "@/lib/kurs";
 import { daftarLog } from "@/lib/pengguna";
 import { requireStaf } from "@/lib/session";
 import { deretHarian, persen } from "@/lib/tren";
 import { infoSesi } from "@/lib/wa";
 import { sekarang } from "@/lib/db";
-import { Maskot } from "@/components/maskot/maskot";
+import type { DataMaskot } from "@/components/maskot/pesan";
+import { MaskotPeriode, PanelPeriode } from "./periode-klien";
 import { TUR_ADMIN } from "@/components/isi-tur";
 import { TurOtomatis } from "@/components/tur";
 import { WaStatusProvider } from "@/components/wa-status";
@@ -36,27 +37,15 @@ import { turSelesai } from "@/lib/pengguna";
  * ditindaklanjuti, sebaran paket, dan tindakan admin terakhir.
  */
 
-export async function KpiRingkasan({ periode }: { periode: Periode }) {
+export async function KpiRingkasan() {
   const admin = await requireStaf();
-  const [k, kursI, log, tur] = await Promise.all([kpiAdmin(periode), infoKurs(), daftarLog(6), turSelesai(admin.id)]);
-  const lbl = labelPeriode(periode);
-  const PEMBANDING = "periode sebelumnya";
-  const banding = k.banding;
+  const [semua, kursI, log, tur] = await Promise.all([kpiAdminSemuaPeriode(), infoKurs(), daftarLog(6), turSelesai(admin.id)]);
+  // Bagian yang tidak bergantung periode (nomor, tagihan, langganan berakhir, grafik 14 hari, per paket) sama di semua
+  // periode; ambil dari "semua". Bagian yang bergantung periode dirender untuk keenam periode lalu dipilih di browser.
+  const k = semua.semua;
   const kini = sekarang();
   const kurs = kursI.kurs;
-
-  const biaya = Math.round(k.biayaAiUsd.kini * kurs);
-  const biayaLalu = Math.round(k.biayaAiUsd.lalu * kurs);
-  const laba = k.pendapatan.kini - biaya;
-  const labaLalu = k.pendapatan.lalu - biayaLalu;
-  const margin = persen(laba, k.pendapatan.kini);
-  const rasioBalas = persen(k.balasan.kini, k.balasan.masuk);
-  const konversi = persen(k.berbayar.kini, k.akun.pengguna);
-
-  // Pendapatan kumulatif: deret harian transaksi biasanya jarang dan bergerigi; garis kumulatif memperlihatkan laju.
-  // Deret dibatasi MAKS_HARI_DERET hari: pendapatan sebelum deret dimulai jadi titik awal, supaya ujung garis = total.
-  const dasar = k.pendapatan.kini - k.pendapatan.harian.reduce((a, d) => a + d.nilai, 0);
-  const pendapatanKumulatif = k.pendapatan.harian.reduce<number[]>((a, d) => [...a, (a.at(-1) ?? dasar) + d.nilai], []);
+  const per = Object.fromEntries(PILIHAN_PERIODE.map((p) => [p.id, angkaPeriode(semua[p.id], kurs)])) as Record<Periode, AngkaPeriode>;
 
   // Nomor yang sudah tertaut tetapi tidak tersambung sekarang (STARTING = sedang menyambung, dianggap wajar).
   const terputus = k.nomor.tertaut.filter((n) => !["WORKING", "STARTING"].includes(infoSesi(n.sesi).status));
@@ -64,98 +53,67 @@ export async function KpiRingkasan({ periode }: { periode: Periode }) {
 
   const grafik = deretHarian(k.aktivitas.map((a) => a.tanggal), k.aktivitas);
   const hariIni = k.aktivitas.at(-1) ?? { masuk: 0, dibalas: 0 };
+  const namaAdmin = (admin.nama || "Admin").split(/\s+/)[0];
+  const dataMaskot = Object.fromEntries(
+    PILIHAN_PERIODE.map(({ id }) => {
+      const a = per[id];
+      const kp = a.k;
+      return [
+        id,
+        {
+          jenis: "admin" as const,
+          nama: namaAdmin,
+          periode: a.lbl,
+          banding: a.banding,
+          // Hanya angka yang dipakai maskot (tanpa deret harian): data keenam periode ikut terkirim ke browser.
+          pendapatan: { kini: kp.pendapatan.kini, lalu: kp.pendapatan.lalu, transaksi: kp.pendapatan.transaksi },
+          berbayar: { kini: kp.berbayar.kini, lalu: kp.berbayar.lalu },
+          balasan: { kini: kp.balasan.kini, lalu: kp.balasan.lalu, masuk: kp.balasan.masuk },
+          hariIni: { masuk: hariIni.masuk, dibalas: hariIni.dibalas },
+          biaya: a.biaya,
+          laba: a.laba,
+          margin: a.margin,
+          menunggu: k.menunggu,
+          berakhir: k.berakhir.length,
+          kuotaMenipis: k.kuotaMenipis.length,
+          nomor: { total: k.nomor.total, tertaut: k.nomor.tertaut.length, terputus: terputus.length },
+          akunBaru: { kini: kp.akun.baruKini, lalu: kp.akun.baruLalu },
+          pengguna: k.akun.pengguna,
+        } satisfies DataMaskot,
+      ];
+    }),
+  ) as unknown as Record<Periode, DataMaskot>;
 
   return (
     <div className="space-y-4 lg:space-y-6">
       <TurOtomatis nama="admin" langkah={TUR_ADMIN} sudah={tur.includes("admin")} />
       {/* Poller status hanya untuk maskot (koneksi, kesehatan AI, detak balasan semua nomor): satu permintaan ringan per 20 dtk. */}
       <WaStatusProvider>
-        <Maskot
-          tur={{ nama: "admin", langkah: TUR_ADMIN }}
-          data={{
-            jenis: "admin",
-            nama: (admin.nama || "Admin").split(/\s+/)[0],
-            periode: lbl,
-            banding,
-            pendapatan: k.pendapatan,
-            berbayar: { kini: k.berbayar.kini, lalu: k.berbayar.lalu },
-            balasan: { kini: k.balasan.kini, lalu: k.balasan.lalu, masuk: k.balasan.masuk },
-            hariIni: { masuk: hariIni.masuk, dibalas: hariIni.dibalas },
-            biaya,
-            laba,
-            margin,
-            menunggu: k.menunggu,
-            berakhir: k.berakhir.length,
-            kuotaMenipis: k.kuotaMenipis.length,
-            nomor: { total: k.nomor.total, tertaut: k.nomor.tertaut.length, terputus: terputus.length },
-            akunBaru: { kini: k.akun.baruKini, lalu: k.akun.baruLalu },
-            pengguna: k.akun.pengguna,
-          }}
-        />
+        <MaskotPeriode tur={{ nama: "admin", langkah: TUR_ADMIN }} data={dataMaskot} />
       </WaStatusProvider>
-      <section data-tur="admin-kpi" aria-label={`Angka kunci ${lbl}`} className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        <KartuUtama
-          label={`Pendapatan · ${lbl}`}
-          nilai={rupiahRingkas(k.pendapatan.kini)}
-          delta={banding && <Delta kini={k.pendapatan.kini} lalu={k.pendapatan.lalu} format={rupiahRingkas} pembanding={PEMBANDING} gelap />}
-          keterangan={[
-            `Rp${angka(k.pendapatan.kini)} dari ${angka(k.pendapatan.transaksi)} pembayaran`,
-            k.pendapatan.transaksiVoucher ? `termasuk ${angka(k.pendapatan.transaksiVoucher)} voucher ${rupiahRingkas(k.pendapatan.voucher)}` : "",
-            k.pendapatan.simbolis ? `${angka(k.pendapatan.simbolis)} transaksi Rp1 (gratis/tes) tidak dihitung` : "",
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-          tren={pendapatanKumulatif}
-        />
-        <KartuStat
-          label="Pelanggan berbayar"
-          nilai={angka(k.berbayar.kini)}
-          ikon={<BadgeCheck className="size-4" aria-hidden />}
-          delta={banding && <Delta kini={k.berbayar.kini} lalu={k.berbayar.lalu} mode="selisih" pembanding="awal periode" />}
-          keterangan={[
-            konversi === null ? "Belum ada akun pengguna" : `${konversi}% dari ${angka(k.akun.pengguna)} akun pengguna`,
-            k.berbayar.gratis ? `+${angka(k.berbayar.gratis)} paket gratis tidak dihitung` : "",
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        >
-          <Sparkline nilai={k.berbayar.harian.map((d) => d.nilai)} className="h-9 w-[calc(100%-6px)]" />
-        </KartuStat>
-        <KartuStat
-          label={`Balasan AI · ${lbl}`}
-          nilai={angkaRingkas(k.balasan.kini)}
-          ikon={<Bot className="size-4" aria-hidden />}
-          delta={banding && <Delta kini={k.balasan.kini} lalu={k.balasan.lalu} pembanding={PEMBANDING} />}
-          keterangan={rasioBalas === null ? "Belum ada pesan masuk" : `${rasioBalas}% dari ${angka(k.balasan.masuk)} pesan masuk`}
-        >
-          <Sparkline nilai={k.balasan.harian.map((d) => d.dibalas)} className="h-9 w-[calc(100%-6px)]" />
-        </KartuStat>
-        <KartuStat
-          className="col-span-2 xl:col-span-1"
-          label={`Laba kotor · ${lbl}`}
-          nilai={<span className={laba < 0 ? "text-danger" : ""}>{rupiahRingkas(laba)}</span>}
-          ikon={<TrendingUp className="size-4" aria-hidden />}
-          delta={banding && <Delta kini={laba} lalu={labaLalu} format={rupiahRingkas} pembanding={PEMBANDING} />}
-          keterangan={
-            margin === null
-              ? `Biaya AI ${rupiahRingkas(biaya)} · belum ada pendapatan`
-              : `Margin ${margin}% · pendapatan dikurangi biaya AI ${rupiahRingkas(biaya)}`
-          }
-        >
-          {margin !== null && (
-            <Meter persen={margin} label={`Margin laba kotor ${lbl}`} nada={margin >= 50 ? "normal" : margin >= 20 ? "waspada" : "bahaya"} />
-          )}
-        </KartuStat>
+      <section data-tur="admin-kpi" aria-label="Angka kunci" className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+        {PILIHAN_PERIODE.map(({ id }) => (
+          <PanelPeriode key={id} id={id}>
+            <KartuKunci a={per[id]} />
+          </PanelPeriode>
+        ))}
       </section>
 
       {/* Garis pemisah 1px = celah grid di atas latar garis, rapi di 2 maupun 4 kolom. */}
       <section data-tur="admin-pendukung" aria-label="Angka pendukung" className="card grid grid-cols-2 gap-px overflow-hidden bg-line md:grid-cols-4">
-        <Pendukung href="/admin/pengguna" ikon={<Users className="size-4" aria-hidden />} label={banding ? `Pendaftar baru · ${lbl}` : "Total pendaftar"} nilai={angka(k.akun.baruKini)}>
-          {banding && <Delta kini={k.akun.baruKini} lalu={k.akun.baruLalu} pembanding={PEMBANDING} />}
-          <p className="mt-1">
-            Total {angka(k.akun.total)} akun · {angka(k.akun.diblokir)} diblokir
-          </p>
-        </Pendukung>
+        {PILIHAN_PERIODE.map(({ id }) => {
+          const { k: kp, banding, lbl } = per[id];
+          return (
+            <PanelPeriode key={id} id={id}>
+              <Pendukung href="/admin/pengguna" ikon={<Users className="size-4" aria-hidden />} label={banding ? `Pendaftar baru · ${lbl}` : "Total pendaftar"} nilai={angka(kp.akun.baruKini)}>
+                {banding && <Delta kini={kp.akun.baruKini} lalu={kp.akun.baruLalu} pembanding={PEMBANDING} />}
+                <p className="mt-1">
+                  Total {angka(k.akun.total)} akun · {angka(k.akun.diblokir)} diblokir
+                </p>
+              </Pendukung>
+            </PanelPeriode>
+          );
+        })}
         <Pendukung
           href="/admin/pengguna"
           ikon={<Phone className="size-4" aria-hidden />}
@@ -196,7 +154,7 @@ export async function KpiRingkasan({ periode }: { periode: Periode }) {
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:gap-6 xl:grid-cols-2">
-        <PerPaket k={k} lbl={lbl} />
+        <PerPaket k={k} per={per} />
         <section className="card p-5 sm:p-6">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-[15px] font-bold tracking-tight">Tindakan admin terakhir</h2>
@@ -224,11 +182,116 @@ export async function KpiRingkasan({ periode }: { periode: Periode }) {
       </div>
 
       <p className="text-[11.5px] text-faint">
-        {banding ? `Angka ${lbl} dibanding rentang sama panjang tepat sebelumnya` : "Angka sepanjang waktu sejak layanan berjalan"}, tanggal menurut WIB. Pendapatan = pembayaran lunas bernilai
+        {PILIHAN_PERIODE.map(({ id }) => (
+          <PanelPeriode key={id} id={id} sebaris>
+            {per[id].banding ? `Angka ${per[id].lbl} dibanding rentang sama panjang tepat sebelumnya` : "Angka sepanjang waktu sejak layanan berjalan"}
+          </PanelPeriode>
+        ))}
+        , tanggal menurut WIB. Pendapatan = pembayaran lunas bernilai
         minimal Rp{angka(MIN_TUNAI)} (Midtrans, iPaymu, voucher berbayar, dan pembayaran yang dicatat admin); paket gratis dari admin, voucher gratis,
         dan transaksi tes Rp1 tidak dihitung. Pelanggan berbayar = akun dengan langganan aktif hasil pembayaran. Biaya AI dalam Rp memakai kurs Rp{angka(kurs)}/USD, sumber: {kursI.cadangan ? "perkiraan cadangan" : kursI.sumber}.
       </p>
     </div>
+  );
+}
+
+/** Angka turunan satu periode (biaya AI dalam Rp, laba, margin, konversi, deret kumulatif). */
+interface AngkaPeriode {
+  k: KpiAdmin;
+  lbl: string;
+  banding: boolean;
+  biaya: number;
+  laba: number;
+  labaLalu: number;
+  margin: number | null;
+  rasioBalas: number | null;
+  konversi: number | null;
+  pendapatanKumulatif: number[];
+}
+
+function angkaPeriode(k: KpiAdmin, kurs: number): AngkaPeriode {
+  const biaya = Math.round(k.biayaAiUsd.kini * kurs);
+  const biayaLalu = Math.round(k.biayaAiUsd.lalu * kurs);
+  const laba = k.pendapatan.kini - biaya;
+  // Pendapatan kumulatif: deret harian transaksi biasanya jarang dan bergerigi; garis kumulatif memperlihatkan laju.
+  // Deret dibatasi MAKS_HARI_DERET hari: pendapatan sebelum deret dimulai jadi titik awal, supaya ujung garis = total.
+  const dasar = k.pendapatan.kini - k.pendapatan.harian.reduce((a, d) => a + d.nilai, 0);
+  const pendapatanKumulatif: number[] = [];
+  for (const d of k.pendapatan.harian) pendapatanKumulatif.push((pendapatanKumulatif.at(-1) ?? dasar) + d.nilai);
+  return {
+    k,
+    lbl: labelPeriode(k.periode),
+    banding: k.banding,
+    biaya,
+    laba,
+    labaLalu: k.pendapatan.lalu - biayaLalu,
+    margin: persen(laba, k.pendapatan.kini),
+    rasioBalas: persen(k.balasan.kini, k.balasan.masuk),
+    konversi: persen(k.berbayar.kini, k.akun.pengguna),
+    pendapatanKumulatif,
+  };
+}
+
+const PEMBANDING = "periode sebelumnya";
+
+/** Empat angka kunci satu periode (anak langsung grid section "Angka kunci"). */
+function KartuKunci({ a }: { a: AngkaPeriode }) {
+  const { k, lbl, banding, biaya, laba, labaLalu, margin, rasioBalas, konversi, pendapatanKumulatif } = a;
+  return (
+    <>
+      <KartuUtama
+        label={`Pendapatan · ${lbl}`}
+        nilai={rupiahRingkas(k.pendapatan.kini)}
+        delta={banding && <Delta kini={k.pendapatan.kini} lalu={k.pendapatan.lalu} format={rupiahRingkas} pembanding={PEMBANDING} gelap />}
+        keterangan={[
+          `Rp${angka(k.pendapatan.kini)} dari ${angka(k.pendapatan.transaksi)} pembayaran`,
+          k.pendapatan.transaksiVoucher ? `termasuk ${angka(k.pendapatan.transaksiVoucher)} voucher ${rupiahRingkas(k.pendapatan.voucher)}` : "",
+          k.pendapatan.simbolis ? `${angka(k.pendapatan.simbolis)} transaksi Rp1 (gratis/tes) tidak dihitung` : "",
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+        tren={pendapatanKumulatif}
+      />
+      <KartuStat
+        label="Pelanggan berbayar"
+        nilai={angka(k.berbayar.kini)}
+        ikon={<BadgeCheck className="size-4" aria-hidden />}
+        delta={banding && <Delta kini={k.berbayar.kini} lalu={k.berbayar.lalu} mode="selisih" pembanding="awal periode" />}
+        keterangan={[
+          konversi === null ? "Belum ada akun pengguna" : `${konversi}% dari ${angka(k.akun.pengguna)} akun pengguna`,
+          k.berbayar.gratis ? `+${angka(k.berbayar.gratis)} paket gratis tidak dihitung` : "",
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+      >
+        <Sparkline nilai={k.berbayar.harian.map((d) => d.nilai)} className="h-9 w-[calc(100%-6px)]" />
+      </KartuStat>
+      <KartuStat
+        label={`Balasan AI · ${lbl}`}
+        nilai={angkaRingkas(k.balasan.kini)}
+        ikon={<Bot className="size-4" aria-hidden />}
+        delta={banding && <Delta kini={k.balasan.kini} lalu={k.balasan.lalu} pembanding={PEMBANDING} />}
+        keterangan={rasioBalas === null ? "Belum ada pesan masuk" : `${rasioBalas}% dari ${angka(k.balasan.masuk)} pesan masuk`}
+      >
+        <Sparkline nilai={k.balasan.harian.map((d) => d.dibalas)} className="h-9 w-[calc(100%-6px)]" />
+      </KartuStat>
+      <KartuStat
+        className="col-span-2 xl:col-span-1"
+        label={`Laba kotor · ${lbl}`}
+        nilai={<span className={laba < 0 ? "text-danger" : ""}>{rupiahRingkas(laba)}</span>}
+        ikon={<TrendingUp className="size-4" aria-hidden />}
+        delta={banding && <Delta kini={laba} lalu={labaLalu} format={rupiahRingkas} pembanding={PEMBANDING} />}
+        keterangan={
+          margin === null
+            ? `Biaya AI ${rupiahRingkas(biaya)} · belum ada pendapatan`
+            : `Margin ${margin}% · pendapatan dikurangi biaya AI ${rupiahRingkas(biaya)}`
+        }
+      >
+        {margin !== null && (
+          <Meter persen={margin} label={`Margin laba kotor ${lbl}`} nada={margin >= 50 ? "normal" : margin >= 20 ? "waspada" : "bahaya"} />
+        )}
+      </KartuStat>
+    </>
   );
 }
 
@@ -362,7 +425,7 @@ function PerluPerhatian({ k, terputus, kini }: { k: KpiAdmin; terputus: KpiAdmin
 }
 
 /** Batang horizontal satu rona (besaran, bukan identitas): panjang = jumlah pelanggan aktif per paket. */
-function PerPaket({ k, lbl }: { k: KpiAdmin; lbl: string }) {
+function PerPaket({ k, per }: { k: KpiAdmin; per: Record<Periode, AngkaPeriode> }) {
   const maks = Math.max(1, ...k.berbayar.perPaket.map((p) => p.jumlah));
   const gratis = Math.max(0, k.akun.pengguna - k.berbayar.kini);
   const konversi = persen(k.berbayar.kini, k.akun.pengguna);
@@ -409,8 +472,14 @@ function PerPaket({ k, lbl }: { k: KpiAdmin; lbl: string }) {
         </div>
         <div className="rounded-xl bg-subtle px-3.5 py-3">
           <dt className="text-[11.5px] font-medium text-muted">Pendapatan per pelanggan</dt>
-          <dd className="mt-1 text-[18px] leading-none font-bold">{k.berbayar.kini ? rupiahRingkas(Math.round(k.pendapatan.kini / k.berbayar.kini)) : "–"}</dd>
-          <dd className="mt-1 text-[11.5px] text-muted">{LBLX(lbl)}</dd>
+          {PILIHAN_PERIODE.map(({ id }) => (
+            <PanelPeriode key={id} id={id}>
+              <dd className="mt-1 text-[18px] leading-none font-bold">
+                {k.berbayar.kini ? rupiahRingkas(Math.round(per[id].k.pendapatan.kini / k.berbayar.kini)) : "–"}
+              </dd>
+              <dd className="mt-1 text-[11.5px] text-muted">{LBLX(per[id].lbl)}</dd>
+            </PanelPeriode>
+          ))}
         </div>
       </dl>
     </section>

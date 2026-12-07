@@ -51,6 +51,22 @@ async function ukur(judul) {
     const hangat = await median(() => K.kpiAdmin(p));
     console.log(`  kpiAdmin(${p.padEnd(5)}): tanpa cache ${dingin} ms | dengan cache ${hangat} ms`);
   }
+  // Ringkasan admin mengirim keenam periode sekaligus (pindah periode di browser tanpa server).
+  const semuaDingin = await median(async () => { K.lupakanCacheKpi(); await K.kpiAdminSemuaPeriode(); });
+  await K.kpiAdminSemuaPeriode();
+  const semuaHangat = await median(() => K.kpiAdminSemuaPeriode());
+  console.log(`  kpiAdminSemuaPeriode (6 periode): tanpa cache ${semuaDingin} ms | dengan cache ${semuaHangat} ms`);
+  // Transaksi/langganan berubah (checkout, bayar, refund): hanya rekap ringan (transaksi/users/langganan) dihitung
+  // ulang; rekap ai_pakai/stats (jutaan baris) tetap. Disimulasikan dengan membuang rekap ringan saja.
+  const ringan = await median(async () => { globalThis.__kpiRekap.ringan = undefined; await K.kpiAdminSemuaPeriode(); });
+  console.log(`  setelah transaksi/langganan berubah (rekap ringan dihitung ulang, 6 periode): ${ringan} ms`);
+  // Hari berganti: rekap berat cukup membaca 2 hari terakhir (disimulasikan dengan memundurkan hari rekap 1 hari).
+  const ganti = await median(async () => {
+    const r = globalThis.__kpiRekap.berat;
+    r.hariIni -= 86400;
+    await K.kpiAdminSemuaPeriode();
+  });
+  console.log(`  hari berganti (rekap berat bertahap, 6 periode): ${ganti} ms`);
   // Data baru hari ini (transaksi + balasan AI) saat cache hangat: hanya bagian hari ini yang dibaca ulang.
   await K.kpiAdmin("semua");
   await sql`INSERT INTO ai_pakai(number_id, waktu, penyedia, model, biaya_usd, ms) VALUES (1, ${sekarang()}, 'h', 'm', 0.001, 100)`;

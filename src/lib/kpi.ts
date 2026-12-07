@@ -1,5 +1,6 @@
 import "server-only";
 import { db, sekarang } from "./db";
+import { PILIHAN_PERIODE, type Periode } from "./periode";
 
 /**
  * Angka KPI untuk Ringkasan panel admin, dihitung langsung dari data (tanpa tabel ringkasan terpisah). Periode dipilih
@@ -17,24 +18,7 @@ const MAKS_HARI_DERET = 730;
 /** Titik maksimal deret pelanggan berbayar (sparkline cukup segini; periode panjang dicuplik). */
 const TITIK_SPARKLINE = 60;
 
-export const PILIHAN_PERIODE = [
-  { id: "semua", label: "Semua waktu" },
-  { id: "7", label: "7 hari" },
-  { id: "30", label: "30 hari" },
-  { id: "90", label: "90 hari" },
-  { id: "bulan", label: "Bulan ini" },
-  { id: "tahun", label: "Tahun ini" },
-] as const;
-export type Periode = (typeof PILIHAN_PERIODE)[number]["id"];
-
-export function bacaPeriode(x: unknown): Periode {
-  return PILIHAN_PERIODE.some((p) => p.id === x) ? (x as Periode) : "semua";
-}
-
-/** Teks periode untuk kalimat ("30 hari", "bulan ini", "semua waktu"). */
-export function labelPeriode(p: Periode): string {
-  return PILIHAN_PERIODE.find((x) => x.id === p)!.label.toLowerCase();
-}
+export { PILIHAN_PERIODE, bacaPeriode, labelPeriode, type Periode } from "./periode";
 
 export interface DeretHari {
   tanggal: string; // YYYY-MM-DD WIB
@@ -116,21 +100,51 @@ function rentang(p: Periode, hariIni: number): { awal: number; awalLalu: number;
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Smart cache. Angka KPI dipecah dua:
-//   - LAMPAU  = semua yang terjadi sebelum 00.00 WIB hari ini (pendapatan, biaya AI, balasan, pendaftar, deret harian,
-//               pembanding). Tidak berubah sepanjang hari -> dihitung sekali lalu disimpan di memori proses.
+//   - LAMPAU  = semua yang terjadi sebelum 00.00 WIB hari ini. Disimpan di memori proses sebagai REKAP HARIAN (satu
+//               baris per hari: pendapatan, biaya AI, pesan/balasan, pendaftar, pelanggan berbayar pukul 00.00) yang
+//               dipakai bersama SEMUA periode: angka tiap periode tinggal dijumlah dari rekap di memori (< 1 ms), jadi
+//               keenam periode cukup satu kali hitung, bukan enam.
 //   - HARI INI = data sejak 00.00 WIB + keadaan sekarang (pelanggan aktif, tagihan, nomor). Selalu diambil langsung,
 //               query kecil lewat indeks, jadi data baru langsung terlihat tanpa menghitung ulang semuanya.
-// Data lampau bisa berubah (refund, status transaksi, langganan diubah, akun/nomor dihapus): terdeteksi dari penghitung
-// perubahan baris PostgreSQL (pg_stat_user_tables, < 1 ms) -> cache lampau dibuang dan dihitung ulang. Kolom yang
-// berubah terus-menerus tanpa menyentuh masa lalu (balasan AI & stats hari ini, login terakhir) sengaja tidak ikut,
-// supaya cache tidak terbuang tiap ada chat. Penjaga tambahan: umur cache maksimal CACHE_MAKS_DTK.
+// Rekap dibagi dua kelompok dengan penjaga masing-masing (penghitung perubahan baris PostgreSQL, pg_stat_user_tables,
+// < 1 ms), supaya perubahan di satu kelompok tidak membuang kelompok lain:
+//   - BERAT  (ai_pakai, stats: jutaan baris). Hanya hapus yang mengubah masa lalu (sisipan/upsert berjalan terus tetapi
+//             hanya menyentuh hari ini). Saat hari berganti cukup hari yang baru lewat yang dibaca (bertahap), bukan
+//             seluruh sejarah. Penjaga umur CACHE_BERAT_MAKS_DTK.
+//   - RINGAN (transaksi, users, langganan: ribuan baris lewat indeks). Sisip/ubah/hapus transaksi & langganan,
+//             sisip/hapus users (bukan ubah: login terakhir sering berubah). Dihitung ulang penuh. Penjaga umur
+//             CACHE_MAKS_DTK.
 // ---------------------------------------------------------------------------------------------------------------------
 
 const CACHE_MAKS_DTK = 15 * 60;
+const CACHE_BERAT_MAKS_DTK = 6 * 3600;
+/** Titik pelanggan berbayar yang disimpan (pukul 00.00 WIB, mundur dari hari ini): cukup untuk deret 730 hari. */
+const TITIK_BAYAR = MAKS_HARI_DERET + 1;
 
-interface Lampau {
+type Sql = Awaited<ReturnType<typeof db>>;
+
+interface RekapBerat {
   sidik: string;
   dibuat: number;
+  /** Rekap mencakup hari-hari sebelum hariIni ini. */
+  hariIni: number;
+  biaya: Map<string, number>;
+  stat: Map<string, { masuk: number; dibalas: number }>;
+}
+
+interface RekapRingan {
+  sidik: string;
+  dibuat: number;
+  hariIni: number;
+  /** Transaksi lunas per hari: uang masuk (>= MIN_TUNAI), bagian voucher, dan transaksi simbolis (< MIN_TUNAI). */
+  pend: Map<string, { nilai: number; n: number; voucher: number; nVoucher: number; simbolis: number }>;
+  baru: Map<string, number>;
+  /** Pelanggan berbayar pukul 00.00 WIB tanggal tsb (indeks k = hari ke-k mundur dari hari ini). */
+  bayar: number[];
+}
+
+/** Data lampau satu periode, dijumlah dari rekap (bentuk sama dengan sebelum rekap harian, dipakai gabung()). */
+interface Lampau {
   pend: { kini: number; lalu: number; n: number; voucher: number; nVoucher: number; simbolis: number };
   pendHarian: Map<string, number>;
   biaya: { kini: number; lalu: number };
@@ -141,13 +155,16 @@ interface Lampau {
   bayarHarian: Map<string, number>;
 }
 
-const gc = globalThis as unknown as { __kpiLampau?: Map<string, Lampau>; __kpiStat?: { hit: number; miss: number } };
-const cacheLampau: Map<string, Lampau> = (gc.__kpiLampau ??= new Map<string, Lampau>());
+const gc = globalThis as unknown as {
+  __kpiRekap?: { berat?: RekapBerat; ringan?: RekapRingan; janjiBerat?: Promise<RekapBerat>; janjiRingan?: Promise<RekapRingan> };
+  __kpiStat?: { hit: number; miss: number };
+};
+const rekap = (gc.__kpiRekap ??= {});
 const statCache = (gc.__kpiStat ??= { hit: 0, miss: 0 });
 
 /** Buang cache KPI (uji, atau setelah perubahan data lama yang perlu langsung terlihat). */
 export function lupakanCacheKpi(): void {
-  cacheLampau.clear();
+  rekap.berat = rekap.ringan = undefined;
 }
 
 /** Jumlah cache kena/meleset sejak proses mulai (untuk pengukuran). */
@@ -155,125 +172,196 @@ export function statistikCacheKpi(): { hit: number; miss: number } {
   return { ...statCache };
 }
 
-/**
- * Sidik perubahan data lampau: jumlah penghitung baris yang bisa mengubah angka sebelum hari ini. transaksi & langganan
- * = sisip/ubah/hapus (jarang: checkout, pembayaran, refund); users = sisip/hapus (bukan ubah: login terakhir sering
- * berubah); ai_pakai, stats, numbers = hapus saja (sisipan & upsert berjalan terus, tapi hanya menyentuh hari ini).
- */
-async function sidikLampau(sql: Awaited<ReturnType<typeof db>>): Promise<string> {
-  const [r] = await sql<{ s: string }[]>`
-    SELECT COALESCE(SUM(CASE WHEN relname IN ('transaksi', 'langganan') THEN n_tup_ins + n_tup_upd + n_tup_del
-                             WHEN relname = 'users' THEN n_tup_ins + n_tup_del
-                             ELSE n_tup_del END), 0)::text AS s
+/** Sidik perubahan masa lalu kedua kelompok rekap, satu query ke pg_stat_user_tables. */
+async function sidikLampau(sql: Sql): Promise<{ berat: string; ringan: string }> {
+  const [r] = await sql<{ berat: string; ringan: string }[]>`
+    SELECT COALESCE(SUM(n_tup_del) FILTER (WHERE relname IN ('ai_pakai', 'stats', 'numbers')), 0)::text AS berat,
+           COALESCE(SUM(CASE WHEN relname IN ('transaksi', 'langganan') THEN n_tup_ins + n_tup_upd + n_tup_del
+                             WHEN relname = 'users' THEN n_tup_ins + n_tup_del END), 0)::text AS ringan
       FROM pg_stat_user_tables
      WHERE schemaname = current_schema() AND relname IN ('transaksi', 'langganan', 'users', 'ai_pakai', 'stats', 'numbers')`;
-  return r.s;
+  return r;
 }
 
-async function hitungLampau(
-  sql: Awaited<ReturnType<typeof db>>,
-  o: { hariIni: number; awal: number; awalLalu: number; banding: boolean; hari: string[]; tglDeret: string; langkah: number; sidik: string },
-): Promise<Lampau> {
-  const { hariIni, awal, awalLalu, banding, hari, tglDeret, langkah } = o;
-  const tglHariIni = tglWib(hariIni);
-  const tglAwal = tglWib(awal);
-  const tglLalu = tglWib(awalLalu);
-  const awalDeret = hariIni - (hari.length - 1) * HARI;
-  const [pend, pendHarian, biaya, stat, statHarian, akun, bayarLalu, bayarHarian] = await Promise.all([
-    sql<{ kini: string; lalu: string; n: number; voucher: string; n_voucher: number; n_simbolis: number }[]>`
-      SELECT COALESCE(SUM(jumlah) FILTER (WHERE dibayar >= ${awal} AND jumlah >= ${MIN_TUNAI}), 0)::bigint AS kini,
-             COALESCE(SUM(jumlah) FILTER (WHERE dibayar < ${awal} AND jumlah >= ${MIN_TUNAI}), 0)::bigint AS lalu,
-             COUNT(*) FILTER (WHERE dibayar >= ${awal} AND jumlah >= ${MIN_TUNAI})::int AS n,
-             COALESCE(SUM(jumlah) FILTER (WHERE dibayar >= ${awal} AND jumlah >= ${MIN_TUNAI} AND metode = 'voucher'), 0)::bigint AS voucher,
-             COUNT(*) FILTER (WHERE dibayar >= ${awal} AND jumlah >= ${MIN_TUNAI} AND metode = 'voucher')::int AS n_voucher,
-             COUNT(*) FILTER (WHERE dibayar >= ${awal} AND jumlah < ${MIN_TUNAI})::int AS n_simbolis
-        FROM transaksi WHERE status = 'lunas' AND dibayar >= ${awalLalu} AND dibayar < ${hariIni}`,
-    sql<{ tanggal: string; nilai: number }[]>`
-      SELECT to_char(to_timestamp(dibayar) AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD') AS tanggal, SUM(jumlah)::bigint AS nilai
-        FROM transaksi WHERE status = 'lunas' AND dibayar >= ${Math.max(awal, awalDeret)} AND dibayar < ${hariIni} AND jumlah >= ${MIN_TUNAI} GROUP BY 1`,
-    sql<{ kini: number; lalu: number }[]>`
-      SELECT COALESCE(SUM(biaya_usd) FILTER (WHERE waktu >= ${awal}), 0)::float8 AS kini,
-             COALESCE(SUM(biaya_usd) FILTER (WHERE waktu < ${awal}), 0)::float8 AS lalu
-        FROM ai_pakai WHERE waktu >= ${awalLalu} AND waktu < ${hariIni}`,
-    sql<{ dibalas: number; dibalas_lalu: number; masuk: number }[]>`
-      SELECT COALESCE(SUM(dibalas) FILTER (WHERE tanggal >= ${tglAwal}::date), 0)::int AS dibalas,
-             COALESCE(SUM(dibalas) FILTER (WHERE tanggal < ${tglAwal}::date), 0)::int AS dibalas_lalu,
-             COALESCE(SUM(masuk) FILTER (WHERE tanggal >= ${tglAwal}::date), 0)::int AS masuk
-        FROM stats WHERE tanggal >= ${tglLalu}::date AND tanggal < ${tglHariIni}::date`,
+/** Tanggal WIB dari nomor hari WIB (floor((detik + WIB) / HARI)). */
+const tglIndeks = (i: number) => new Date(i * HARI * 1000).toISOString().slice(0, 10);
+
+/**
+ * Biaya AI & pesan per hari dalam [dari, sampai). Dikelompokkan per nomor hari (aritmetika bilangan bulat, bukan
+ * to_char per baris), tanggalnya dibentuk di sini.
+ */
+async function bacaBerat(sql: Sql, dari: number, sampai: number) {
+  const [biaya, stat] = await Promise.all([
+    sql<{ h: number; nilai: number }[]>`
+      SELECT ((waktu + ${WIB}) / ${HARI})::int AS h, SUM(biaya_usd)::float8 AS nilai
+        FROM ai_pakai WHERE waktu >= ${dari} AND waktu < ${sampai} GROUP BY 1`,
     sql<{ tanggal: string; masuk: number; dibalas: number }[]>`
       SELECT to_char(tanggal, 'YYYY-MM-DD') AS tanggal, SUM(masuk)::int AS masuk, SUM(dibalas)::int AS dibalas
-        FROM stats WHERE tanggal >= ${tglDeret}::date AND tanggal < ${tglHariIni}::date GROUP BY 1`,
-    sql<{ baru_kini: number; baru_lalu: number }[]>`
-      SELECT COUNT(*) FILTER (WHERE created_at >= ${awal})::int AS baru_kini, COUNT(*) FILTER (WHERE created_at < ${awal})::int AS baru_lalu
-        FROM users WHERE created_at >= ${awalLalu} AND created_at < ${hariIni}`,
-    banding
-      ? sql<{ n: number }[]>`
-          SELECT COUNT(DISTINCT l.user_id)::int AS n FROM langganan l JOIN users u ON u.id = l.user_id AND u.peran = 'user'
-           WHERE l.mulai <= ${awal} AND l.sampai > ${awal}
-             AND EXISTS (SELECT 1 FROM transaksi x WHERE x.langganan_id = l.id AND x.status = 'lunas' AND x.jumlah >= ${MIN_TUNAI})`
-      : Promise.resolve([{ n: 0 }]),
-    // Pelanggan berbayar di akhir hari-hari lampau yang dicuplik (tiap `langkah` hari mundur dari kemarin/hari ini),
-    // paling banyak TITIK_SPARKLINE titik. Langganan berbayar disaring SEKALI (CTE, transaksi_lunas_langganan_idx) lalu
-    // dicocokkan ke titik di memori: 730 hari x 60 ribu langganan dari ±3,9 dtk (nested loop per hari) ke puluhan ms.
-    sql<{ tanggal: string; nilai: number }[]>`
-      WITH lb AS MATERIALIZED (
-        SELECT l.user_id, l.mulai, l.sampai FROM langganan l JOIN users u ON u.id = l.user_id AND u.peran = 'user'
-         WHERE l.sampai > ${awalDeret}
-           AND EXISTS (SELECT 1 FROM transaksi x WHERE x.langganan_id = l.id AND x.status = 'lunas' AND x.jumlah >= ${MIN_TUNAI}))
-      SELECT to_char(to_timestamp(t) AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD') AS tanggal, COUNT(DISTINCT lb.user_id)::int AS nilai
-        FROM generate_series(${hariIni + HARI - 1 - langkah * HARI}::bigint, ${awalDeret}::bigint, ${-langkah * HARI}::bigint) AS t
-        JOIN lb ON lb.mulai <= t AND lb.sampai > t
-       GROUP BY 1`,
+        FROM stats WHERE tanggal >= ${tglWib(dari)}::date AND tanggal < ${tglWib(sampai)}::date GROUP BY tanggal`,
   ]);
   return {
-    sidik: o.sidik,
-    dibuat: sekarang(),
-    pend: {
-      kini: Number(pend[0].kini),
-      lalu: Number(pend[0].lalu),
-      n: pend[0].n,
-      voucher: Number(pend[0].voucher),
-      nVoucher: pend[0].n_voucher,
-      simbolis: pend[0].n_simbolis,
-    },
-    pendHarian: new Map(pendHarian.map((b) => [b.tanggal, Number(b.nilai)])),
-    biaya: { kini: biaya[0].kini, lalu: biaya[0].lalu },
-    stat: { dibalas: stat[0].dibalas, dibalasLalu: stat[0].dibalas_lalu, masuk: stat[0].masuk },
-    statHarian: new Map(statHarian.map((s) => [s.tanggal, { masuk: s.masuk, dibalas: s.dibalas }])),
-    akun: { baruKini: akun[0].baru_kini, baruLalu: akun[0].baru_lalu },
-    bayarLalu: bayarLalu[0].n,
-    bayarHarian: new Map(bayarHarian.map((b) => [b.tanggal, b.nilai])),
+    biaya: new Map(biaya.map((b) => [tglIndeks(b.h), b.nilai])),
+    stat: new Map(stat.map((s) => [s.tanggal, { masuk: s.masuk, dibalas: s.dibalas }])),
   };
 }
 
-export async function kpiAdmin(periode: Periode = "semua"): Promise<KpiAdmin> {
-  const sql = await db();
-  const kini = sekarang();
-  const hariIni = awalHariWib(kini);
-  const { awal, awalLalu, banding } = rentang(periode, hariIni);
-  // Deret harian (sparkline): dari awal periode; semua waktu = sejak akun pertama dibuat (MIN lewat users_created_at_idx).
-  const [[mula], sidik] = await Promise.all([
-    periode === "semua" ? sql<{ m: number | null }[]>`SELECT MIN(created_at) AS m FROM users` : Promise.resolve([{ m: awal }]),
-    sidikLampau(sql),
+async function rekapBerat(sql: Sql, hariIni: number, sidik: string, kini: number): Promise<RekapBerat> {
+  const lama = rekap.berat;
+  if (lama && lama.sidik === sidik && kini - lama.dibuat <= CACHE_BERAT_MAKS_DTK) {
+    if (lama.hariIni === hariIni) return (statCache.hit++, lama);
+    // Hari berganti: baca hari-hari yang baru lewat saja (plus satu hari sebelumnya, untuk tulisan yang terlambat
+    // masuk sekitar tengah malam), sisanya tetap dari rekap.
+    if (lama.hariIni < hariIni) {
+      statCache.miss++;
+      const baru = await bacaBerat(sql, lama.hariIni - HARI, hariIni);
+      const hapus = tglWib(lama.hariIni - HARI);
+      const biaya = new Map([...lama.biaya].filter(([t]) => t < hapus));
+      const stat = new Map([...lama.stat].filter(([t]) => t < hapus));
+      for (const [t, v] of baru.biaya) biaya.set(t, v);
+      for (const [t, v] of baru.stat) stat.set(t, v);
+      return (rekap.berat = { sidik, dibuat: lama.dibuat, hariIni, biaya, stat });
+    }
+  }
+  statCache.miss++;
+  return (rekap.berat = { sidik, dibuat: kini, hariIni, ...(await bacaBerat(sql, 0, hariIni)) });
+}
+
+async function rekapRingan(sql: Sql, hariIni: number, sidik: string, kini: number): Promise<RekapRingan> {
+  const lama = rekap.ringan;
+  if (lama && lama.sidik === sidik && lama.hariIni === hariIni && kini - lama.dibuat <= CACHE_MAKS_DTK) return (statCache.hit++, lama);
+  statCache.miss++;
+  const tAwal = hariIni - (TITIK_BAYAR - 1) * HARI;
+  const [pend, baru, bayar] = await Promise.all([
+    // Index-only scan transaksi_lunas_dibayar_idx (dibayar INCLUDE jumlah, metode).
+    sql<{ h: number; nilai: string; n: number; voucher: string; n_voucher: number; simbolis: number }[]>`
+      SELECT ((dibayar + ${WIB}) / ${HARI})::int AS h,
+             COALESCE(SUM(jumlah) FILTER (WHERE jumlah >= ${MIN_TUNAI}), 0)::bigint AS nilai,
+             COUNT(*) FILTER (WHERE jumlah >= ${MIN_TUNAI})::int AS n,
+             COALESCE(SUM(jumlah) FILTER (WHERE jumlah >= ${MIN_TUNAI} AND metode = 'voucher'), 0)::bigint AS voucher,
+             COUNT(*) FILTER (WHERE jumlah >= ${MIN_TUNAI} AND metode = 'voucher')::int AS n_voucher,
+             COUNT(*) FILTER (WHERE jumlah < ${MIN_TUNAI})::int AS simbolis
+        FROM transaksi WHERE status = 'lunas' AND dibayar >= 0 AND dibayar < ${hariIni} GROUP BY 1`,
+    sql<{ h: number; n: number }[]>`
+      SELECT ((created_at + ${WIB}) / ${HARI})::int AS h, COUNT(*)::int AS n FROM users WHERE created_at < ${hariIni} GROUP BY 1`,
+    // Pelanggan berbayar (akun pengguna dengan langganan tertaut transaksi lunas >= MIN_TUNAI) tepat pukul 00.00 WIB
+    // tiap hari, TITIK_BAYAR hari mundur, dalam satu lintasan (sweep): rentang langganan tiap akun digabung dulu
+    // (yang bertumpuk/bersambung jadi satu, supaya akun dihitung sekali), lalu tiap awal (+1) dan akhir (-1) rentang
+    // dimasukkan ke ember hari; jumlah kumulatif ember = jumlah akun aktif di titik itu. O(n log n), bukan titik x n.
+    sql<{ k: number; nilai: number }[]>`
+      WITH lb AS (
+        SELECT l.user_id, l.mulai, l.sampai FROM langganan l JOIN users u ON u.id = l.user_id AND u.peran = 'user'
+         WHERE l.sampai > ${tAwal} AND l.mulai <= ${hariIni} AND l.sampai > l.mulai
+           AND EXISTS (SELECT 1 FROM transaksi x WHERE x.langganan_id = l.id AND x.status = 'lunas' AND x.jumlah >= ${MIN_TUNAI})),
+      urut AS (
+        SELECT user_id, mulai, sampai,
+               MAX(sampai) OVER (PARTITION BY user_id ORDER BY mulai, sampai ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS maks
+          FROM lb),
+      pulau AS (
+        SELECT user_id, mulai, sampai, SUM((maks IS NULL OR mulai > maks)::int) OVER (PARTITION BY user_id ORDER BY mulai, sampai) AS g FROM urut),
+      rentang AS (SELECT MIN(mulai) AS mulai, MAX(sampai) AS sampai FROM pulau GROUP BY user_id, g),
+      ember AS (
+        SELECT b, SUM(d)::int AS d FROM (
+          SELECT LEAST(${TITIK_BAYAR - 1}, (${hariIni} - mulai) / ${HARI})::int AS b, 1 AS d FROM rentang
+          UNION ALL
+          SELECT LEAST(${TITIK_BAYAR - 1}, (${hariIni} - sampai) / ${HARI})::int, -1 FROM rentang WHERE sampai <= ${hariIni}) e
+         GROUP BY b)
+      SELECT k, (SUM(COALESCE(e.d, 0)) OVER (ORDER BY k DESC))::int AS nilai
+        FROM generate_series(0, ${TITIK_BAYAR - 1}) AS k LEFT JOIN ember e ON e.b = k`,
   ]);
-  const nHari = Math.round((hariIni - awalHariWib(mula.m ?? kini)) / HARI) + 1;
-  const hari = tanggalTerakhir(kini, Math.min(MAKS_HARI_DERET, Math.max(1, nHari)));
-  const hariGrafik = tanggalTerakhir(kini, HARI_GRAFIK);
-  const tglDeret = hari[0] < hariGrafik[0] ? hari[0] : hariGrafik[0];
-  const langkah = Math.max(1, Math.ceil(hari.length / TITIK_SPARKLINE));
+  const titik = new Array<number>(TITIK_BAYAR).fill(0);
+  for (const b of bayar) titik[b.k] = b.nilai;
+  return (rekap.ringan = {
+    sidik,
+    dibuat: kini,
+    hariIni,
+    pend: new Map(
+      pend.map((p) => [tglIndeks(p.h), { nilai: Number(p.nilai), n: p.n, voucher: Number(p.voucher), nVoucher: p.n_voucher, simbolis: p.simbolis }]),
+    ),
+    baru: new Map(baru.map((b) => [tglIndeks(b.h), b.n])),
+    bayar: titik,
+  });
+}
+
+/** Satu permintaan pada satu waktu per kelompok rekap (permintaan bersamaan saat cache dingin menunggu hasil yang sama). */
+function sekali<T>(kunci: "janjiBerat" | "janjiRingan", buat: () => Promise<T>): Promise<T> {
+  const ada = rekap[kunci] as Promise<T> | undefined;
+  if (ada) return ada;
+  const j = buat().finally(() => (rekap[kunci] = undefined));
+  (rekap as Record<string, unknown>)[kunci] = j;
+  return j;
+}
+
+/** Jumlahkan rekap untuk satu periode: [awal, hari ini) dan pembanding [awalLalu, awal). */
+function potong(B: RekapBerat, R: RekapRingan, o: { hariIni: number; awal: number; awalLalu: number; banding: boolean; hari: string[] }): Lampau {
+  const { hariIni, awal, awalLalu, banding, hari } = o;
+  const tAwal = tglWib(awal);
+  const tLalu = tglWib(awalLalu);
+  const semua = !banding; // semua waktu: awal 0, tanpa pembanding
+  const masuk = (t: string) => semua || t >= tAwal;
+  const lalu = (t: string) => banding && t >= tLalu && t < tAwal;
+
+  const pend = { kini: 0, lalu: 0, n: 0, voucher: 0, nVoucher: 0, simbolis: 0 };
+  for (const [t, p] of R.pend) {
+    if (masuk(t)) {
+      pend.kini += p.nilai;
+      pend.n += p.n;
+      pend.voucher += p.voucher;
+      pend.nVoucher += p.nVoucher;
+      pend.simbolis += p.simbolis;
+    } else if (lalu(t)) pend.lalu += p.nilai;
+  }
+  const biaya = { kini: 0, lalu: 0 };
+  for (const [t, v] of B.biaya) if (masuk(t)) biaya.kini += v;
+  else if (lalu(t)) biaya.lalu += v;
+  const stat = { dibalas: 0, dibalasLalu: 0, masuk: 0 };
+  for (const [t, s] of B.stat) {
+    if (masuk(t)) {
+      stat.dibalas += s.dibalas;
+      stat.masuk += s.masuk;
+    } else if (lalu(t)) stat.dibalasLalu += s.dibalas;
+  }
+  const akun = { baruKini: 0, baruLalu: 0 };
+  for (const [t, n] of R.baru) if (masuk(t)) akun.baruKini += n;
+  else if (lalu(t)) akun.baruLalu += n;
+
+  // Deret: hari periode sebelum hari ini. Pelanggan berbayar "akhir hari d" = titik 00.00 hari berikutnya.
+  const pendHarian = new Map<string, number>();
+  const statHarian = new Map<string, { masuk: number; dibalas: number }>();
+  const bayarHarian = new Map<string, number>();
+  const tHariIni = tglWib(hariIni);
+  for (let i = 0; i < hari.length; i++) {
+    const t = hari[i];
+    if (t >= tHariIni) continue;
+    const p = R.pend.get(t);
+    if (p) pendHarian.set(t, p.nilai);
+    const s = B.stat.get(t);
+    if (s) statHarian.set(t, s);
+    const k = hari.length - 2 - i; // hari[len-1] = hari ini; akhir hari[len-2] = 00.00 hari ini = titik 0
+    if (k < TITIK_BAYAR) bayarHarian.set(t, R.bayar[k]);
+  }
+  // Grafik aktivitas 14 hari bisa lebih panjang dari deret periode pendek (7 hari).
+  for (let d = 1; d < HARI_GRAFIK; d++) {
+    const t = tglWib(hariIni - d * HARI);
+    const s = B.stat.get(t);
+    if (s) statHarian.set(t, s);
+  }
+  const kLalu = Math.round((hariIni - awal) / HARI);
+  return {
+    pend,
+    pendHarian,
+    biaya,
+    stat,
+    statHarian,
+    akun,
+    bayarLalu: banding && kLalu < TITIK_BAYAR ? R.bayar[kLalu] : 0,
+    bayarHarian,
+  };
+}
+
+/** Data hari ini + keadaan sekarang: tidak bergantung periode, jadi cukup diambil sekali per tampilan Ringkasan. */
+async function ambilSekarang(sql: Awaited<ReturnType<typeof db>>, kini: number, hariIni: number) {
   const tglHariIni = tglWib(hariIni);
-
-  // Cache lampau: kunci = periode + hari ini + panjang deret; sah selama sidik sama dan umurnya < CACHE_MAKS_DTK.
-  const kunci = `${periode}|${hariIni}|${hari.length}`;
-  let lampau = cacheLampau.get(kunci);
-  if (!lampau || lampau.sidik !== sidik || kini - lampau.dibuat > CACHE_MAKS_DTK) {
-    statCache.miss++;
-    lampau = await hitungLampau(sql, { hariIni, awal, awalLalu, banding, hari, tglDeret, langkah, sidik });
-    for (const k of cacheLampau.keys()) if (!k.includes(`|${hariIni}|`)) cacheLampau.delete(k); // hari lain = basi
-    cacheLampau.set(kunci, lampau);
-  } else statCache.hit++;
-
-  // Hari ini + keadaan sekarang: selalu langsung dari database.
+  // Selalu langsung dari database (query kecil lewat indeks).
   const [pend, biaya, stat, bayar, perPaket, akun, tunggu, berakhir, menipis, nomor] = await Promise.all([
     sql<{ kini: string; n: number; voucher: string; n_voucher: number; n_simbolis: number }[]>`
       SELECT COALESCE(SUM(jumlah) FILTER (WHERE jumlah >= ${MIN_TUNAI}), 0)::bigint AS kini,
@@ -332,7 +420,62 @@ export async function kpiAdmin(periode: Periode = "semua"): Promise<KpiAdmin> {
         FROM numbers n JOIN users u ON u.id = n.user_id`,
   ]);
 
-  const L = lampau;
+  return { pend, biaya, stat, bayar, perPaket, akun, tunggu, berakhir, menipis, nomor };
+}
+
+/**
+ * KPI untuk beberapa periode sekaligus. Bagian bersama (sidik cache, akun pertama, rekap lampau, data hari ini &
+ * keadaan sekarang) diambil SEKALI; tiap periode hanya penjumlahan rekap di memori. Dipakai Ringkasan untuk mengirim
+ * keenam periode dalam satu tampilan, supaya pindah periode di browser instan tanpa permintaan ke server.
+ */
+export async function kpiAdminBanyak<P extends Periode>(daftar: readonly P[]): Promise<Record<P, KpiAdmin>> {
+  const sql = await db();
+  const kini = sekarang();
+  const hariIni = awalHariWib(kini);
+  const tglHariIni = tglWib(hariIni);
+  const hariGrafik = tanggalTerakhir(kini, HARI_GRAFIK);
+  // Deret harian (sparkline): dari awal periode; semua waktu = sejak akun pertama dibuat (MIN lewat users_created_at_idx).
+  const [[mula], sidik, S] = await Promise.all([
+    daftar.includes("semua" as P) ? sql<{ m: number | null }[]>`SELECT MIN(created_at) AS m FROM users` : Promise.resolve([{ m: null }]),
+    sidikLampau(sql),
+    ambilSekarang(sql, kini, hariIni),
+  ]);
+  const [B, R] = await Promise.all([
+    sekali("janjiBerat", () => rekapBerat(sql, hariIni, sidik.berat, kini)),
+    sekali("janjiRingan", () => rekapRingan(sql, hariIni, sidik.ringan, kini)),
+  ]);
+
+  const hasil = daftar.map((periode) => {
+    const { awal, awalLalu, banding } = rentang(periode, hariIni);
+    const m = periode === "semua" ? mula.m : awal;
+    const nHari = Math.round((hariIni - awalHariWib(m ?? kini)) / HARI) + 1;
+    const hari = tanggalTerakhir(kini, Math.min(MAKS_HARI_DERET, Math.max(1, nHari)));
+    const langkah = Math.max(1, Math.ceil(hari.length / TITIK_SPARKLINE));
+    const lampau = potong(B, R, { hariIni, awal, awalLalu, banding, hari });
+    return [periode, gabung(periode, banding, lampau, S, { hari, hariGrafik, langkah, tglHariIni })] as const;
+  });
+  return Object.fromEntries(hasil) as Record<P, KpiAdmin>;
+}
+
+export async function kpiAdmin(periode: Periode = "semua"): Promise<KpiAdmin> {
+  return (await kpiAdminBanyak([periode]))[periode];
+}
+
+/** Semua pilihan periode dalam satu panggilan (Ringkasan admin). */
+export function kpiAdminSemuaPeriode(): Promise<Record<Periode, KpiAdmin>> {
+  return kpiAdminBanyak(PILIHAN_PERIODE.map((p) => p.id));
+}
+
+/** Gabungkan data lampau (cache) satu periode dengan data hari ini menjadi angka KPI lengkap. */
+function gabung(
+  periode: Periode,
+  banding: boolean,
+  L: Lampau,
+  S: Awaited<ReturnType<typeof ambilSekarang>>,
+  o: { hari: string[]; hariGrafik: string[]; langkah: number; tglHariIni: string },
+): KpiAdmin {
+  const { pend, biaya, stat, bayar, perPaket, akun, tunggu, berakhir, menipis, nomor } = S;
+  const { hari, hariGrafik, langkah, tglHariIni } = o;
   const pendHari = new Map<string, number>(L.pendHarian).set(tglHariIni, Number(pend[0].kini));
   const statHari = new Map<string, { masuk: number; dibalas: number }>(L.statHarian).set(tglHariIni, { masuk: stat[0].masuk, dibalas: stat[0].dibalas });
   const bayarHari = new Map<string, number>(L.bayarHarian).set(tglHariIni, bayar[0].kini);
