@@ -1206,6 +1206,49 @@ await cek("penyaring prospek: tag penilaian dipisah dari jawaban; penutup, kata 
   assert.equal(P.nilaiKnn(a, [bank], { lewati: (_, i) => i === 0 }).label !== "prospek" || bank.n === 1, true, "leave-one-out melewati contoh itu sendiri");
 });
 
+await cek("Hermes gagal di penyedia model (HTTP 200 berisi teks galat): dilempar sebagai galat, teksnya tidak pernah jadi balasan", async () => {
+  const H = await lib("src/lib/hermes.ts");
+  // Bentuk asli dari produksi 2026-12-07 saat 9Router menjawab "Model is unavailable".
+  const TEKS_GALAT =
+    'custom rejected this request as malformed, so the model didn\'t answer. Start a clean session with /new or switch models with /model; if it keeps happening, run `hermes doctor`.\n\nProvider said: HTTP 400: [400]: {"error":{"type":"server_error","message":"Upstream request failed: Model is unavailable."}}';
+  const gagal = {
+    choices: [{ index: 0, message: { role: "assistant", content: TEKS_GALAT }, finish_reason: "error" }],
+    usage: { prompt_tokens: 0 },
+    hermes: { completed: false, partial: false, failed: true, error: 'HTTP 400: [400]: {"error":{"type":"server_error","message":"Upstream request failed: Model is unavailable."}}', error_code: "agent_error" },
+  };
+  const wajar = (content, finish_reason = "stop") => ({ choices: [{ message: { content }, finish_reason }], usage: { prompt_tokens: 12 } });
+
+  // Tanda di badan respons.
+  assert.match(H.galatHermes(gagal), /Model is unavailable/);
+  assert.match(H.galatHermes({ choices: [{ message: { content: "apa saja" }, finish_reason: "error" }] }), /apa saja/);
+  // Lapis kedua: kalimat galat Hermes tanpa tandanya (versi Hermes lain).
+  assert.ok(H.galatHermes(wajar(TEKS_GALAT)));
+  assert.ok(H.galatHermes(wajar("custom didn't answer after 3 attempts — it looks temporarily unavailable. Send /retry in a moment.\n\nProvider said: HTTP 503")));
+  assert.ok(H.galatHermes(wajar("Model 'x' isn't available on custom. Pick a different model with /model (or `hermes model` in a terminal).")));
+  // Jawaban sungguhan tidak ikut tertahan, termasuk yang terpotong batas token dan yang menyebut kata "Hermes".
+  assert.equal(H.galatHermes(wajar("Halo Kak, ada yang bisa dibantu?")), null);
+  assert.equal(H.galatHermes(wajar("Untuk tas Hermes kami belum ada stoknya, Kak.")), null);
+  assert.equal(H.galatHermes({ ...wajar("Jawaban panjang yang terpotong", "length"), hermes: { completed: false, partial: true, failed: false, error: "output truncated" } }), null);
+
+  await setSetting("ai_penyedia", "hermes");
+  let panggilan = 0;
+  try {
+    globalThis.fetch = async () => {
+      panggilan++;
+      return new Response(JSON.stringify(gagal), { headers: { "X-Hermes-Completed": "false" } });
+    };
+    await assert.rejects(AI.tanyaAi({ sessionId: "x", sistem: "s", pesan: "p" }), (e) => /Hermes gagal menjawab: .*Model is unavailable/.test(e.message));
+    await assert.rejects(AI.tanyaAiTerjaga({ sessionId: "x", sistem: "s", pesan: "halo" }, "s"), /Hermes gagal menjawab/);
+    assert.equal(panggilan, 2, "tidak ada tulisan ulang atas teks galat");
+
+    // Hermes pulih: jawaban berikutnya dipakai seperti biasa.
+    globalThis.fetch = async () => new Response(JSON.stringify(wajar("Baik Kak, pesanannya saya catat ya.")));
+    assert.equal((await AI.tanyaAi({ sessionId: "x", sistem: "s", pesan: "p" })).teks, "Baik Kak, pesanannya saya catat ya.");
+  } finally {
+    globalThis.fetch = asli;
+  }
+});
+
 await sql.end({ timeout: 2 });
 await pg.berhenti();
 console.log(`\nLOLOS ${lolos} uji modul AI`);
