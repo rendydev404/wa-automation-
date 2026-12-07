@@ -451,6 +451,7 @@ export function AksiAkun({
   peran,
   pelakuAdmin,
   diriSendiri,
+  tanpaHapus = false,
 }: {
   id: number;
   nama?: string;
@@ -461,6 +462,8 @@ export function AksiAkun({
   /** Yang membuka halaman ini admin (bukan developer): hanya admin yang boleh mengatur peran & mengubah akun admin. */
   pelakuAdmin: boolean;
   diriSendiri: boolean;
+  /** Tombol hapus disembunyikan karena halaman sudah punya kartu "Zona bahaya" sendiri. */
+  tanpaHapus?: boolean;
 }) {
   const [pw, setPw] = useState<string | null>(null);
   const [pesan, setPesan] = useState<{ ok: boolean; teks: string } | null>(null);
@@ -515,7 +518,7 @@ export function AksiAkun({
         <button type="button" disabled={tunggu} className="btn btn-ghost border border-line" onClick={() => jalankan(() => adminCabutSesiAction(id))}>
           <LogOut className="size-4" aria-hidden /> Keluarkan dari semua perangkat
         </button>
-        {!diriSendiri && email && <TombolHapusPengguna id={id} nama={nama} email={email} jumlahNomor={jumlahNomor} alihkan mode="tombol" />}
+        {!diriSendiri && !tanpaHapus && email && <TombolHapusPengguna id={id} nama={nama} email={email} jumlahNomor={jumlahNomor} alihkan mode="tombol" />}
         {tunggu && <Loader2 className="size-4 animate-spin self-center text-muted" aria-hidden />}
       </div>
       {pw && (
