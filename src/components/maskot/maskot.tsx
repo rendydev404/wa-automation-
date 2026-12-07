@@ -373,7 +373,7 @@ export function Maskot({ data, tur }: { data: DataMaskot; tur?: { nama: string; 
           ...(tur && turK ? [{ tur: true as const, label: t("Ajak keliling", "Show me around"), ikon: <Compass className="size-3.5" aria-hidden /> }] : []),
         ]
       : [
-          { topik: "ringkas", label: "Ringkas 30 hari", ikon: <BarChart3 className="size-3.5" aria-hidden /> },
+          { topik: "ringkas", label: `Ringkas ${data.periode}`, ikon: <BarChart3 className="size-3.5" aria-hidden /> },
           { topik: "tindak", label: "Perlu ditindak?", ikon: <ClipboardList className="size-3.5" aria-hidden /> },
           { topik: "ai", label: "Biaya & mesin AI", ikon: <Cpu className="size-3.5" aria-hidden /> },
           ...(tur && turK ? [{ tur: true as const, label: "Ajak keliling", ikon: <Compass className="size-3.5" aria-hidden /> }] : []),

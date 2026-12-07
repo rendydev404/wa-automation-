@@ -28,6 +28,9 @@ export interface DataPengguna {
 export interface DataAdmin {
   jenis: "admin";
   nama: string;
+  /** Label periode angka (mis. "30 hari", "semua waktu") dan apakah ada pembanding periode sebelumnya. */
+  periode: string;
+  banding: boolean;
   pendapatan: { kini: number; lalu: number; transaksi: number };
   berbayar: { kini: number; lalu: number };
   balasan: { kini: number; lalu: number; masuk: number };
@@ -308,23 +311,25 @@ function ringkasAdmin(d: DataAdmin, l: Langsung): Pesan[] {
   return [
     {
       id: "pendapatan",
-      pose: d.pendapatan.kini >= d.pendapatan.lalu ? "analitik" : "berpikir",
-      nada: d.pendapatan.kini >= d.pendapatan.lalu ? "baik" : "waspada",
-      teks: `Pendapatan 30 hari ${rupiahRingkas(d.pendapatan.kini)} dari ${angka(d.pendapatan.transaksi)} transaksi, ${arah(d.pendapatan.kini, d.pendapatan.lalu, rupiahRingkas)}.`,
+      pose: !d.banding || d.pendapatan.kini >= d.pendapatan.lalu ? "analitik" : "berpikir",
+      nada: !d.banding || d.pendapatan.kini >= d.pendapatan.lalu ? "baik" : "waspada",
+      teks: `Pendapatan ${d.periode} ${rupiahRingkas(d.pendapatan.kini)} dari ${angka(d.pendapatan.transaksi)} transaksi${d.banding ? `, ${arah(d.pendapatan.kini, d.pendapatan.lalu, rupiahRingkas)}` : ""}.`,
       aksi: { label: "Transaksi", href: "/admin/transaksi" },
     },
     {
       id: "pelanggan",
-      pose: d.berbayar.kini >= d.berbayar.lalu ? "jempol" : "sedih",
-      nada: d.berbayar.kini >= d.berbayar.lalu ? "baik" : "waspada",
-      teks: `${angka(d.berbayar.kini)} pelanggan berbayar (${d.berbayar.kini - d.berbayar.lalu >= 0 ? "+" : ""}${angka(d.berbayar.kini - d.berbayar.lalu)} dari 30 hari lalu) dan ${angka(d.akunBaru.kini)} pendaftar baru, ${arah(d.akunBaru.kini, d.akunBaru.lalu, (n) => angka(n))}.`,
+      pose: !d.banding || d.berbayar.kini >= d.berbayar.lalu ? "jempol" : "sedih",
+      nada: !d.banding || d.berbayar.kini >= d.berbayar.lalu ? "baik" : "waspada",
+      teks: d.banding
+        ? `${angka(d.berbayar.kini)} pelanggan berbayar (${d.berbayar.kini - d.berbayar.lalu >= 0 ? "+" : ""}${angka(d.berbayar.kini - d.berbayar.lalu)} dari awal periode) dan ${angka(d.akunBaru.kini)} pendaftar baru ${d.periode}, ${arah(d.akunBaru.kini, d.akunBaru.lalu, (n) => angka(n))}.`
+        : `${angka(d.berbayar.kini)} pelanggan berbayar dan ${angka(d.akunBaru.kini)} akun terdaftar ${d.periode}.`,
       aksi: { label: "Pengguna", href: "/admin/pengguna" },
     },
     {
       id: "balasan",
       pose: "membalas",
       nada: "info",
-      teks: `AI membalas ${angka(d.balasan.kini)} chat dalam 30 hari${r === null ? "" : ` (${r}% dari pesan masuk)`}. Hari ini ${angka(h.masuk)} masuk, ${angka(h.dibalas)} dibalas.`,
+      teks: `AI membalas ${angka(d.balasan.kini)} chat ${d.periode === "semua waktu" ? "sepanjang waktu" : `dalam ${d.periode}`}${r === null ? "" : ` (${r}% dari pesan masuk)`}. Hari ini ${angka(h.masuk)} masuk, ${angka(h.dibalas)} dibalas.`,
     },
   ];
 }
@@ -337,8 +342,8 @@ function aiAdmin(d: DataAdmin, l: Langsung): Pesan[] {
       nada: d.margin === null ? "info" : d.margin >= 50 ? "baik" : d.margin >= 20 ? "waspada" : "bahaya",
       teks:
         d.margin === null
-          ? `Biaya AI 30 hari ${rupiahRingkas(d.biaya)}, belum ada pendapatan untuk menutupnya.`
-          : `Biaya AI 30 hari ${rupiahRingkas(d.biaya)}. Laba kotor ${rupiahRingkas(d.laba)}, margin ${d.margin}%${d.margin >= 50 ? ". Sehat!" : ". Perlu dipantau."}`,
+          ? `Biaya AI ${d.periode} ${rupiahRingkas(d.biaya)}, belum ada pendapatan untuk menutupnya.`
+          : `Biaya AI ${d.periode} ${rupiahRingkas(d.biaya)}. Laba kotor ${rupiahRingkas(d.laba)}, margin ${d.margin}%${d.margin >= 50 ? ". Sehat!" : ". Perlu dipantau."}`,
       aksi: { label: "Pengaturan AI", href: "/admin/ai" },
     },
     {

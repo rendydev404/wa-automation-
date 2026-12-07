@@ -858,13 +858,20 @@ await cek("katalog: fitur akun berbayar (gratis tidak, berlangganan & admin bole
   assert.deepEqual((await KAT.daftarProduk(n.id)).map((p) => p.id), [b]);
 });
 
-await cek("KPI admin: pendapatan, pelanggan berbayar, balasan, biaya AI, tagihan menunggu, langganan berakhir & kuota menipis dibanding 30 hari sebelumnya", async () => {
+await cek("KPI admin: pendapatan, pelanggan berbayar, balasan, biaya AI, tagihan menunggu, langganan berakhir & kuota menipis per periode (semua waktu, 7/30 hari) dibanding periode sebelumnya", async () => {
   const K = await lib("src/lib/kpi.ts");
   const HARI = 86400;
   const kini = sekarang();
   const wib = (t) => new Date((t + 7 * 3600) * 1000).toISOString().slice(0, 10);
-  const a = await K.kpiAdmin();
-  assert.equal(a.hari.length, K.PERIODE_HARI);
+  const a = await K.kpiAdmin("30");
+  const a7 = await K.kpiAdmin("7");
+  const aS = await K.kpiAdmin();
+  assert.equal(a.hari.length, 30);
+  assert.equal(a7.hari.length, 7);
+  assert.equal(a.aktivitas.length, 14, "grafik aktivitas selalu 14 hari");
+  assert.equal(aS.periode, "semua", "bawaan = semua waktu");
+  assert.equal(aS.banding, false);
+  assert.equal(K.bacaPeriode("ngawur"), "semua");
   assert.equal(a.hari.at(-1), wib(kini));
 
   const u = await P.buatAkun({ email: "kpi@uji.test", nama: "KPI", password: "rahasia-kpi-0001" });
@@ -890,7 +897,18 @@ await cek("KPI admin: pendapatan, pelanggan berbayar, balasan, biaya AI, tagihan
   await sql`UPDATE transaksi SET langganan_id = ${idG} WHERE order_id = 'KPI-5'`;
   await sql`INSERT INTO stats(number_id, tanggal, masuk, dibalas) VALUES (${n.id}, ${wib(kini)}, 5, 4), (${n.id}, ${wib(kini - 35 * HARI)}, 3, 2)`;
 
-  const b = await K.kpiAdmin();
+  // Data di atas ditanam mundur (2-40 hari lalu): cache "lampau" dibuang dulu, persis seperti saat sidik pg_stat berubah.
+  K.lupakanCacheKpi();
+  const b = await K.kpiAdmin("30");
+  const b7 = await K.kpiAdmin("7");
+  const bS = await K.kpiAdmin("semua");
+  // Semua waktu: pendapatan 40 hari lalu ikut terhitung, tanpa pembanding; 7 hari: hanya yang 2 hari lalu.
+  assert.deepEqual([bS.pendapatan.kini - aS.pendapatan.kini, bS.pendapatan.lalu], [200000, 0]);
+  assert.equal(bS.pendapatan.harian.reduce((x, d) => x + d.nilai, 0) <= bS.pendapatan.kini, true);
+  assert.ok(Math.abs(bS.biayaAiUsd.kini - aS.biayaAiUsd.kini - 0.6) < 1e-9, "biaya AI semua waktu termasuk 40 hari lalu");
+  assert.deepEqual([bS.balasan.kini - aS.balasan.kini, bS.balasan.lalu], [6, 0]);
+  assert.deepEqual([b7.pendapatan.kini - a7.pendapatan.kini, b7.pendapatan.lalu - a7.pendapatan.lalu], [150000, 0]);
+  assert.equal(b7.aktivitas.at(-1).dibalas - a7.aktivitas.at(-1).dibalas, 4);
   const beda = (f) => f(b) - f(a);
   const hariKe = (t) => b.hari.indexOf(wib(t));
   assert.deepEqual(
@@ -916,9 +934,24 @@ await cek("KPI admin: pendapatan, pelanggan berbayar, balasan, biaya AI, tagihan
 
   // Akun diblokir: nomornya tidak dihitung sebagai "tertaut" (sengaja tidak dilayani), admin tidak dihitung pelanggan.
   await sql`UPDATE users SET status = 'diblokir' WHERE id = ${u.id}`;
-  const c = await K.kpiAdmin();
-  assert.equal(c.nomor.tertaut.some((x) => x.userId === u.id), false);
+  const c = await K.kpiAdmin("30");
   await sql`UPDATE users SET status = 'aktif' WHERE id = ${u.id}`;
+
+  // Smart cache: hasil dari cache = hasil hitung penuh; data HARI INI langsung terlihat tanpa membuang cache.
+  const c1 = await K.kpiAdmin("semua");
+  const c2 = await K.kpiAdmin("semua");
+  K.lupakanCacheKpi();
+  assert.deepEqual(c2, await K.kpiAdmin("semua"), "cache = hitung ulang penuh");
+  assert.deepEqual(c1.pendapatan, c2.pendapatan);
+  const sebelum = await K.kpiAdmin("30");
+  await sql`INSERT INTO transaksi(order_id, user_id, nama_paket, jumlah, status, dibuat, dibayar) VALUES ('KPI-HARIINI', ${u.id}, 'KPI Uji', 25000, 'lunas', ${sekarang()}, ${sekarang()})`;
+  await sql`INSERT INTO ai_pakai(number_id, waktu, penyedia, model, biaya_usd, ms) VALUES (${n.id}, ${sekarang()}, 'anthropic', 'uji', 0.2, 100)`;
+  const sesudah = await K.kpiAdmin("30");
+  assert.deepEqual([sesudah.pendapatan.kini - sebelum.pendapatan.kini, sesudah.pendapatan.transaksi - sebelum.pendapatan.transaksi], [25000, 1]);
+  assert.equal(sesudah.pendapatan.harian.at(-1).nilai - sebelum.pendapatan.harian.at(-1).nilai, 25000);
+  assert.ok(Math.abs(sesudah.biayaAiUsd.kini - sebelum.biayaAiUsd.kini - 0.2) < 1e-9, "biaya AI hari ini langsung masuk");
+  assert.ok(K.statistikCacheKpi().hit > 0, "cache lampau terpakai");
+  assert.equal(c.nomor.tertaut.some((x) => x.userId === u.id), false);
 });
 
 await cek("tur panduan: tercatat per akun, tidak dobel", async () => {

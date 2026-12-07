@@ -1022,7 +1022,25 @@ const KUNCI_MIGRASI = 7272740001;
  * migrasi bernomor sesi lain yang belum di-commit, supaya nomor versi tidak bentrok di produksi maupun database dev.
  * Aman dipindah ke MIGRASI kelak (pakai ADD COLUMN IF NOT EXISTS).
  */
-const KOLOM_PASTI: readonly { tabel: string; kolom: string; sql: string }[] = [
+const KOLOM_PASTI: readonly { tabel: string; kolom?: string; indeks?: string; sql: string }[] = [
+  // Ringkasan admin per periode (src/lib/kpi.ts): SUM/COUNT transaksi lunas per rentang `dibayar` dibaca dari indeks
+  // parsial saja (index-only scan, INCLUDE jumlah & metode), dan cek "langganan ini dibayar?" lewat langganan_id
+  // tanpa memindai seluruh transaksi.
+  {
+    tabel: "transaksi",
+    indeks: "transaksi_lunas_dibayar_idx",
+    sql: "CREATE INDEX IF NOT EXISTS transaksi_lunas_dibayar_idx ON transaksi (dibayar) INCLUDE (jumlah, metode) WHERE status = 'lunas'",
+  },
+  {
+    tabel: "transaksi",
+    indeks: "transaksi_lunas_langganan_idx",
+    sql: "CREATE INDEX IF NOT EXISTS transaksi_lunas_langganan_idx ON transaksi (langganan_id) INCLUDE (jumlah) WHERE status = 'lunas' AND langganan_id IS NOT NULL",
+  },
+  {
+    tabel: "users",
+    indeks: "users_created_at_idx",
+    sql: "CREATE INDEX IF NOT EXISTS users_created_at_idx ON users (created_at)",
+  },
   // Fitur katalog `dashboard` (Core API headless): aplikasi yang sudah ada mendapatkannya sekali, supaya dashboard bawaan
   // mesin mereka tidak tiba-tiba tertutup. Kolom penanda = jalankan sekali.
   {
@@ -1273,7 +1291,9 @@ async function siapkan(sql: Sql): Promise<Sql> {
       await tx`INSERT INTO skema_versi(versi) VALUES (${i + 1})`;
     }
     for (const k of KOLOM_PASTI) {
-      const [ada] = await tx`SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = ${k.tabel} AND column_name = ${k.kolom}`;
+      const [ada] = k.indeks
+        ? await tx`SELECT 1 FROM pg_indexes WHERE schemaname = current_schema() AND tablename = ${k.tabel} AND indexname = ${k.indeks}`
+        : await tx`SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = ${k.tabel} AND column_name = ${k.kolom!}`;
       if (!ada) await tx.unsafe(k.sql);
     }
   });

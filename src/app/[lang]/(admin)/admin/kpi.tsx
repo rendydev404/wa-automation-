@@ -17,7 +17,7 @@ import {
 import { Delta, KartuStat, KartuUtama, Meter, Sparkline } from "@/components/stat";
 import { GrafikAktivitas } from "@/components/grafik-aktivitas";
 import { angka, angkaRingkas, rupiahRingkas, tanggal, waktuSingkatWib } from "@/lib/format";
-import { MIN_TUNAI, PERIODE_HARI, kpiAdmin, type KpiAdmin } from "@/lib/kpi";
+import { HARI_GRAFIK, MIN_TUNAI, kpiAdmin, labelPeriode, type KpiAdmin, type Periode } from "@/lib/kpi";
 import { infoKurs } from "@/lib/kurs";
 import { daftarLog } from "@/lib/pengguna";
 import { requireStaf } from "@/lib/session";
@@ -31,16 +31,17 @@ import { WaStatusProvider } from "@/components/wa-status";
 import { turSelesai } from "@/lib/pengguna";
 
 /**
- * Ringkasan panel admin sebagai dashboard KPI: empat angka kunci 30 hari (dibanding 30 hari sebelumnya), jalur
- * angka pendukung, grafik aktivitas, daftar yang perlu ditindaklanjuti, sebaran paket, dan tindakan admin terakhir.
+ * Ringkasan panel admin sebagai dashboard KPI: empat angka kunci untuk periode pilihan (dibanding periode sama
+ * panjang sebelumnya, kecuali semua waktu), jalur angka pendukung, grafik aktivitas 14 hari, daftar yang perlu
+ * ditindaklanjuti, sebaran paket, dan tindakan admin terakhir.
  */
 
-const PEMBANDING = `${PERIODE_HARI} hari sebelumnya`;
-const HARI_GRAFIK = 14;
-
-export async function KpiRingkasan() {
+export async function KpiRingkasan({ periode }: { periode: Periode }) {
   const admin = await requireStaf();
-  const [k, kursI, log, tur] = await Promise.all([kpiAdmin(), infoKurs(), daftarLog(6), turSelesai(admin.id)]);
+  const [k, kursI, log, tur] = await Promise.all([kpiAdmin(periode), infoKurs(), daftarLog(6), turSelesai(admin.id)]);
+  const lbl = labelPeriode(periode);
+  const PEMBANDING = "periode sebelumnya";
+  const banding = k.banding;
   const kini = sekarang();
   const kurs = kursI.kurs;
 
@@ -53,14 +54,16 @@ export async function KpiRingkasan() {
   const konversi = persen(k.berbayar.kini, k.akun.pengguna);
 
   // Pendapatan kumulatif: deret harian transaksi biasanya jarang dan bergerigi; garis kumulatif memperlihatkan laju.
-  const pendapatanKumulatif = k.pendapatan.harian.reduce<number[]>((a, d) => [...a, (a.at(-1) ?? 0) + d.nilai], []);
+  // Deret dibatasi MAKS_HARI_DERET hari: pendapatan sebelum deret dimulai jadi titik awal, supaya ujung garis = total.
+  const dasar = k.pendapatan.kini - k.pendapatan.harian.reduce((a, d) => a + d.nilai, 0);
+  const pendapatanKumulatif = k.pendapatan.harian.reduce<number[]>((a, d) => [...a, (a.at(-1) ?? dasar) + d.nilai], []);
 
   // Nomor yang sudah tertaut tetapi tidak tersambung sekarang (STARTING = sedang menyambung, dianggap wajar).
   const terputus = k.nomor.tertaut.filter((n) => !["WORKING", "STARTING"].includes(infoSesi(n.sesi).status));
   const terhubung = k.nomor.tertaut.length - terputus.length;
 
-  const grafik = deretHarian(k.hari.slice(-HARI_GRAFIK), k.balasan.harian);
-  const hariIni = k.balasan.harian.at(-1) ?? { masuk: 0, dibalas: 0 };
+  const grafik = deretHarian(k.aktivitas.map((a) => a.tanggal), k.aktivitas);
+  const hariIni = k.aktivitas.at(-1) ?? { masuk: 0, dibalas: 0 };
 
   return (
     <div className="space-y-4 lg:space-y-6">
@@ -72,6 +75,8 @@ export async function KpiRingkasan() {
           data={{
             jenis: "admin",
             nama: (admin.nama || "Admin").split(/\s+/)[0],
+            periode: lbl,
+            banding,
             pendapatan: k.pendapatan,
             berbayar: { kini: k.berbayar.kini, lalu: k.berbayar.lalu },
             balasan: { kini: k.balasan.kini, lalu: k.balasan.lalu, masuk: k.balasan.masuk },
@@ -88,11 +93,11 @@ export async function KpiRingkasan() {
           }}
         />
       </WaStatusProvider>
-      <section data-tur="admin-kpi" aria-label={`Angka kunci ${PERIODE_HARI} hari terakhir`} className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+      <section data-tur="admin-kpi" aria-label={`Angka kunci ${lbl}`} className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <KartuUtama
-          label={`Pendapatan · ${PERIODE_HARI} hari`}
+          label={`Pendapatan · ${lbl}`}
           nilai={rupiahRingkas(k.pendapatan.kini)}
-          delta={<Delta kini={k.pendapatan.kini} lalu={k.pendapatan.lalu} format={rupiahRingkas} pembanding={PEMBANDING} gelap />}
+          delta={banding && <Delta kini={k.pendapatan.kini} lalu={k.pendapatan.lalu} format={rupiahRingkas} pembanding={PEMBANDING} gelap />}
           keterangan={[
             `Rp${angka(k.pendapatan.kini)} dari ${angka(k.pendapatan.transaksi)} pembayaran`,
             k.pendapatan.transaksiVoucher ? `termasuk ${angka(k.pendapatan.transaksiVoucher)} voucher ${rupiahRingkas(k.pendapatan.voucher)}` : "",
@@ -106,7 +111,7 @@ export async function KpiRingkasan() {
           label="Pelanggan berbayar"
           nilai={angka(k.berbayar.kini)}
           ikon={<BadgeCheck className="size-4" aria-hidden />}
-          delta={<Delta kini={k.berbayar.kini} lalu={k.berbayar.lalu} mode="selisih" pembanding={`${PERIODE_HARI} hari lalu`} />}
+          delta={banding && <Delta kini={k.berbayar.kini} lalu={k.berbayar.lalu} mode="selisih" pembanding="awal periode" />}
           keterangan={[
             konversi === null ? "Belum ada akun pengguna" : `${konversi}% dari ${angka(k.akun.pengguna)} akun pengguna`,
             k.berbayar.gratis ? `+${angka(k.berbayar.gratis)} paket gratis tidak dihitung` : "",
@@ -117,20 +122,20 @@ export async function KpiRingkasan() {
           <Sparkline nilai={k.berbayar.harian.map((d) => d.nilai)} className="h-9 w-[calc(100%-6px)]" />
         </KartuStat>
         <KartuStat
-          label={`Balasan AI · ${PERIODE_HARI} hari`}
+          label={`Balasan AI · ${lbl}`}
           nilai={angkaRingkas(k.balasan.kini)}
           ikon={<Bot className="size-4" aria-hidden />}
-          delta={<Delta kini={k.balasan.kini} lalu={k.balasan.lalu} pembanding={PEMBANDING} />}
+          delta={banding && <Delta kini={k.balasan.kini} lalu={k.balasan.lalu} pembanding={PEMBANDING} />}
           keterangan={rasioBalas === null ? "Belum ada pesan masuk" : `${rasioBalas}% dari ${angka(k.balasan.masuk)} pesan masuk`}
         >
           <Sparkline nilai={k.balasan.harian.map((d) => d.dibalas)} className="h-9 w-[calc(100%-6px)]" />
         </KartuStat>
         <KartuStat
           className="col-span-2 xl:col-span-1"
-          label={`Laba kotor · ${PERIODE_HARI} hari`}
+          label={`Laba kotor · ${lbl}`}
           nilai={<span className={laba < 0 ? "text-danger" : ""}>{rupiahRingkas(laba)}</span>}
           ikon={<TrendingUp className="size-4" aria-hidden />}
-          delta={<Delta kini={laba} lalu={labaLalu} format={rupiahRingkas} pembanding={PEMBANDING} />}
+          delta={banding && <Delta kini={laba} lalu={labaLalu} format={rupiahRingkas} pembanding={PEMBANDING} />}
           keterangan={
             margin === null
               ? `Biaya AI ${rupiahRingkas(biaya)} · belum ada pendapatan`
@@ -138,15 +143,15 @@ export async function KpiRingkasan() {
           }
         >
           {margin !== null && (
-            <Meter persen={margin} label="Margin laba kotor 30 hari" nada={margin >= 50 ? "normal" : margin >= 20 ? "waspada" : "bahaya"} />
+            <Meter persen={margin} label={`Margin laba kotor ${lbl}`} nada={margin >= 50 ? "normal" : margin >= 20 ? "waspada" : "bahaya"} />
           )}
         </KartuStat>
       </section>
 
       {/* Garis pemisah 1px = celah grid di atas latar garis, rapi di 2 maupun 4 kolom. */}
       <section data-tur="admin-pendukung" aria-label="Angka pendukung" className="card grid grid-cols-2 gap-px overflow-hidden bg-line md:grid-cols-4">
-        <Pendukung href="/admin/pengguna" ikon={<Users className="size-4" aria-hidden />} label={`Pendaftar baru · ${PERIODE_HARI} hari`} nilai={angka(k.akun.baruKini)}>
-          <Delta kini={k.akun.baruKini} lalu={k.akun.baruLalu} pembanding={PEMBANDING} />
+        <Pendukung href="/admin/pengguna" ikon={<Users className="size-4" aria-hidden />} label={banding ? `Pendaftar baru · ${lbl}` : "Total pendaftar"} nilai={angka(k.akun.baruKini)}>
+          {banding && <Delta kini={k.akun.baruKini} lalu={k.akun.baruLalu} pembanding={PEMBANDING} />}
           <p className="mt-1">
             Total {angka(k.akun.total)} akun · {angka(k.akun.diblokir)} diblokir
           </p>
@@ -191,7 +196,7 @@ export async function KpiRingkasan() {
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:gap-6 xl:grid-cols-2">
-        <PerPaket k={k} />
+        <PerPaket k={k} lbl={lbl} />
         <section className="card p-5 sm:p-6">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-[15px] font-bold tracking-tight">Tindakan admin terakhir</h2>
@@ -219,13 +224,15 @@ export async function KpiRingkasan() {
       </div>
 
       <p className="text-[11.5px] text-faint">
-        Angka {PERIODE_HARI} hari terakhir dibanding {PERIODE_HARI} hari sebelumnya, tanggal menurut WIB. Pendapatan = pembayaran lunas bernilai
+        {banding ? `Angka ${lbl} dibanding rentang sama panjang tepat sebelumnya` : "Angka sepanjang waktu sejak layanan berjalan"}, tanggal menurut WIB. Pendapatan = pembayaran lunas bernilai
         minimal Rp{angka(MIN_TUNAI)} (Midtrans, iPaymu, voucher berbayar, dan pembayaran yang dicatat admin); paket gratis dari admin, voucher gratis,
         dan transaksi tes Rp1 tidak dihitung. Pelanggan berbayar = akun dengan langganan aktif hasil pembayaran. Biaya AI dalam Rp memakai kurs Rp{angka(kurs)}/USD, sumber: {kursI.cadangan ? "perkiraan cadangan" : kursI.sumber}.
       </p>
     </div>
   );
 }
+
+const LBLX = (l: string) => l.charAt(0).toUpperCase() + l.slice(1);
 
 /** Satu sel di jalur angka pendukung; bisa berupa tautan ke halaman terkait. */
 function Pendukung({ href, ikon, label, nilai, children }: { href?: string; ikon: ReactNode; label: string; nilai: ReactNode; children: ReactNode }) {
@@ -355,7 +362,7 @@ function PerluPerhatian({ k, terputus, kini }: { k: KpiAdmin; terputus: KpiAdmin
 }
 
 /** Batang horizontal satu rona (besaran, bukan identitas): panjang = jumlah pelanggan aktif per paket. */
-function PerPaket({ k }: { k: KpiAdmin }) {
+function PerPaket({ k, lbl }: { k: KpiAdmin; lbl: string }) {
   const maks = Math.max(1, ...k.berbayar.perPaket.map((p) => p.jumlah));
   const gratis = Math.max(0, k.akun.pengguna - k.berbayar.kini);
   const konversi = persen(k.berbayar.kini, k.akun.pengguna);
@@ -403,7 +410,7 @@ function PerPaket({ k }: { k: KpiAdmin }) {
         <div className="rounded-xl bg-subtle px-3.5 py-3">
           <dt className="text-[11.5px] font-medium text-muted">Pendapatan per pelanggan</dt>
           <dd className="mt-1 text-[18px] leading-none font-bold">{k.berbayar.kini ? rupiahRingkas(Math.round(k.pendapatan.kini / k.berbayar.kini)) : "–"}</dd>
-          <dd className="mt-1 text-[11.5px] text-muted">{PERIODE_HARI} hari terakhir</dd>
+          <dd className="mt-1 text-[11.5px] text-muted">{LBLX(lbl)}</dd>
         </div>
       </dl>
     </section>
