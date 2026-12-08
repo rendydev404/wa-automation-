@@ -11,6 +11,14 @@ export function bolehAkses(user: User, nomor: Nomor | undefined): nomor is Nomor
   return !!nomor && (nomor.user_id === user.id || staf(user.peran));
 }
 
+/**
+ * Isi percakapan (histori chat pelanggan) bersifat pribadi: hanya pemilik nomor dan peran developer yang boleh membaca
+ * atau mengubahnya. Admin tetap bisa mengelola nomor pengguna lain, tetapi tidak melihat chat pelanggannya.
+ */
+export function bolehLihatChat(user: User, nomor: Nomor): boolean {
+  return nomor.user_id === user.id || user.peran === "developer";
+}
+
 export async function nomorUntuk(user: User, id: unknown): Promise<Nomor | undefined> {
   const n = Number(id);
   if (!Number.isInteger(n) || n <= 0) return undefined;

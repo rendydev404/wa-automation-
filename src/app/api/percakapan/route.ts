@@ -1,6 +1,6 @@
 import { fiturBoleh } from "@/lib/mesin/lisensi";
 import { NextResponse } from "next/server";
-import { sesiDanNomor } from "@/lib/akses";
+import { bolehLihatChat, sesiDanNomor } from "@/lib/akses";
 import { teksPermintaan } from "@/lib/bahasa-server";
 import { type FilterPercakapan, ambilPesanPercakapan, daftarPercakapan, ringkasanPercakapan } from "@/lib/percakapan";
 
@@ -16,7 +16,8 @@ export async function GET(req: Request) {
   const { user, nomor } = await sesiDanNomor(u.searchParams.get("number_id"));
   // Bahasa hanya dibaca di jalur galat.
   if (!user) return NextResponse.json({ error: (await teksPermintaan()).t("Sesi berakhir. Silakan login kembali.", "Your session has ended. Please sign in again.") }, { status: 401 });
-  if (!nomor) return NextResponse.json({ error: (await teksPermintaan()).t("Nomor tidak ditemukan.", "Number not found.") }, { status: 404 });
+  // Histori chat hanya untuk pemilik nomor & developer (admin tidak): diperlakukan sama dengan nomor yang tidak ada.
+  if (!nomor || !bolehLihatChat(user, nomor)) return NextResponse.json({ error: (await teksPermintaan()).t("Nomor tidak ditemukan.", "Number not found.") }, { status: 404 });
   const numberId = nomor.id;
   const tidakAda = async () => NextResponse.json({ error: (await teksPermintaan()).t("Percakapan tidak ditemukan.", "Conversation not found.") }, { status: 404 });
 

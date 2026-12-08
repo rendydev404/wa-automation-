@@ -30,7 +30,7 @@ import { angka, formatNomor, tanggal } from "@/lib/format";
 import { teksHalaman } from "@/lib/bahasa-halaman";
 import { BATAS_UTUH, daftarDokumen } from "@/lib/knowledge";
 import { type Nomor, statHarian, tanggalWib } from "@/lib/numbers";
-import { nomorUntuk } from "@/lib/akses";
+import { bolehLihatChat, nomorUntuk } from "@/lib/akses";
 import { daftarPelajaran, jumlahPelajaran } from "@/lib/pelajaran";
 import { daftarKontak, ringkasanKontak } from "@/lib/kontak";
 import { ambilPesanPercakapan, daftarPercakapan, ringkasanPercakapan } from "@/lib/percakapan";
@@ -85,6 +85,8 @@ async function Isi({ params }: { params: Promise<{ id: string }> }) {
   if (!nomor) notFound(); // nomor milik orang lain = tidak ditemukan
   const id = nomor.id;
   const admin = staf(user.peran);
+  // Histori chat hanya untuk pemilik nomor & developer: admin yang membuka nomor pengguna lain tidak memuat isi percakapan sama sekali.
+  const lihatChat = bolehLihatChat(user, nomor);
 
   const hari = hariTerakhir(tanggalWib(), 7);
   const [dokumen, sinkronIds, statusSs, sinkronCgIds, statusCg, sinkronAaIds, statusAa, ringkasanChat, daftarChat, stat, totalPelajaran, pelajaran, tur, produkDasar, katalogAktif, ml, sisaAi, pintar] = await Promise.all([
@@ -96,7 +98,7 @@ async function Isi({ params }: { params: Promise<{ id: string }> }) {
     admin ? nomorSinkronAa() : Promise.resolve([] as number[]),
     admin ? statusSinkronAa() : Promise.resolve(null),
     ringkasanPercakapan(id),
-    daftarPercakapan(id),
+    lihatChat ? daftarPercakapan(id) : Promise.resolve({ daftar: [], adaLagi: false }),
     statHarian(hari[0], id),
     jumlahPelajaran(id),
     daftarPelajaran(id),
@@ -300,28 +302,33 @@ async function Isi({ params }: { params: Promise<{ id: string }> }) {
               )
             ),
           },
-          {
-            id: "percakapan",
-            label: { id: "Percakapan", en: "Conversations" },
-            ikon: <MessagesSquare aria-hidden />,
-            hitung: ringkasanChat.total_percakapan,
-            tur: ["histori"],
-            isi: (
-              kunci("percakapan", 
-              <div data-tur="histori">
-                <HistoriPercakapan
-                  numberId={nomor.id}
-                  ringkasanAwal={ringkasanChat}
-                  daftarAwal={daftarChat.daftar}
-                  adaLagiAwal={daftarChat.adaLagi}
-                  pesanAwal={chatPertama?.pesan ?? []}
-                  adaSebelumnyaAwal={chatPertama?.adaSebelumnya ?? false}
-                  kiniAwal={sekarang()}
-                />
-              </div>
-              )
-            ),
-          },
+          // Tab Percakapan disembunyikan dari admin yang membuka nomor milik pengguna lain (privasi chat pelanggan).
+          ...(lihatChat
+            ? [
+              {
+                id: "percakapan",
+                label: { id: "Percakapan", en: "Conversations" },
+                ikon: <MessagesSquare aria-hidden />,
+                hitung: ringkasanChat.total_percakapan,
+                tur: ["histori"],
+                isi: (
+                  kunci("percakapan", 
+                  <div data-tur="histori">
+                    <HistoriPercakapan
+                      numberId={nomor.id}
+                      ringkasanAwal={ringkasanChat}
+                      daftarAwal={daftarChat.daftar}
+                      adaLagiAwal={daftarChat.adaLagi}
+                      pesanAwal={chatPertama?.pesan ?? []}
+                      adaSebelumnyaAwal={chatPertama?.adaSebelumnya ?? false}
+                      kiniAwal={sekarang()}
+                    />
+                  </div>
+                  )
+                ),
+              },
+              ]
+            : []),
           {
             id: "katalog",
             label: { id: "Katalog", en: "Catalog" },

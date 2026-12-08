@@ -27,7 +27,7 @@ import {
   terapkanReferral,
   ubahProfilAfiliator,
 } from "@/lib/afiliasi";
-import { nomorUntuk } from "@/lib/akses";
+import { bolehLihatChat, nomorUntuk } from "@/lib/akses";
 import { kunciAnthropic, kursUsd, perkiraanPerBalasan } from "@/lib/ai";
 import { catatFitur } from "@/lib/analitik";
 import { KANAL_BAYAR, type KanalBayar, MAKS_HARGA_PAKET, METODE_BAYAR, kanalSah, labelKanal } from "@/lib/harga";
@@ -669,12 +669,18 @@ export async function hapusDokumenAction(id: number, numberId: number): Promise<
 
 // ---------- Histori percakapan ----------
 
+/** Nomor yang chat-nya boleh disentuh pengguna ini: pemiliknya atau developer (admin tidak, demi privasi chat pelanggan). */
+async function nomorChatMilik(user: Awaited<ReturnType<typeof requireUser>>, numberId: number) {
+  const n = await nomorUntuk(user, numberId);
+  return n && bolehLihatChat(user, n) ? n : undefined;
+}
+
 /** Hapus satu percakapan (`percakapanId`) atau seluruh histori percakapan sebuah nomor. */
 export async function hapusPercakapanAction(numberId: number, percakapanId?: number): Promise<Hasil> {
   { const kunci = await fiturTerkunci("percakapan"); if (kunci) return kunci; }
   const user = await requireUser();
   const { t } = await teksPermintaan();
-  if (!(await nomorUntuk(user, numberId))) return nomorTidakAda(t);
+  if (!(await nomorChatMilik(user, numberId))) return nomorTidakAda(t);
   if (percakapanId !== undefined && !Number.isInteger(percakapanId)) return percakapanTidakSah(t);
   const n = await hapusPercakapan(numberId, percakapanId);
   revalidatePath("/dashboard");
@@ -688,7 +694,7 @@ export async function bukanSpamAction(numberId: number, percakapanId: number): P
   { const kunci = await fiturTerkunci("percakapan"); if (kunci) return kunci; }
   const user = await requireUser();
   const { t } = await teksPermintaan();
-  if (!(await nomorUntuk(user, numberId))) return nomorTidakAda(t);
+  if (!(await nomorChatMilik(user, numberId))) return nomorTidakAda(t);
   if (!Number.isInteger(percakapanId)) return percakapanTidakSah(t);
   if (!(await tandaiBukanSpam(numberId, percakapanId))) return { ok: false, pesan: t("Percakapan tidak ditemukan.", "Conversation not found.") };
   catatFitur(user.id, "percakapan.bukan_spam");
@@ -700,7 +706,7 @@ export async function bangunkanChatAction(numberId: number, percakapanId: number
   { const kunci = await fiturTerkunci("percakapan"); if (kunci) return kunci; }
   const user = await requireUser();
   const { t } = await teksPermintaan();
-  if (!(await nomorUntuk(user, numberId))) return nomorTidakAda(t);
+  if (!(await nomorChatMilik(user, numberId))) return nomorTidakAda(t);
   if (!Number.isInteger(percakapanId)) return percakapanTidakSah(t);
   const kunci = await kunciPercakapan(numberId, percakapanId);
   if (!kunci) return { ok: false, pesan: t("Percakapan tidak ditemukan.", "Conversation not found.") };
