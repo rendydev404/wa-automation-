@@ -112,7 +112,9 @@ interface UpdateTelegram {
  */
 const KUNCI_LAPORAN = "tg_laporan_chat_id";
 const usernameLaporan = (): string => (process.env.TELEGRAM_LAPORAN_USERNAME ?? "kuncistang7").trim().replace(/^@/, "").toLowerCase();
-let chatLaporanMemo: { id: number | null; sampai: number } | null = null;
+/** Nominal di bawah ini dianggap transaksi uji/internal. */
+const MIN_LAPOR = 1000;
+let chatLaporanMemo:{ id: number | null; sampai: number } | null = null;
 
 async function chatLaporan(): Promise<number | null> {
   if (chatLaporanMemo && chatLaporanMemo.sampai > Date.now()) return chatLaporanMemo.id;
@@ -136,7 +138,8 @@ export interface InfoPembelian {
 /** Kirim laporan pembelian ke Telegram pemilik. Tidak pernah melempar galat (dipanggil sesudah transaksi selesai). */
 export async function laporPembelian(p: InfoPembelian): Promise<void> {
   try {
-    if (!token()) return;
+    // Transaksi uji/internal (Rp0 kompensasi, Rp1–Rp999 tes gateway) tidak dilaporkan.
+    if (!token() || p.jumlah < MIN_LAPOR) return;
     const chatId = await chatLaporan();
     if (!chatId) return;
     const rp = (n: number) => `Rp${n.toLocaleString("id-ID")}`;
@@ -147,7 +150,7 @@ export async function laporPembelian(p: InfoPembelian): Promise<void> {
       "",
       `<b>Akun:</b> ${html(p.email)}`,
       `<b>Paket:</b> ${html(p.namaPaket)}`,
-      `<b>Nominal:</b> ${p.jumlah > 0 ? rp(p.jumlah) : "Rp0 (gratis/kompensasi)"}`,
+      `<b>Nominal:</b> ${rp(p.jumlah)}`,
       ...(p.rincian ?? []).map(html),
       p.sampai ? `<b>Aktif sampai:</b> ${tgl(p.sampai)} WIB` : null,
       `<b>ID:</b> <code>${html(p.orderId)}</code>`,
