@@ -80,6 +80,7 @@ import {
   setAiAkun,
   setKatalogPintar,
   setNomorTambahan,
+  hariSah,
   setBlokir,
   setKuota,
   setPeran,
@@ -986,13 +987,18 @@ export async function adminNomorTambahanAction(_lalu: Hasil | null, form: FormDa
   const admin = await requireStaf();
   const id = idSah(form.get("id"));
   const jumlah = Number(String(form.get("jumlah") ?? "").trim() || "0");
+  const mentahHari = String(form.get("hari") ?? "").trim();
+  const hari = mentahHari === "" ? null : Number(mentahHari);
   if (!id) return { ok: false, pesan: "Pengguna tidak valid." };
   if (!Number.isInteger(jumlah) || jumlah < 0 || jumlah > 100) return { ok: false, pesan: "Nomor tambahan harus 0–100." };
+  if (!hariSah(hari)) return { ok: false, pesan: "Masa berlaku harus 1–3.650 hari, atau tanpa batas." };
   return jalankanAdmin(
     [admin.id, "admin.nomor_tambahan"],
     async () => {
-      await setNomorTambahan(admin, id, jumlah);
-      return jumlah === 0 ? "Nomor tambahan dihapus. Kuota kembali ke kuota paket." : `Tersimpan: ${jumlah} nomor tambahan di atas kuota paket.`;
+      await setNomorTambahan(admin, id, jumlah, hari);
+      return jumlah === 0
+        ? "Nomor tambahan dihapus. Kuota kembali ke kuota paket."
+        : `Tersimpan: ${jumlah} nomor tambahan di atas kuota paket, ${hari ? `berlaku ${hari} hari lalu mati otomatis` : "tanpa batas waktu"}.`;
     },
     `/admin/pengguna/${id}`,
     "/admin/pengguna",
@@ -1031,14 +1037,17 @@ export async function adminAiAkunAction(_lalu: Hasil | null, form: FormData): Pr
 }
 
 /** Izinkan / cabut Katalog Pintar untuk satu nomor milik akun `id` (staf: admin atau developer). */
-export async function adminKatalogPintarAction(id: number, numberId: number, nyala: boolean): Promise<Hasil> {
+export async function adminKatalogPintarAction(id: number, numberId: number, nyala: boolean, hari: number | null = null): Promise<Hasil> {
   const admin = await requireStaf();
   if (!idSah(id) || !idSah(numberId)) return { ok: false, pesan: "Data tidak valid." };
+  if (!hariSah(hari)) return { ok: false, pesan: "Masa berlaku harus 1–3.650 hari, atau tanpa batas." };
   return jalankanAdmin(
     [admin.id, "admin.katalog_pintar"],
     async () => {
-      await setKatalogPintar(admin, id, numberId, nyala);
-      return nyala ? "Katalog Pintar diizinkan untuk nomor ini. Aktif selama paket akun berjalan." : "Izin Katalog Pintar nomor ini dicabut. Datanya tetap tersimpan.";
+      await setKatalogPintar(admin, id, numberId, nyala, hari);
+      return nyala
+        ? `Katalog Pintar diizinkan untuk nomor ini${hari ? ` selama ${hari} hari, lalu mati otomatis` : " tanpa batas waktu"}. Aktif selama paket akun berjalan.`
+        : "Izin Katalog Pintar nomor ini dicabut. Datanya tetap tersimpan.";
     },
     `/admin/pengguna/${id}`,
     "/admin/pengguna",

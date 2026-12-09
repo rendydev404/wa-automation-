@@ -1690,6 +1690,16 @@ bagian("D8. Katalog Pintar: materi, sapaan lead iklan, laporan Telegram");
     assert.equal(await KP.katalogPintarNomor(A.id), false, "diizinkan tapi belum berbayar");
     assert.equal(await KP.katalogPintarBoleh(uid), false, "diizinkan tapi belum berbayar");
     assert.equal(await KP.aturIzinPintar(999999, true), null, "nomor tidak ada");
+    // Masa berlaku: izin N hari, lewat = mati sendiri tanpa penjadwal.
+    await KP.aturIzinPintar(A.id, true, 30);
+    const [{ katalog_pintar_sampai: smp }] = await sql`SELECT katalog_pintar_sampai FROM numbers WHERE id = ${A.id}`;
+    assert.ok(Math.abs(smp - (kini() + 30 * 86400)) <= 5, "berakhir 30 hari lagi");
+    assert.equal((await KP.statusPintar(A.id)).diizinkan, true);
+    await sql`UPDATE numbers SET katalog_pintar_sampai = ${kini() - 1} WHERE id = ${A.id}`;
+    cacheNomorBasi();
+    assert.deepEqual(await KP.statusPintar(A.id), { diizinkan: false, aktif: false }, "lewat masa: izin mati sendiri");
+    await KP.aturIzinPintar(A.id, true);
+    assert.equal((await sql`SELECT katalog_pintar_sampai FROM numbers WHERE id = ${A.id}`)[0].katalog_pintar_sampai, null, "tanpa batas");
     await KP.aturIzinPintar(A.id, false);
   });
 

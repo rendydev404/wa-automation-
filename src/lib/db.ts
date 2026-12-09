@@ -1273,6 +1273,18 @@ const KOLOM_PASTI: readonly { tabel: string; kolom?: string; indeks?: string; sq
     kolom: "nomor_tambahan",
     sql: `ALTER TABLE users ADD COLUMN IF NOT EXISTS nomor_tambahan integer NOT NULL DEFAULT 0 CHECK (nomor_tambahan BETWEEN 0 AND 100);`,
   },
+  // Masa berlaku (2026-12-09): izin Katalog Pintar per nomor & nomor tambahan bisa diberi batas hari; lewat = mati sendiri
+  // (dicek saat dibaca, tanpa penjadwal). NULL = tanpa batas.
+  {
+    tabel: "numbers",
+    kolom: "katalog_pintar_sampai",
+    sql: `ALTER TABLE numbers ADD COLUMN IF NOT EXISTS katalog_pintar_sampai bigint;`,
+  },
+  {
+    tabel: "users",
+    kolom: "nomor_tambahan_sampai",
+    sql: `ALTER TABLE users ADD COLUMN IF NOT EXISTS nomor_tambahan_sampai bigint;`,
+  },
 ];
 
 interface Keadaan {

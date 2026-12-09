@@ -32,6 +32,7 @@ import type { InfoKurs } from "@/lib/kurs-def";
 import type { Peran } from "@/lib/peran";
 import { KANAL_BAYAR, type KanalBayar } from "@/lib/harga";
 import { MASA_ID } from "@/lib/jaminan-def";
+import { tanggal } from "@/lib/format";
 
 const ULANG_PERCOBAAN = [
   { nilai: "sekali", judul: "Sekali per akun", isi: "Free trial: kuota habis atau masa percobaan lewat = AI berhenti sampai pengguna memilih paket." },
@@ -288,17 +289,48 @@ export function FormKuota({ id, kuota, bawaan }: { id: number; kuota: number | n
 
 /**
  * Nomor WhatsApp tambahan (admin & developer): jumlah di atas kuota dasar akun (paket / gratis / kuota khusus), ikut
- * terus walau paketnya berganti. Pratinjau menunjukkan kuota akhir sebelum disimpan.
+ * terus walau paketnya berganti, dengan masa berlaku (lewat = mati sendiri). Pratinjau menunjukkan kuota akhir.
  */
-export function FormNomorTambahan({ id, tambahan, dasar, dipakai }: { id: number; tambahan: number; dasar: number; dipakai: number }) {
+export function FormNomorTambahan({
+  id,
+  tambahan,
+  mentah,
+  sampai,
+  dasar,
+  dipakai,
+  kini,
+}: {
+  id: number;
+  /** Tambahan yang masih berlaku. */
+  tambahan: number;
+  /** Tambahan tersimpan (termasuk yang sudah lewat masanya). */
+  mentah: number;
+  sampai: number | null;
+  dasar: number;
+  dipakai: number;
+  kini: number;
+}) {
+  const sisaHari = tambahan > 0 && sampai ? Math.max(1, Math.ceil((sampai - kini) / 86400)) : null;
   const [n, setN] = useState(tambahan);
+  const [masa, setMasa] = useState<number | null>(tambahan > 0 ? sisaHari : 30);
   const [hasil, aksi] = useActionState(adminNomorTambahanAction, null);
   const atur = (v: number) => setN(Math.max(0, Math.min(100, Math.round(v) || 0)));
   const total = dasar + n;
+  const berubah = n !== tambahan || (n > 0 && masa !== (tambahan > 0 ? sisaHari : null));
   const tombol = "grid size-11 shrink-0 place-items-center rounded-lg border border-line text-muted transition-colors hover:bg-subtle hover:text-fg disabled:opacity-40 sm:size-10";
   return (
     <form action={aksi} className="space-y-3">
       <input type="hidden" name="id" value={id} />
+      <input type="hidden" name="hari" value={masa ?? ""} />
+      {tambahan > 0 ? (
+        <p className="rounded-lg border border-accent/30 bg-accent-soft/30 px-3 py-2 text-[12.5px]">
+          Sekarang: <b className="tabular-nums">{tambahan} nomor tambahan</b> · {sampai ? teksSampai(sampai, kini) : "tanpa batas waktu"}
+        </p>
+      ) : mentah > 0 && sampai ? (
+        <p className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-[12.5px] text-warning">
+          {mentah} nomor tambahan sudah {teksSampai(sampai, kini)} dan mati otomatis. Nomor yang sudah ada tidak dihapus.
+        </p>
+      ) : null}
       <label htmlFor="nomor-tambahan" className="label">
         Jumlah nomor tambahan
       </label>
@@ -318,6 +350,7 @@ export function FormNomorTambahan({ id, tambahan, dasar, dipakai }: { id: number
           ))}
         </div>
       </div>
+      {n > 0 && <PilihMasa id={`masa-tambahan-${id}`} nilai={masa} onUbah={setMasa} />}
       <div className="rounded-lg bg-subtle/60 px-3 py-2.5 text-[12.5px] tabular-nums">
         <span className="text-muted">Kuota jadi </span>
         <span className="font-semibold">
@@ -325,12 +358,20 @@ export function FormNomorTambahan({ id, tambahan, dasar, dipakai }: { id: number
         </span>
         <span className="block text-[12px] text-muted">
           Terpakai {dipakai} nomor{total > dipakai ? ` · bisa menambah ${total - dipakai} lagi` : total < dipakai ? " · nomor yang sudah ada tidak dihapus" : " · kuota penuh"}
+          {n > 0 && masa ? ` · setelah ${masa} hari kembali ke ${dasar} nomor` : ""}
         </span>
       </div>
       <div className="flex items-center gap-3">
-        <SubmitButton disabled={n === tambahan}>Simpan</SubmitButton>
-        {n !== tambahan && (
-          <button type="button" onClick={() => setN(tambahan)} className="text-[12.5px] font-semibold text-muted hover:text-fg">
+        <SubmitButton disabled={!berubah}>Simpan</SubmitButton>
+        {berubah && (
+          <button
+            type="button"
+            onClick={() => {
+              setN(tambahan);
+              setMasa(tambahan > 0 ? sisaHari : 30);
+            }}
+            className="text-[12.5px] font-semibold text-muted hover:text-fg"
+          >
             Batal
           </button>
         )}
@@ -439,17 +480,88 @@ export function FormAiAkun({ id, penyedia, umum, adaKunci }: { id: number; penye
   );
 }
 
+/** Detik epoch -> "8 Jan 2027 · sisa 30 hari" (atau "berakhir 1 Des 2026"). */
+function teksSampai(sampai: number, kini: number): string {
+  const sisa = Math.ceil((sampai - kini) / 86400);
+  return sisa > 0 ? `s.d. ${tanggal(sampai)} · sisa ${sisa} hari` : `berakhir ${tanggal(sampai)}`;
+}
+
+/** Pilihan masa berlaku: tanpa batas, pilihan cepat, atau jumlah hari bebas (1–3.650). null = tanpa batas. */
+function PilihMasa({ id, nilai, onUbah }: { id: string; nilai: number | null; onUbah: (v: number | null) => void }) {
+  const chip = (aktif: boolean) =>
+    `min-h-9 rounded-lg border px-2.5 text-[12px] font-semibold tabular-nums transition-colors sm:min-h-0 sm:py-1 ${aktif ? "border-accent bg-accent-soft text-accent" : "border-line text-muted hover:bg-subtle hover:text-fg"}`;
+  return (
+    <div>
+      <label htmlFor={id} className="label">
+        Masa berlaku
+      </label>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <button type="button" className={chip(nilai === null)} onClick={() => onUbah(null)}>
+          Tanpa batas
+        </button>
+        {[7, 30, 90].map((h) => (
+          <button key={h} type="button" className={chip(nilai === h)} onClick={() => onUbah(h)}>
+            {h} hari
+          </button>
+        ))}
+        <span className="inline-flex items-center gap-1.5 text-[12px] text-muted">
+          <input
+            id={id}
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={3650}
+            placeholder="…"
+            value={nilai ?? ""}
+            onChange={(e) => {
+              const v = Math.round(Number(e.target.value));
+              onUbah(e.target.value === "" || !v ? null : Math.max(1, Math.min(3650, v)));
+            }}
+            className="field h-9 w-20 text-center tabular-nums"
+            aria-label="Jumlah hari"
+          />
+          hari
+        </span>
+      </div>
+      <p className="mt-1 text-[11.5px] text-muted">{nilai === null ? "Berlaku terus sampai dicabut." : `Mati otomatis ${nilai} hari setelah disimpan.`}</p>
+    </div>
+  );
+}
+
 /**
  * Sakelar izin Katalog Pintar PER NOMOR (materi brosur/video/PDF, sapaan lead iklan, notifikasi Telegram). Staf
- * (admin/developer) memilih nomor mana saja milik akun ini yang boleh memakainya.
+ * (admin/developer) memilih nomor mana saja milik akun ini yang boleh memakainya, dan berapa lama (lewat = mati sendiri).
  */
-export function FormKatalogPintar({ id, nomor, berbayar }: { id: number; nomor: { id: number; label: string; wa_id: string | null; nyala: boolean }[]; berbayar: boolean }) {
-  const [izin, setIzin] = useState<Record<number, boolean>>(() => Object.fromEntries(nomor.map((n) => [n.id, n.nyala])));
+export function FormKatalogPintar({
+  id,
+  nomor,
+  berbayar,
+  kini,
+}: {
+  id: number;
+  nomor: { id: number; label: string; wa_id: string | null; nyala: boolean; sampai: number | null }[];
+  berbayar: boolean;
+  kini: number;
+}) {
+  const [izin, setIzin] = useState<Record<number, { nyala: boolean; sampai: number | null }>>(() => Object.fromEntries(nomor.map((n) => [n.id, { nyala: n.nyala, sampai: n.sampai }])));
+  const [masa, setMasa] = useState<number | null>(30);
   const [sibuk, setSibuk] = useState<number | null>(null);
   const [hasil, setHasil] = useState<{ ok: boolean; pesan?: string } | null>(null);
   const [, mulai] = useTransition();
-  const jumlah = nomor.filter((n) => izin[n.id]).length;
+  const berlaku = (x: { nyala: boolean; sampai: number | null } | undefined) => !!x?.nyala && (x.sampai === null || x.sampai > kini);
+  const jumlah = nomor.filter((n) => berlaku(izin[n.id])).length;
   if (!nomor.length) return <p className="text-[13px] text-muted">Akun ini belum punya nomor WhatsApp. Izin diberikan per nomor setelah nomornya ditambahkan.</p>;
+  const kirim = (n: { id: number }, nyala: boolean) =>
+    mulai(async () => {
+      const lama = izin[n.id];
+      setSibuk(n.id);
+      const sampai = nyala && masa ? Math.floor(Date.now() / 1000) + masa * 86400 : null;
+      setIzin((x) => ({ ...x, [n.id]: { nyala, sampai } }));
+      const r = await adminKatalogPintarAction(id, n.id, nyala, nyala ? masa : null);
+      setHasil(r);
+      if (!r.ok) setIzin((x) => ({ ...x, [n.id]: lama }));
+      setSibuk(null);
+    });
   return (
     <div className="space-y-3">
       <p className="text-[12px] text-muted">
@@ -458,33 +570,33 @@ export function FormKatalogPintar({ id, nomor, berbayar }: { id: number; nomor: 
           {jumlah} dari {nomor.length} nomor diizinkan.
         </span>
       </p>
+      <PilihMasa id={`masa-pintar-${id}`} nilai={masa} onUbah={setMasa} />
       <ul className="divide-y divide-line rounded-xl border border-line">
         {nomor.map((n) => {
-          const aktif = !!izin[n.id];
+          const x = izin[n.id];
+          const aktif = berlaku(x);
+          const habis = !!x?.nyala && !aktif;
           return (
             <li key={n.id} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
               <span className="min-w-0 text-[13px]">
                 <span className="block truncate font-semibold">{n.label}</span>
-                <span className="block truncate text-[12px] text-muted">
-                  {n.wa_id ? `+${n.wa_id}` : "Belum tersambung"} · {aktif ? "Diizinkan" : "Tidak diizinkan"}
+                <span className="block text-[12px] text-muted">
+                  {n.wa_id ? `+${n.wa_id}` : "Belum tersambung"} ·{" "}
+                  {aktif ? (
+                    <span className="text-accent">Diizinkan {x.sampai ? teksSampai(x.sampai, kini) : "· tanpa batas"}</span>
+                  ) : habis && x.sampai ? (
+                    <span className="text-warning">Masa izin {teksSampai(x.sampai, kini)}</span>
+                  ) : (
+                    "Tidak diizinkan"
+                  )}
                 </span>
+                {aktif && (
+                  <button type="button" disabled={sibuk === n.id} onClick={() => kirim(n, true)} className="mt-0.5 text-[12px] font-semibold text-accent hover:underline disabled:opacity-50">
+                    Atur ulang ke {masa ? `${masa} hari` : "tanpa batas"}
+                  </button>
+                )}
               </span>
-              <Saklar
-                aktif={aktif}
-                disabled={sibuk === n.id}
-                label={`Izinkan Katalog Pintar untuk ${n.label}`}
-                analitik="Admin: saklar Katalog Pintar nomor"
-                onUbah={(v) =>
-                  mulai(async () => {
-                    setSibuk(n.id);
-                    setIzin((x) => ({ ...x, [n.id]: v }));
-                    const r = await adminKatalogPintarAction(id, n.id, v);
-                    setHasil(r);
-                    if (!r.ok) setIzin((x) => ({ ...x, [n.id]: !v }));
-                    setSibuk(null);
-                  })
-                }
-              />
+              <Saklar aktif={aktif} disabled={sibuk === n.id} label={`Izinkan Katalog Pintar untuk ${n.label}`} analitik="Admin: saklar Katalog Pintar nomor" onUbah={(v) => kirim(n, v)} />
             </li>
           );
         })}

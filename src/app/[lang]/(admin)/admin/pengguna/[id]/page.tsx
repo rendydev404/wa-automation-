@@ -228,8 +228,16 @@ async function Isi({ params }: { params: Promise<{ id: string }> }) {
                 </div>
               )}
             </Kartu>
-            <Kartu judul="Nomor WhatsApp tambahan" keterangan="Tambahan nomor di atas kuota paket, gratis. Bisa diberikan admin & developer; tetap berlaku walau paket berganti.">
-              <FormNomorTambahan id={u.id} tambahan={hak.nomorTambahan} dasar={(hak.nomor ?? 0) - hak.nomorTambahan} dipakai={nomor.length} />
+            <Kartu judul="Nomor WhatsApp tambahan" keterangan="Tambahan nomor di atas kuota paket, gratis. Bisa diberikan admin & developer, dengan masa berlaku; lewat masanya, mati otomatis.">
+              <FormNomorTambahan
+                id={u.id}
+                tambahan={hak.nomorTambahan}
+                mentah={u.nomor_tambahan}
+                sampai={u.nomor_tambahan_sampai}
+                dasar={(hak.nomor ?? 0) - hak.nomorTambahan}
+                dipakai={nomor.length}
+                kini={kini}
+              />
             </Kartu>
             <Kartu judul="Kuota perangkat" keterangan="Mengganti kuota dasar dari paket. Nomor tambahan di atas tetap ditambahkan.">
               <FormKuota id={u.id} kuota={u.kuota_nomor} bawaan={bawaan} />
@@ -249,8 +257,11 @@ async function Isi({ params }: { params: Promise<{ id: string }> }) {
           <FormAiAkun id={u.id} penyedia={u.ai_penyedia} umum={umum} adaKunci={!!kunciAnthropic()} />
         </Kartu>
         {!staf(u.peran) && (
-          <Kartu judul="Katalog Pintar" keterangan="Izin fitur katalog per nomor WhatsApp. Pilih nomor mana saja yang boleh memakainya.">
-            <FormKatalogPintar id={u.id} nomor={nomor.map((n) => ({ id: n.id, label: n.label, wa_id: n.wa_id, nyala: n.katalog_pintar }))} berbayar={!!u.paket_nama} />
+          <Kartu judul="Katalog Pintar" keterangan="Izin fitur katalog per nomor WhatsApp. Pilih nomor mana saja yang boleh memakainya dan berapa lama; lewat masanya, mati otomatis.">
+            <FormKatalogPintar id={u.id} nomor={nomor.map((n) => ({ id: n.id, label: n.label, wa_id: n.wa_id, nyala: n.katalog_pintar, sampai: n.katalog_pintar_sampai }))}
+              berbayar={!!u.paket_nama}
+              kini={kini}
+            />
           </Kartu>
         )}
       </div>

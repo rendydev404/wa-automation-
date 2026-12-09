@@ -3,7 +3,7 @@ import { db, sekarang } from "./db";
 import { akunBerbayar } from "./langganan";
 import { staf } from "./peran";
 import { modeMesin } from "./mode";
-import { nomorById, nomorMilik, setKatalogPintarNomor } from "./numbers";
+import { type Nomor, nomorById, nomorMilik, setKatalogPintarNomor } from "./numbers";
 import {
   BATAS_MATERI,
   type JenisMateri,
@@ -44,6 +44,10 @@ async function akun(userId: number): Promise<{ staf: boolean; layak: boolean }> 
   return r;
 }
 
+/** Izin staf di nomor ini masih berlaku (masa berlakunya belum lewat). Lewat = mati sendiri, tanpa penjadwal. */
+export const izinPintarBerlaku = (n: Pick<Nomor, "katalog_pintar" | "katalog_pintar_sampai">, kini = sekarang()): boolean =>
+  n.katalog_pintar && (n.katalog_pintar_sampai === null || n.katalog_pintar_sampai > kini);
+
 /**
  * Nomor ini boleh memakai Katalog Pintar: pemiliknya staf, atau staf mengizinkan nomor ini (numbers.katalog_pintar)
  * DAN paket akunnya aktif. Izin dibaca dari cache nomor (tanpa query); status akun dipegang 60 dtk.
@@ -53,14 +57,14 @@ export async function katalogPintarNomor(numberId: number): Promise<boolean> {
   const n = await nomorById(numberId);
   if (!n || n.user_id === null) return false;
   const a = await akun(n.user_id);
-  return a.layak && (a.staf || n.katalog_pintar);
+  return a.layak && (a.staf || izinPintarBerlaku(n));
 }
 
 /** Akun ini punya setidaknya satu nomor Katalog Pintar yang aktif (atau staf): untuk Telegram & pengumuman fitur. */
 export async function katalogPintarBoleh(userId: number | null): Promise<boolean> {
   if (userId === null || modeMesin()) return false;
   const a = await akun(userId);
-  return a.layak && (a.staf || (await nomorMilik(userId)).some((n) => n.katalog_pintar));
+  return a.layak && (a.staf || (await nomorMilik(userId)).some((n) => izinPintarBerlaku(n)));
 }
 
 /** Status izin satu nomor untuk tampilan: diizinkan staf, dan apakah sekarang benar-benar aktif (paket berjalan). */
@@ -68,13 +72,16 @@ export async function statusPintar(numberId: number): Promise<{ diizinkan: boole
   const n = modeMesin() ? undefined : await nomorById(numberId);
   if (!n || n.user_id === null) return { diizinkan: false, aktif: false };
   const a = await akun(n.user_id);
-  const diizinkan = a.staf || n.katalog_pintar;
+  const diizinkan = a.staf || izinPintarBerlaku(n);
   return { diizinkan, aktif: diizinkan && a.layak };
 }
 
-/** Staf menyalakan/mematikan izin Katalog Pintar satu nomor. Mengembalikan pemiliknya (null = nomor tidak ada). */
-export async function aturIzinPintar(numberId: number, nyala: boolean): Promise<number | null> {
-  const r = await setKatalogPintarNomor(numberId, nyala);
+/**
+ * Staf menyalakan/mematikan izin Katalog Pintar satu nomor; `hari` = masa berlaku (null = tanpa batas). Mengembalikan
+ * pemiliknya (null = nomor tidak ada).
+ */
+export async function aturIzinPintar(numberId: number, nyala: boolean, hari: number | null = null): Promise<number | null> {
+  const r = await setKatalogPintarNomor(numberId, nyala, nyala && hari ? sekarang() + hari * 86400 : null);
   if (r?.user_id != null) cacheAkun.delete(r.user_id);
   return r ? r.user_id : null;
 }

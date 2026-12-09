@@ -54,7 +54,7 @@ await cek("migrasi membuat 3 paket awal (Starter, Bisnis unggulan, Pro) urut har
 });
 
 await cek("hak akun: admin tanpa batas; tanpa paket = TANPA free trial (0 balasan, bukan masa percobaan); admin masih bisa menyalakan trial (jumlah & 'tiap bulan'); kuota nomor per akun mengalahkan paket", async () => {
-  assert.deepEqual(await L.hakAkun({ id: admin.id, peran: "admin" }), { nomor: null, balasan: null, periodeMulai: L.awalBulanWib(), sampai: null, paket: "Admin", kodePaket: null, bonus: 0, nomorTambahan: 0, percobaan: false, percobaanSampai: null, percobaanBerakhir: false, percobaanBelumMulai: false, percobaanDitolak: false });
+  assert.deepEqual(await L.hakAkun({ id: admin.id, peran: "admin" }), { nomor: null, balasan: null, periodeMulai: L.awalBulanWib(), sampai: null, paket: "Admin", kodePaket: null, bonus: 0, nomorTambahan: 0, nomorTambahanSampai: null, percobaan: false, percobaanSampai: null, percobaanBerakhir: false, percobaanBelumMulai: false, percobaanDitolak: false });
   let h = await L.hakAkun(B);
   const [{ created_at: dibuat }] = await sql`SELECT created_at FROM users WHERE id = ${budi.id}`;
   // Migrasi v30 (jaminan uang kembali) mematikan trial: tidak ada masa percobaan yang bisa "berakhir".
@@ -136,6 +136,15 @@ await cek("berikan paket sama = diperpanjang (masa & kuota bertambah); paket lai
   assert.equal(await L.langgananAktif(budi.id), undefined);
   assert.equal((await L.hakAkun(B)).paket, "Gratis");
   assert.equal((await L.hakAkun(B)).nomor, (await L.kuotaNomorGratis()) + 2, "tambahan tetap ada setelah paket berhenti");
+  // Masa berlaku: tambahan N hari, lewat = mati sendiri (dicek saat dibaca, tanpa penjadwal).
+  await P.setNomorTambahan(devU, budi.id, 3, 7);
+  let hk = await L.hakAkun(B);
+  assert.equal(hk.nomorTambahan, 3);
+  assert.ok(Math.abs(hk.nomorTambahanSampai - (sekarang() + 7 * 86400)) <= 5, "berakhir 7 hari lagi");
+  await assert.rejects(P.setNomorTambahan(devU, budi.id, 1, 0), /1–3.650 hari/);
+  await sql`UPDATE users SET nomor_tambahan_sampai = ${sekarang() - 1} WHERE id = ${budi.id}`;
+  hk = await L.hakAkun(B);
+  assert.deepEqual([hk.nomor, hk.nomorTambahan, hk.nomorTambahanSampai], [await L.kuotaNomorGratis(), 0, null], "lewat masa: kuota kembali tanpa tambahan");
   await P.setNomorTambahan(devU, budi.id, 0);
   assert.equal((await L.hakAkun(B)).nomorTambahan, 0);
 });

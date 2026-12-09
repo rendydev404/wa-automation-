@@ -2,6 +2,7 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import type { PenyediaAkun } from "./ai";
 import { db, sekarang } from "./db";
+import { tanggal } from "./format";
 import { MIN_TUNAI } from "./kpi";
 import { segarkanAiAkun, segarkanKuota, sisaKuotaAi } from "./langganan";
 import { kirimNotif } from "./notifikasi";
@@ -22,6 +23,9 @@ export interface BarisPengguna {
   status: "aktif" | "diblokir";
   alasan_blokir: string | null;
   kuota_nomor: number | null;
+  /** Nomor WhatsApp tambahan dari staf (mentah, termasuk yang masanya sudah lewat) & kapan berakhir (null = tanpa batas). */
+  nomor_tambahan: number;
+  nomor_tambahan_sampai: number | null;
   jumlah_nomor: number;
   login_terakhir: number | null;
   created_at: number;
@@ -239,7 +243,7 @@ export async function hitungPaketPengguna(opsi: { cari?: string; filter?: Filter
 export async function penggunaById(id: number): Promise<BarisPengguna | undefined> {
   const sql = await db();
   const [u] = await sql<BarisPengguna[]>`
-    SELECT u.id, u.email, u.nama, u.peran, u.status, u.alasan_blokir, u.kuota_nomor, u.ai_penyedia, u.katalog_pintar, u.login_terakhir, u.created_at,
+    SELECT u.id, u.email, u.nama, u.peran, u.status, u.alasan_blokir, u.kuota_nomor, u.nomor_tambahan, u.nomor_tambahan_sampai, u.ai_penyedia, u.katalog_pintar, u.login_terakhir, u.created_at,
            u.password_hash NOT LIKE '!%' AS punya_password, u.google_sub IS NOT NULL AS google,
            (SELECT COUNT(*) FROM numbers WHERE user_id = u.id) AS jumlah_nomor, pk.paket_nama, pk.paket_kode, pk.paket_sampai,
            (SELECT COUNT(*)::int FROM transaksi WHERE user_id = u.id AND status = 'lunas' AND jumlah >= ${MIN_TUNAI}) AS jumlah_order
@@ -319,27 +323,37 @@ export async function setKuota(admin: User, id: number, kuota: number | null): P
   await catatLog(admin, "ubah kuota", u.email, kuota === null ? "bawaan" : `${kuota} nomor`);
 }
 
+/** Masa berlaku dalam hari yang sah: null = tanpa batas, atau 1–3650 hari. */
+export const hariSah = (hari: number | null): boolean => hari === null || (Number.isInteger(hari) && hari >= 1 && hari <= 3650);
+const teksMasa = (hari: number | null): string => (hari === null ? "tanpa batas" : `${hari} hari`);
+
 /**
  * Staf (admin/developer) mengatur jumlah nomor WhatsApp TAMBAHAN akun ini (0–100), ditambahkan di atas kuota paket /
- * gratis / kuota khusus. Pengguna diberi notifikasi bila tambahannya bertambah.
+ * gratis / kuota khusus, berlaku `hari` hari (null = tanpa batas; lewat = mati sendiri). Pengguna diberi notifikasi
+ * bila tambahannya bertambah atau masanya diperpanjang.
  */
-export async function setNomorTambahan(admin: User, id: number, jumlah: number): Promise<void> {
+export async function setNomorTambahan(admin: User, id: number, jumlah: number, hari: number | null = null): Promise<void> {
   if (!Number.isInteger(jumlah) || jumlah < 0 || jumlah > 100) throw new PenggunaError("Nomor tambahan harus 0–100.");
+  if (!hariSah(hari)) throw new PenggunaError("Masa berlaku harus 1–3.650 hari, atau tanpa batas.");
   const u = await wajib(id);
   if (staf(u.peran)) throw new PenggunaError("Admin & developer sudah bebas menambah nomor.");
   const sql = await db();
-  const [lama] = await sql<{ n: number }[]>`SELECT nomor_tambahan AS n FROM users WHERE id = ${id}`;
-  if ((lama?.n ?? 0) === jumlah) return;
-  await sql`UPDATE users SET nomor_tambahan = ${jumlah} WHERE id = ${id}`;
-  await catatLog(admin, "ubah nomor tambahan", u.email, `${lama?.n ?? 0} → ${jumlah} nomor`);
-  const naik = jumlah - (lama?.n ?? 0);
-  if (naik > 0)
+  const kini = sekarang();
+  const sampai = jumlah > 0 && hari !== null ? kini + hari * 86400 : null;
+  const [lama] = await sql<{ n: number; sampai: number | null }[]>`SELECT nomor_tambahan AS n, nomor_tambahan_sampai AS sampai FROM users WHERE id = ${id}`;
+  // Tambahan yang sudah lewat masanya dihitung 0 (sudah mati sendiri).
+  const nLama = lama && (lama.sampai === null || lama.sampai > kini) ? lama.n : 0;
+  await sql`UPDATE users SET nomor_tambahan = ${jumlah}, nomor_tambahan_sampai = ${sampai} WHERE id = ${id}`;
+  await catatLog(admin, "ubah nomor tambahan", u.email, `${nLama} → ${jumlah} nomor${jumlah > 0 ? ` · ${teksMasa(hari)}` : ""}`);
+  if (jumlah > 0 && (jumlah > nLama || sampai !== (lama?.sampai ?? null))) {
+    const masa = sampai === null ? { id: "", en: "" } : { id: ` Berlaku sampai ${tanggal(sampai)}.`, en: ` Valid until ${tanggal(sampai, "en")}.` };
     await kirimNotif(id, {
       jenis: "bonus",
-      judul: { id: `Kamu dapat ${naik} nomor WhatsApp tambahan`, en: `You got ${naik} extra WhatsApp ${naik === 1 ? "number" : "numbers"}` },
-      isi: { id: "Dari tim ChatGerCep. Sudah bisa langsung menambah nomor di halaman Nomor.", en: "From the ChatGerCep team. You can add the number right away on the Numbers page." },
+      judul: { id: `Kamu dapat ${jumlah} nomor WhatsApp tambahan`, en: `You got ${jumlah} extra WhatsApp ${jumlah === 1 ? "number" : "numbers"}` },
+      isi: { id: `Dari tim ChatGerCep. Sudah bisa langsung menambah nomor di halaman Nomor.${masa.id}`, en: `From the ChatGerCep team. You can add the number right away on the Numbers page.${masa.en}` },
       tautan: "/nomor",
     });
+  }
 }
 
 /** Paksa penyedia AI untuk semua nomor akun ini (null = ikut pengaturan Mesin AI); berlaku di pesan berikutnya. */
@@ -355,14 +369,15 @@ export async function setAiAkun(admin: User, id: number, penyedia: PenyediaAkun 
  * Staf (admin/developer) mengizinkan atau mencabut Katalog Pintar untuk SATU nomor milik akun `id`; berlaku selama
  * paket akun aktif. Nomor milik akun lain ditolak.
  */
-export async function setKatalogPintar(admin: User, id: number, numberId: number, nyala: boolean): Promise<void> {
+export async function setKatalogPintar(admin: User, id: number, numberId: number, nyala: boolean, hari: number | null = null): Promise<void> {
+  if (!hariSah(hari)) throw new PenggunaError("Masa berlaku harus 1–3.650 hari, atau tanpa batas.");
   const u = await wajib(id);
   const { nomorById } = await import("./numbers");
   const n = await nomorById(numberId);
   if (!n || n.user_id !== id) throw new PenggunaError("Nomor tidak ditemukan di akun ini.");
   const { aturIzinPintar } = await import("./katalog-pintar");
-  await aturIzinPintar(numberId, nyala);
-  await catatLog(admin, nyala ? "izinkan Katalog Pintar" : "cabut Katalog Pintar", u.email, `${n.label}${n.wa_id ? ` (+${n.wa_id})` : ""}`);
+  await aturIzinPintar(numberId, nyala, hari);
+  await catatLog(admin, nyala ? "izinkan Katalog Pintar" : "cabut Katalog Pintar", u.email, `${n.label}${n.wa_id ? ` (+${n.wa_id})` : ""}${nyala ? ` · ${teksMasa(hari)}` : ""}`);
 }
 
 /** Hanya admin yang memanggil ini (requireAdminUtama di aksinya). Menurunkan admin dijaga: bukan diri sendiri & bukan admin aktif terakhir. */

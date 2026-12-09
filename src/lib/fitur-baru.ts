@@ -2,7 +2,7 @@ import "server-only";
 import { db, sekarang } from "./db";
 import { FITUR_BARU, type FiturBaru, KUNCI_LIHAT, jalurFiturBaru } from "./fitur-baru-def";
 import { nomorMilik } from "./numbers";
-import { katalogPintarBoleh } from "./katalog-pintar";
+import { izinPintarBerlaku, katalogPintarBoleh } from "./katalog-pintar";
 
 /**
  * Pengumuman fitur baru yang ditampilkan ke pengguna ini sekarang, atau null (lib/fitur-baru-def.ts). Satu query
@@ -23,7 +23,7 @@ export async function pengumumanFiturBaru(userId: number, kini = sekarang()): Pr
     if (f.tujuan === "nomor-qr" && nomorQr) return { f, tujuan: jalurFiturBaru(f, nomorQr.id) };
     if (f.tujuan === "nomor-katalog" && nomor[0]) {
       // Katalog Pintar diizinkan per nomor: arahkan ke nomor yang benar-benar diizinkan.
-      const n = f.syarat === "katalog-pintar" ? (nomor.find((x) => x.katalog_pintar) ?? nomor[0]) : nomor[0];
+      const n = f.syarat === "katalog-pintar" ? (nomor.find((x) => izinPintarBerlaku(x)) ?? nomor[0]) : nomor[0];
       return { f, tujuan: jalurFiturBaru(f, n.id) };
     }
   }
