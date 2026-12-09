@@ -3,7 +3,7 @@
 import { useRef, useState, useTransition } from "react";
 import Link from "@/components/link";
 import { useRouter } from "next/navigation";
-import { ArrowDown, ArrowUp, ImagePlus, Loader2, Lock, Package, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Film, ImagePlus, Loader2, Lock, Package, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { geserProdukAction, hapusProdukAction, tersediaProdukAction } from "@/app/actions";
 import { BATAS_KATALOG, type Produk } from "@/lib/katalog-def";
 import { useBahasa } from "./bahasa";
@@ -19,6 +19,8 @@ const urlFoto = (p: Produk) => `/api/katalog/foto?id=${p.id}&v=${p.diubah}`;
  */
 export function PanelKatalog({ numberId, produk, boleh, pintar = false }: { numberId: number; produk: Produk[]; boleh: boolean; pintar?: boolean }) {
   const [edit, setEdit] = useState<Produk | "baru" | null>(null);
+  /** Produk yang baru ditambahkan: form "Materi jawaban"-nya langsung dibuka supaya video/PDF bisa diunggah. */
+  const [bukaMateri, setBukaMateri] = useState<number | null>(null);
   const [cari, setCari] = useState("");
   const q = cari.trim().toLowerCase();
   const tampil = q ? produk.filter((p) => `${p.nama} ${p.deskripsi}`.toLowerCase().includes(q)) : produk;
@@ -88,7 +90,15 @@ export function PanelKatalog({ numberId, produk, boleh, pintar = false }: { numb
           </p>
         </div>
         {!edit && (
-          <button type="button" onClick={() => setEdit("baru")} disabled={penuh} className="btn btn-primary">
+          <button
+            type="button"
+            onClick={() => {
+              setBukaMateri(null);
+              setEdit("baru");
+            }}
+            disabled={penuh}
+            className="btn btn-primary"
+          >
             <Plus className="size-4" aria-hidden /> {t("Tambah produk", "Add product")}
           </button>
         )}
@@ -96,7 +106,16 @@ export function PanelKatalog({ numberId, produk, boleh, pintar = false }: { numb
 
       {edit && (
         <div className="mt-4">
-          <FormProduk key={edit === "baru" ? "baru" : edit.id} numberId={numberId} produk={edit === "baru" ? null : edit} selesai={() => setEdit(null)} />
+          <FormProduk
+            key={edit === "baru" ? "baru" : edit.id}
+            numberId={numberId}
+            produk={edit === "baru" ? null : edit}
+            pintar={pintar}
+            selesai={(idBaru) => {
+              if (idBaru && pintar) setBukaMateri(idBaru);
+              setEdit(null);
+            }}
+          />
         </div>
       )}
 
@@ -107,21 +126,23 @@ export function PanelKatalog({ numberId, produk, boleh, pintar = false }: { numb
         </div>
       )}
 
-      {produk.length === 0 && !edit ? (
-        <div className="mt-4 rounded-xl border border-dashed border-line-strong px-4 py-8 text-center">
-          <ImagePlus className="mx-auto size-6 text-faint" aria-hidden />
-          <p className="mt-2 text-[13px] font-semibold">{t("Belum ada produk", "No products yet")}</p>
-          <p className="mt-0.5 text-[12.5px] text-muted">
-            {t(
-              "Tambahkan foto, nama, dan harga. Coba lagi di Uji bot: “kirim katalognya dong”.",
-              "Add a photo, name, and price. Then try it in Test the bot: “can you send me the catalog?”",
-            )}
-          </p>
-        </div>
+      {produk.length === 0 ? (
+        !edit && (
+          <div className="mt-4 rounded-xl border border-dashed border-line-strong px-4 py-8 text-center">
+            <ImagePlus className="mx-auto size-6 text-faint" aria-hidden />
+            <p className="mt-2 text-[13px] font-semibold">{t("Belum ada produk", "No products yet")}</p>
+            <p className="mt-0.5 text-[12.5px] text-muted">
+              {t(
+                "Tambahkan foto, nama, dan harga. Coba lagi di Uji bot: “kirim katalognya dong”.",
+                "Add a photo, name, and price. Then try it in Test the bot: “can you send me the catalog?”",
+              )}
+            </p>
+          </div>
+        )
       ) : (
         <ul data-analitik-privat className="mt-4 divide-y divide-line rounded-xl border border-line">
           {tampil.map((p) => (
-            <BarisProduk key={p.id} numberId={numberId} p={p} pertama={p.id === produk[0]?.id} terakhir={p.id === produk[produk.length - 1]?.id} bisaGeser={!q} ubah={() => setEdit(p)} pintar={pintar} />
+            <BarisProduk key={p.id} numberId={numberId} p={p} pertama={p.id === produk[0]?.id} terakhir={p.id === produk[produk.length - 1]?.id} bisaGeser={!q} ubah={() => setEdit(p)} pintar={pintar} bukaMateri={bukaMateri === p.id} />
           ))}
           {!tampil.length && <li className="px-4 py-6 text-center text-[13px] text-muted">{t("Tidak ada produk yang cocok.", "No matching products.")}</li>}
         </ul>
@@ -130,7 +151,7 @@ export function PanelKatalog({ numberId, produk, boleh, pintar = false }: { numb
   );
 }
 
-function BarisProduk({ numberId, p, pertama, terakhir, bisaGeser, ubah, pintar }: { numberId: number; p: Produk; pertama: boolean; terakhir: boolean; bisaGeser: boolean; ubah: () => void; pintar: boolean }) {
+function BarisProduk({ numberId, p, pertama, terakhir, bisaGeser, ubah, pintar, bukaMateri }: { numberId: number; p: Produk; pertama: boolean; terakhir: boolean; bisaGeser: boolean; ubah: () => void; pintar: boolean; bukaMateri: boolean }) {
   const router = useRouter();
   const [sedang, mulai] = useTransition();
   const [tanyaHapus, setTanyaHapus] = useState(false);
@@ -190,12 +211,12 @@ function BarisProduk({ numberId, p, pertama, terakhir, bisaGeser, ubah, pintar }
         </span>
       )}
       </div>
-      {pintar && <MateriProduk numberId={numberId} produk={p} />}
+      {pintar && <MateriProduk numberId={numberId} produk={p} bukaAwal={bukaMateri} />}
     </li>
   );
 }
 
-function FormProduk({ numberId, produk, selesai }: { numberId: number; produk: Produk | null; selesai: () => void }) {
+function FormProduk({ numberId, produk, pintar, selesai }: { numberId: number; produk: Produk | null; pintar: boolean; selesai: (idBaru?: number) => void }) {
   const router = useRouter();
   const [nama, setNama] = useState(produk?.nama ?? "");
   const [harga, setHarga] = useState(produk?.harga === null || produk === null ? "" : String(produk.harga));
@@ -224,10 +245,10 @@ function FormProduk({ numberId, produk, selesai }: { numberId: number; produk: P
       else if (hapusFoto) fd.set("hapus_foto", "1");
       try {
         const res = await fetch("/api/katalog", { method: "POST", body: fd });
-        const d = (await res.json().catch(() => ({}))) as { error?: string };
+        const d = (await res.json().catch(() => ({}))) as { error?: string; id?: number };
         if (!res.ok) return setGalat(d.error ?? t(`Gagal menyimpan (HTTP ${res.status}).`, `Couldn't save (HTTP ${res.status}).`));
         router.refresh();
-        selesai();
+        selesai(produk ? undefined : d.id);
       } catch {
         setGalat(t("Koneksi terputus. Coba lagi.", "Connection lost. Please try again."));
       }
@@ -238,7 +259,7 @@ function FormProduk({ numberId, produk, selesai }: { numberId: number; produk: P
     <form onSubmit={simpan} className="animate-masuk rounded-xl border border-accent/40 bg-accent-soft/20 p-4">
       <div className="flex items-center justify-between gap-2">
         <p className="text-[13.5px] font-bold">{produk ? t("Ubah produk", "Edit product") : t("Produk baru", "New product")}</p>
-        <button type="button" onClick={selesai} aria-label={t("Tutup", "Close")} className="grid size-8 place-items-center rounded-lg text-muted hover:bg-subtle">
+        <button type="button" onClick={() => selesai()} aria-label={t("Tutup", "Close")} className="grid size-8 place-items-center rounded-lg text-muted hover:bg-subtle">
           <X className="size-4" aria-hidden />
         </button>
       </div>
@@ -258,6 +279,7 @@ function FormProduk({ numberId, produk, selesai }: { numberId: number; produk: P
               </span>
             )}
           </button>
+          <p className="mt-1 max-w-[132px] text-[11.5px] text-faint">{t("Foto utama · JPG, PNG, WebP", "Main photo · JPG, PNG, WebP")}</p>
           <input
             ref={input}
             type="file"
@@ -334,6 +356,22 @@ function FormProduk({ numberId, produk, selesai }: { numberId: number; produk: P
             <span className="text-[13px] font-semibold">{tersedia ? t("Tersedia", "Available") : t("Habis (tidak ditawarkan AI)", "Sold out (AI won't offer it)")}</span>
             <Saklar aktif={tersedia} onUbah={setTersedia} label={t("Produk tersedia", "Product available")} />
           </div>
+          {pintar && (
+            <p className="flex items-start gap-2 rounded-lg border border-violet-500/25 bg-violet-500/5 px-3 py-2 text-[12.5px] text-muted">
+              <Film className="mt-0.5 size-4 shrink-0 text-violet-500" aria-hidden />
+              <span>
+                {produk
+                  ? t(
+                      "Video, brosur PDF, dan gambar lain diatur di “Materi jawaban” di bawah produk ini.",
+                      "Videos, PDF brochures, and other images are managed under “Answer materials” below this product.",
+                    )
+                  : t(
+                      "Mau tambah video, brosur PDF, atau gambar lain? Simpan produk dulu, lalu form “Materi jawaban” langsung terbuka untuk mengunggahnya.",
+                      "Want to add a video, PDF brochure, or other images? Save the product first, then the “Answer materials” form opens right away to upload them.",
+                    )}
+              </span>
+            </p>
+          )}
         </div>
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -341,7 +379,7 @@ function FormProduk({ numberId, produk, selesai }: { numberId: number; produk: P
           {sedang && <Loader2 className="size-4 animate-spin" aria-hidden />}
           {produk ? t("Simpan perubahan", "Save changes") : t("Tambah ke katalog", "Add to catalog")}
         </button>
-        <button type="button" onClick={selesai} className="btn btn-ghost">
+        <button type="button" onClick={() => selesai()} className="btn btn-ghost">
           {t("Batal", "Cancel")}
         </button>
         {harga && (

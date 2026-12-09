@@ -58,10 +58,15 @@ const SARAN_TOPIK = ["Brosur", "Lokasi", "Skema cicilan", "Video ke lokasi", "De
  * Materi jawaban satu item katalog (Katalog Pintar): brosur, lokasi, skema cicilan, video, dsb. AI mengirimnya saat
  * pelanggan menanyakan topik itu untuk item ini.
  */
-export function MateriProduk({ numberId, produk }: { numberId: number; produk: Produk }) {
+export function MateriProduk({ numberId, produk, bukaAwal = false }: { numberId: number; produk: Produk; bukaAwal?: boolean }) {
   const router = useRouter();
   const daftar = produk.materi ?? [];
-  const [edit, setEdit] = useState<Materi | "baru" | null>(null);
+  // bukaAwal: produk baru saja ditambahkan, form materi langsung terbuka (video/PDF tidak bisa diunggah sebelum produk ada).
+  const [edit, setEdit] = useState<Materi | "baru" | null>(bukaAwal ? "baru" : null);
+  const kotak = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (bukaAwal) kotak.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [bukaAwal]);
   const [sedang, mulai] = useTransition();
   const [tanyaHapus, setTanyaHapus] = useState<number | null>(null);
   const { t } = useBahasa();
@@ -74,7 +79,7 @@ export function MateriProduk({ numberId, produk }: { numberId: number; produk: P
     });
 
   return (
-    <div data-tur="katalog-pintar-materi" className="mt-2 rounded-lg border border-line bg-subtle/40 p-2.5">
+    <div ref={kotak} data-tur="katalog-pintar-materi" className="mt-2 rounded-lg border border-line bg-subtle/40 p-2.5">
       <div className="flex items-center justify-between gap-2">
         <p className="text-[12px] font-semibold text-muted">
           {t("Materi jawaban", "Answer materials")}{" "}
@@ -189,6 +194,11 @@ export function MateriProduk({ numberId, produk }: { numberId: number; produk: P
             </li>
           ))}
         </ul>
+      )}
+      {bukaAwal && edit === "baru" && daftar.length === 0 && (
+        <p className="mt-1 text-[12px] font-semibold text-accent">
+          {t("Produk tersimpan. Tambahkan video, brosur PDF, atau gambar untuk produk ini, atau tutup bila tidak perlu.", "Product saved. Add a video, PDF brochure, or image for this product, or close this if you don't need it.")}
+        </p>
       )}
       {edit && <FormMateri key={edit === "baru" ? "baru" : edit.id} numberId={numberId} produk={produk} materi={edit === "baru" ? null : edit} selesai={() => setEdit(null)} />}
     </div>
