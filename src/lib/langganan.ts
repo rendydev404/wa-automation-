@@ -1024,13 +1024,28 @@ async function notifPaketAktif(orderId: string, sumber: "midtrans" | "admin"): P
   try {
     const { kirimNotif, kirimNotifAdmin } = await import("./notifikasi");
     const sql = await db();
-    const [t] = await sql<{ user_id: number; email: string; nama_paket: string; jumlah: number; sampai: number | null; k_afiliator: number | null; k_nominal: number | null }[]>`
-      SELECT t.user_id, u.email, t.nama_paket, t.jumlah, l.sampai, k.afiliator_id AS k_afiliator, k.nominal AS k_nominal
+    const [t] = await sql<{ user_id: number; email: string; nama_paket: string; jumlah: number; metode: string | null; catatan: string | null; sampai: number | null; k_afiliator: number | null; k_nominal: number | null }[]>`
+      SELECT t.user_id, u.email, t.nama_paket, t.jumlah, t.metode, t.catatan, l.sampai, k.afiliator_id AS k_afiliator, k.nominal AS k_nominal
         FROM transaksi t JOIN users u ON u.id = t.user_id
         LEFT JOIN langganan l ON l.id = t.langganan_id
         LEFT JOIN komisi_afiliasi k ON k.transaksi_id = t.id
        WHERE t.order_id = ${orderId}`;
     if (!t) return;
+    void import("./telegram").then(({ laporPembelian }) =>
+      laporPembelian({
+        jenis: sumber === "midtrans" ? "gateway" : "admin",
+        email: t.email,
+        namaPaket: t.nama_paket,
+        jumlah: t.jumlah,
+        orderId,
+        sampai: t.sampai,
+        rincian: [
+          t.metode ? `Metode: ${METODE_MANUAL[t.metode as MetodeManual] ?? t.metode}` : "",
+          t.catatan ? `Catatan: ${t.catatan.slice(0, 200)}` : "",
+          t.k_nominal ? `Komisi afiliasi: Rp${t.k_nominal.toLocaleString("id-ID")}` : "",
+        ].filter(Boolean),
+      }),
+    );
     const rp = (n: number) => `Rp${n.toLocaleString("id-ID")}`;
     const sampai = t.sampai ? new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", day: "numeric", month: "long", year: "numeric" }).format(new Date(t.sampai * 1000)) : "";
     const sampaiEn = t.sampai ? new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Jakarta", day: "numeric", month: "long", year: "numeric" }).format(new Date(t.sampai * 1000)) : "";

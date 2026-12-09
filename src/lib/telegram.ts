@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
-import { db, sekarang } from "./db";
+import { db, getSetting, sekarang, setSetting } from "./db";
 import { katalogPintarBoleh } from "./katalog-pintar";
 import { MEREK } from "./merek";
 
@@ -102,12 +102,83 @@ interface UpdateTelegram {
   message?: { chat?: { id?: number; type?: string }; from?: { first_name?: string; last_name?: string; username?: string }; text?: string };
 }
 
+// ---------- Laporan pembelian untuk pemilik (satu akun Telegram saja) ----------
+
+/**
+ * Laporan setiap pembelian (paket lunas lewat gateway, paket dicatat admin, klaim voucher) dikirim HANYA ke satu akun
+ * Telegram pemilik: username di TELEGRAM_LAPORAN_USERNAME (bawaan kuncistang7). Bot tidak bisa memulai chat lewat
+ * username, jadi chat_id-nya ditangkap saat akun itu mengirim pesan apa pun ke bot (mis. /start) dan disimpan di
+ * pengaturan. Username Telegram unik, jadi akun lain tidak bisa mengambil alih tujuan laporan.
+ */
+const KUNCI_LAPORAN = "tg_laporan_chat_id";
+const usernameLaporan = (): string => (process.env.TELEGRAM_LAPORAN_USERNAME ?? "kuncistang7").trim().replace(/^@/, "").toLowerCase();
+let chatLaporanMemo: { id: number | null; sampai: number } | null = null;
+
+async function chatLaporan(): Promise<number | null> {
+  if (chatLaporanMemo && chatLaporanMemo.sampai > Date.now()) return chatLaporanMemo.id;
+  const v = Number(await getSetting(KUNCI_LAPORAN));
+  const id = Number.isSafeInteger(v) && v !== 0 ? v : null;
+  chatLaporanMemo = { id, sampai: Date.now() + 5 * 60_000 };
+  return id;
+}
+
+export interface InfoPembelian {
+  jenis: "gateway" | "admin" | "voucher";
+  email: string;
+  namaPaket: string;
+  jumlah: number;
+  orderId: string;
+  sampai: number | null;
+  /** Rincian tambahan (kode voucher, kuota, metode bayar). */
+  rincian?: string[];
+}
+
+/** Kirim laporan pembelian ke Telegram pemilik. Tidak pernah melempar galat (dipanggil sesudah transaksi selesai). */
+export async function laporPembelian(p: InfoPembelian): Promise<void> {
+  try {
+    if (!token()) return;
+    const chatId = await chatLaporan();
+    if (!chatId) return;
+    const rp = (n: number) => `Rp${n.toLocaleString("id-ID")}`;
+    const tgl = (d: number) => new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(d * 1000));
+    const judul = { gateway: "💰 <b>LANGGANAN BARU (lunas)</b>", admin: "🧾 <b>Paket dicatat admin</b>", voucher: "🎟 <b>VOUCHER DIKLAIM</b>" }[p.jenis];
+    const baris = [
+      judul,
+      "",
+      `<b>Akun:</b> ${html(p.email)}`,
+      `<b>Paket:</b> ${html(p.namaPaket)}`,
+      `<b>Nominal:</b> ${p.jumlah > 0 ? rp(p.jumlah) : "Rp0 (gratis/kompensasi)"}`,
+      ...(p.rincian ?? []).map(html),
+      p.sampai ? `<b>Aktif sampai:</b> ${tgl(p.sampai)} WIB` : null,
+      `<b>ID:</b> <code>${html(p.orderId)}</code>`,
+      `<b>Waktu:</b> ${tgl(sekarang())} WIB`,
+      "",
+      `<a href="${html(asal())}/admin/transaksi/${encodeURIComponent(p.orderId)}">Lihat di admin</a>`,
+    ].filter((x): x is string => x !== null);
+    await kirimTelegram(chatId, baris.join("\n"));
+  } catch (e) {
+    console.warn("[telegram] laporan pembelian:", e instanceof Error ? e.message : e);
+  }
+}
+
 /** Pesan dari pengguna ke bot (lewat webhook): /start <kode> menautkan, /stop memutuskan. */
 export async function tanganiUpdate(u: UpdateTelegram): Promise<void> {
   const m = u.message;
   const chatId = m?.chat?.id;
   if (!m || !chatId || m.chat?.type !== "private") return;
   const teks = (m.text ?? "").trim();
+  // Pemilik: tangkap chat_id-nya untuk laporan pembelian (pesan apa pun dari username itu).
+  if (usernameLaporan() && (m.from?.username ?? "").toLowerCase() === usernameLaporan()) {
+    if ((await chatLaporan()) !== chatId) {
+      await setSetting(KUNCI_LAPORAN, String(chatId));
+      chatLaporanMemo = { id: chatId, sampai: Date.now() + 5 * 60_000 };
+      await kirimTelegram(chatId, `✅ <b>Laporan pembelian ${html(MEREK)} aktif</b>\nSetiap langganan lunas dan klaim voucher akan dilaporkan ke chat ini.`);
+      if (/^\/start\s*$/.test(teks) || /^\/laporan\b/.test(teks)) return;
+    } else if (/^\/laporan\b/.test(teks)) {
+      await kirimTelegram(chatId, "Laporan pembelian sudah aktif di chat ini.");
+      return;
+    }
+  }
   const sql = await db();
   const mulai = /^\/start(?:@\w+)?\s+([A-Za-z0-9_-]{8,40})$/.exec(teks);
   if (mulai) {

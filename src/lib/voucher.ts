@@ -396,7 +396,23 @@ async function notifVoucherDiklaim(userId: number, h: HasilKlaimVoucher): Promis
   try {
     const { kirimNotif, kirimNotifAdmin } = await import("./notifikasi");
     const sql = await db();
-    const [u] = await sql<{ email: string }[]>`SELECT email FROM users WHERE id = ${userId}`;
+    const [u] = await sql<{ email: string; jumlah: number | null; catatan: string | null }[]>`
+      SELECT u.email, t.jumlah, t.catatan FROM users u LEFT JOIN transaksi t ON t.order_id = ${h.orderId} WHERE u.id = ${userId}`;
+    void import("./telegram").then(({ laporPembelian }) =>
+      laporPembelian({
+        jenis: "voucher",
+        email: u?.email ?? `akun #${userId}`,
+        namaPaket: h.nama_paket,
+        jumlah: u?.jumlah ?? 0,
+        orderId: h.orderId,
+        sampai: h.sampai,
+        rincian: [
+          `Kode: ${h.kode}`,
+          `+${h.tambahan_balasan.toLocaleString("id-ID")} balasan AI · ${h.durasi_hari} hari${h.diperpanjang ? " (memperpanjang paket aktif)" : ""}`,
+          u?.catatan ?? "",
+        ].filter(Boolean),
+      }),
+    );
     const sampaiId = new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", day: "numeric", month: "long", year: "numeric" }).format(new Date(h.sampai * 1000));
     const sampaiEn = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Jakarta", day: "numeric", month: "long", year: "numeric" }).format(new Date(h.sampai * 1000));
     await kirimNotif(userId, {
