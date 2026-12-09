@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { db, getSetting, sekarang, setSetting } from "./db";
-import { katalogPintarBoleh } from "./katalog-pintar";
+import { katalogPintarNomor } from "./katalog-pintar";
 import { MEREK } from "./merek";
 
 /**
@@ -230,12 +230,12 @@ const LABEL_PERAN = ["👤 Pelanggan", "🤖 AI", "🧑 Admin"];
 
 /**
  * Laporan prospek saat tingkat minat sebuah chat NAIK (bridge.ts). Sekali per chat per tingkat (percakapan.notif_minat,
- * diperbarui atomik), hanya untuk akun Katalog Pintar yang Telegram-nya tersambung dan memilih tingkat ini. Isinya
+ * diperbarui atomik), hanya untuk nomor Katalog Pintar yang Telegram pemiliknya tersambung dan memilih tingkat ini. Isinya
  * dari database (tanpa panggilan AI tambahan): siapa, dari iklan apa, lewat nomor mana, dan potongan chat terakhir.
  */
 export async function laporProspek(d: { userId: number; numberId: number; kunci: string; tingkat: number }): Promise<void> {
   if (d.tingkat < 1 || !telegramSiap()) return;
-  if (!(await katalogPintarBoleh(d.userId))) return;
+  if (!(await katalogPintarNomor(d.numberId))) return;
   const sql = await db();
   const [u] = await sql<{ tg_chat_id: number | null; notif_prospek: number }[]>`SELECT tg_chat_id, notif_prospek FROM users WHERE id = ${d.userId}`;
   if (!u?.tg_chat_id || u.notif_prospek === 0 || (u.notif_prospek === 2 && d.tingkat < 2)) return;

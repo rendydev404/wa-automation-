@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { nomorUntuk } from "@/lib/akses";
 import { catatFitur } from "@/lib/analitik";
 import { BATAS_MATERI } from "@/lib/katalog-def";
-import { MateriError, geserMateri, hapusMateri, katalogPintarBoleh, simpanMateri } from "@/lib/katalog-pintar";
+import { MateriError, geserMateri, hapusMateri, katalogPintarNomor, simpanMateri } from "@/lib/katalog-pintar";
 import { getUser } from "@/lib/session";
 import { teksPermintaan } from "@/lib/bahasa-server";
 import { staf } from "@/lib/peran";
@@ -17,7 +17,7 @@ async function akses(numberId: unknown): Promise<{ user: User; nomorId: number; 
   if (!user) return galat(t("Sesi berakhir. Silakan login kembali.", "Your session has ended. Please sign in again."), 401);
   const nomor = await nomorUntuk(user, numberId);
   if (!nomor) return galat(t("Nomor tidak ditemukan.", "Number not found."), 404);
-  if (!staf(user.peran) && !(await katalogPintarBoleh(nomor.user_id)))
+  if (!staf(user.peran) && !(await katalogPintarNomor(nomor.id)))
     return galat(t("Katalog Pintar belum aktif untuk akun ini. Hubungi CS ChatGerCep untuk mengaktifkannya.", "Smart Catalog isn't active for this account. Contact ChatGerCep support to enable it."), 403);
   return { user, nomorId: nomor.id, t, b };
 }

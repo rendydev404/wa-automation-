@@ -1256,6 +1256,23 @@ const KOLOM_PASTI: readonly { tabel: string; kolom?: string; indeks?: string; sq
       ALTER TABLE percakapan ADD COLUMN IF NOT EXISTS iklan jsonb, ADD COLUMN IF NOT EXISTS notif_minat smallint;
     `,
   },
+  // Katalog Pintar per nomor (2026-12-09): izin pindah dari users.katalog_pintar ke numbers.katalog_pintar. Akun yang
+  // sudah diizinkan tetap jalan: semua nomornya ikut diizinkan sekali saat kolom dibuat. users.katalog_pintar tidak dipakai lagi.
+  {
+    tabel: "numbers",
+    kolom: "katalog_pintar",
+    sql: `
+      ALTER TABLE numbers ADD COLUMN IF NOT EXISTS katalog_pintar boolean NOT NULL DEFAULT false;
+      UPDATE numbers n SET katalog_pintar = true FROM users u WHERE u.id = n.user_id AND u.katalog_pintar;
+    `,
+  },
+  // Nomor tambahan (2026-12-09): staf (admin/developer) memberi tambahan nomor WhatsApp per akun, DITAMBAHKAN ke kuota
+  // paket/gratis (beda dengan kuota_nomor yang menggantikannya). Ikut terus walau paket berganti.
+  {
+    tabel: "users",
+    kolom: "nomor_tambahan",
+    sql: `ALTER TABLE users ADD COLUMN IF NOT EXISTS nomor_tambahan integer NOT NULL DEFAULT 0 CHECK (nomor_tambahan BETWEEN 0 AND 100);`,
+  },
 ];
 
 interface Keadaan {

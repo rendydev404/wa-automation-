@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { nomorUntuk } from "@/lib/akses";
 import { catatFitur } from "@/lib/analitik";
-import { MateriError, katalogPintarBoleh, simpanSapaan } from "@/lib/katalog-pintar";
+import { MateriError, katalogPintarNomor, simpanSapaan } from "@/lib/katalog-pintar";
 import { getUser } from "@/lib/session";
 import { teksPermintaan } from "@/lib/bahasa-server";
 import { staf } from "@/lib/peran";
@@ -14,7 +14,7 @@ export async function POST(req: Request) {
   const isi = (await req.json().catch(() => ({}))) as { number_id?: number; aktif?: boolean; cakupan?: string; teks?: string; pilihan?: boolean; materi?: number[] };
   const nomor = await nomorUntuk(user, isi.number_id);
   if (!nomor) return NextResponse.json({ error: t("Nomor tidak ditemukan.", "Number not found.") }, { status: 404 });
-  if (!staf(user.peran) && !(await katalogPintarBoleh(nomor.user_id)))
+  if (!staf(user.peran) && !(await katalogPintarNomor(nomor.id)))
     return NextResponse.json({ error: t("Katalog Pintar belum aktif untuk akun ini.", "Smart Catalog isn't active for this account.") }, { status: 403 });
   try {
     await simpanSapaan(nomor.id, {

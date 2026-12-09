@@ -14,7 +14,7 @@ import { terlaluSering } from "@/lib/batas";
 import { alasanSpam } from "@/lib/spam";
 import { periksaSpamCepat } from "@/lib/spam-cepat";
 import { type KirimProduk, type Produk, captionMateri, captionProduk, daftarProduk, katalogBoleh, namaBerkasMateri, perluDaftar, pilihUntukKirim, teksKatalog } from "@/lib/katalog";
-import { katalogPintarBoleh } from "@/lib/katalog-pintar";
+import { katalogPintarNomor } from "@/lib/katalog-pintar";
 import { staf } from "@/lib/peran";
 
 /** Nama jenis pesan yang diabaikan AI, untuk tampilan Uji bot versi Inggris. */
@@ -88,7 +88,7 @@ export async function POST(req: Request) {
   // Penyedia sama seperti balasan WhatsApp nomor ini (menurut paket pemilik nomor bila mode "per_paket").
   const [ai, katalog] = await Promise.all([
     aiUntukAkun(nomor.user_id),
-    Promise.all([katalogBoleh(nomor.user_id), katalogPintarBoleh(nomor.user_id)]).then(([ok, pintar]) => (ok || staf(user.peran) ? daftarProduk(nomor.id, { materi: pintar }) : [])),
+    Promise.all([katalogBoleh(nomor.user_id), katalogPintarNomor(nomor.id)]).then(([ok, pintar]) => (ok || staf(user.peran) ? daftarProduk(nomor.id, { materi: pintar }) : [])),
   ]);
   const lengkap = tanpaIngatan(ai.penyedia);
   const semuaRiwayat = Array.isArray(b?.riwayat)

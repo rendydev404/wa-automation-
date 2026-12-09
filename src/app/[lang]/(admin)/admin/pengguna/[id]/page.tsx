@@ -10,7 +10,7 @@ import { nomorMilik } from "@/lib/numbers";
 import { penggunaById } from "@/lib/pengguna";
 import { kuotaBawaan, requireStaf } from "@/lib/session";
 import { infoSesi } from "@/lib/wa";
-import { AksiAkun, FormAiAkun, FormKatalogPintar, FormBonusKuota, FormBlokir, FormKuota, HapusAkun, HentikanLangganan, PutuskanWa } from "../../form-admin";
+import { AksiAkun, FormAiAkun, FormKatalogPintar, FormBonusKuota, FormBlokir, FormKuota, FormNomorTambahan, HapusAkun, HentikanLangganan, PutuskanWa } from "../../form-admin";
 import { BerikanPaket } from "../../berikan-paket";
 import { sekarang } from "@/lib/db";
 import { kursUsd } from "@/lib/kurs";
@@ -95,7 +95,8 @@ async function Isi({ params }: { params: Promise<{ id: string }> }) {
   // Akun admin hanya boleh diubah admin: developer internal tidak melihat tombol yang pasti ditolak server.
   const terkunci = u.peran === "admin" && admin.peran !== "admin";
 
-  const kuotaNomor = staf(u.peran) ? null : (u.kuota_nomor ?? bawaan);
+  // Kuota nyata akun (sama dengan yang dipakai saat menambah nomor): override staf > paket aktif > kuota gratis.
+  const kuotaNomor = hak.nomor;
   const tersambung = nomor.filter((n) => infoSesi(n.sesi).status === "WORKING").length;
   const persenBalasan = hak.balasan ? Math.min(100, Math.round((terpakai / hak.balasan) * 100)) : null;
   const masaPaket = hak.sampai
@@ -114,7 +115,7 @@ async function Isi({ params }: { params: Promise<{ id: string }> }) {
   const kartuPerangkat = (
     <Kartu
       judul="Perangkat WhatsApp"
-      keterangan={`${nomor.length} dari ${kuotaNomor ?? "∞"} kuota · ${tersambung} tersambung`}
+      keterangan={`${nomor.length} dari ${kuotaNomor ?? "∞"} kuota${hak.nomorTambahan ? ` (+${hak.nomorTambahan} tambahan)` : ""} · ${tersambung} tersambung`}
       aksi={!terkunci ? <PutuskanWa id={u.id} jumlah={nomor.filter((n) => n.wa_id).length} /> : undefined}
       rapat
     >
@@ -227,7 +228,10 @@ async function Isi({ params }: { params: Promise<{ id: string }> }) {
                 </div>
               )}
             </Kartu>
-            <Kartu judul="Kuota perangkat" keterangan="Jumlah perangkat WhatsApp maksimal untuk akun ini.">
+            <Kartu judul="Nomor WhatsApp tambahan" keterangan="Tambahan nomor di atas kuota paket, gratis. Bisa diberikan admin & developer; tetap berlaku walau paket berganti.">
+              <FormNomorTambahan id={u.id} tambahan={hak.nomorTambahan} dasar={(hak.nomor ?? 0) - hak.nomorTambahan} dipakai={nomor.length} />
+            </Kartu>
+            <Kartu judul="Kuota perangkat" keterangan="Mengganti kuota dasar dari paket. Nomor tambahan di atas tetap ditambahkan.">
               <FormKuota id={u.id} kuota={u.kuota_nomor} bawaan={bawaan} />
             </Kartu>
           </div>
@@ -245,8 +249,8 @@ async function Isi({ params }: { params: Promise<{ id: string }> }) {
           <FormAiAkun id={u.id} penyedia={u.ai_penyedia} umum={umum} adaKunci={!!kunciAnthropic()} />
         </Kartu>
         {!staf(u.peran) && (
-          <Kartu judul="Katalog Pintar" keterangan="Izin fitur katalog untuk akun ini.">
-            <FormKatalogPintar id={u.id} nyala={!!u.katalog_pintar} berbayar={!!u.paket_nama} />
+          <Kartu judul="Katalog Pintar" keterangan="Izin fitur katalog per nomor WhatsApp. Pilih nomor mana saja yang boleh memakainya.">
+            <FormKatalogPintar id={u.id} nomor={nomor.map((n) => ({ id: n.id, label: n.label, wa_id: n.wa_id, nyala: n.katalog_pintar }))} berbayar={!!u.paket_nama} />
           </Kartu>
         )}
       </div>
@@ -347,7 +351,7 @@ async function Isi({ params }: { params: Promise<{ id: string }> }) {
           sub={hak.bonus > 0 ? `Termasuk bonus +${angka(hak.bonus)}` : persenBalasan === null ? "Tanpa batas" : `${persenBalasan}% terpakai`}
           persen={persenBalasan}
         />
-        <Angka label="Perangkat WA" nilai={`${nomor.length} / ${kuotaNomor ?? "∞"}`} sub={`${tersambung} tersambung`} />
+        <Angka label="Perangkat WA" nilai={`${nomor.length} / ${kuotaNomor ?? "∞"}`} sub={`${tersambung} tersambung${hak.nomorTambahan ? ` · +${hak.nomorTambahan} tambahan` : ""}`} />
         {staf(u.peran) ? (
           <Angka label="Mesin AI" nilai={ai.penyedia === "anthropic" ? "Claude API" : "Hermes"} sub={ai.penyedia === "anthropic" ? atur.model : "Bawaan"} />
         ) : (

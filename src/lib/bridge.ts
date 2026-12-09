@@ -7,7 +7,7 @@ import { uang } from "./format";
 import { MEREK } from "./merek";
 import { adaKnowledge, susunSistem } from "./knowledge";
 import { type KirimProduk, bahanKirim, captionMateri, captionProduk, daftarProduk, katalogBoleh, namaBerkasMateri, perluDaftar, teksKatalog, teksRiwayatMateri, teksSapaan } from "./katalog";
-import { ambilSapaan, catatMateriTerkirim, catatSapaanTerkirim, katalogPintarBoleh } from "./katalog-pintar";
+import { ambilSapaan, catatMateriTerkirim, catatSapaanTerkirim, katalogPintarNomor } from "./katalog-pintar";
 import { laporProspek } from "./telegram";
 import { type Nomor, catatStat, catatTerhubung, nomorBySesi } from "./numbers";
 import { kontakDiabaikan, kontakSaatTerhubung } from "./kontak";
@@ -399,7 +399,7 @@ async function siapkanSapaan(nomor: Nomor, ev: Extract<EventWa, { jenis: "pesan"
   if (nomor.user_id === null) return null;
   const s = await ambilSapaan(nomor.id);
   if (!s.aktif || !s.teks.trim() || (s.cakupan === "iklan" && !ev.iklan)) return null;
-  if (!(await katalogPintarBoleh(nomor.user_id))) return null;
+  if (!(await katalogPintarNomor(nomor.id))) return null;
   const daftar = s.pilihan ? await daftarProduk(nomor.id) : [];
   return { teks: teksSapaan(s, daftar, ev.namaPengirim ?? null), materi: s.materi };
 }
@@ -701,7 +701,7 @@ async function proses(kunci: string): Promise<void> {
         // strike/bisu & pengalaman ML tetap hanya bila penyaring aktif.
         // Begitu juga nomor pengguna yang follow-up-nya aktif (followup-usaha.ts memakai minat & "sudah beli").
         // Katalog Pintar juga selalu dinilai: tingkat minat dipakai laporan prospek ke Telegram (telegram.ts).
-        const pintarP = katalogPintarBoleh(nomor.user_id).catch(() => false);
+        const pintarP = katalogPintarNomor(nomor.id).catch(() => false);
         const [ai, saringSpam, katalog, penilaian, pintar] = await Promise.all([
           aiUntukAkun(nomor.user_id),
           nomor.saring_spam && fiturBoleh("spam") ? st.tulis.then(() => chatDipercaya(kunci)).then((p) => !p, () => false) : false,

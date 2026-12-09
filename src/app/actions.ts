@@ -79,6 +79,7 @@ import {
   resetPassword,
   setAiAkun,
   setKatalogPintar,
+  setNomorTambahan,
   setBlokir,
   setKuota,
   setPeran,
@@ -980,6 +981,24 @@ export async function adminKuotaAction(_lalu: Hasil | null, form: FormData): Pro
   return jalankanAdmin([admin.id, "admin.ubah_kuota"], () => setKuota(admin, id, kuota), `/admin/pengguna/${id}`, "/admin");
 }
 
+/** Nomor WhatsApp tambahan untuk satu akun (staf: admin atau developer), di atas kuota paketnya. */
+export async function adminNomorTambahanAction(_lalu: Hasil | null, form: FormData): Promise<Hasil> {
+  const admin = await requireStaf();
+  const id = idSah(form.get("id"));
+  const jumlah = Number(String(form.get("jumlah") ?? "").trim() || "0");
+  if (!id) return { ok: false, pesan: "Pengguna tidak valid." };
+  if (!Number.isInteger(jumlah) || jumlah < 0 || jumlah > 100) return { ok: false, pesan: "Nomor tambahan harus 0–100." };
+  return jalankanAdmin(
+    [admin.id, "admin.nomor_tambahan"],
+    async () => {
+      await setNomorTambahan(admin, id, jumlah);
+      return jumlah === 0 ? "Nomor tambahan dihapus. Kuota kembali ke kuota paket." : `Tersimpan: ${jumlah} nomor tambahan di atas kuota paket.`;
+    },
+    `/admin/pengguna/${id}`,
+    "/admin/pengguna",
+  );
+}
+
 export async function adminBonusKuotaAction(_lalu: Hasil | null, form: FormData): Promise<Hasil> {
   const admin = await requireStaf();
   const id = idSah(form.get("id"));
@@ -1011,15 +1030,15 @@ export async function adminAiAkunAction(_lalu: Hasil | null, form: FormData): Pr
   }, `/admin/pengguna/${id}`, "/admin/pengguna");
 }
 
-/** Izinkan / cabut Katalog Pintar untuk satu akun (staf: admin atau developer). */
-export async function adminKatalogPintarAction(id: number, nyala: boolean): Promise<Hasil> {
+/** Izinkan / cabut Katalog Pintar untuk satu nomor milik akun `id` (staf: admin atau developer). */
+export async function adminKatalogPintarAction(id: number, numberId: number, nyala: boolean): Promise<Hasil> {
   const admin = await requireStaf();
-  if (!idSah(id)) return { ok: false, pesan: "Pengguna tidak valid." };
+  if (!idSah(id) || !idSah(numberId)) return { ok: false, pesan: "Data tidak valid." };
   return jalankanAdmin(
     [admin.id, "admin.katalog_pintar"],
     async () => {
-      await setKatalogPintar(admin, id, nyala);
-      return nyala ? "Katalog Pintar diizinkan. Aktif selama paket akun ini berjalan." : "Izin Katalog Pintar dicabut. Datanya tetap tersimpan.";
+      await setKatalogPintar(admin, id, numberId, nyala);
+      return nyala ? "Katalog Pintar diizinkan untuk nomor ini. Aktif selama paket akun berjalan." : "Izin Katalog Pintar nomor ini dicabut. Datanya tetap tersimpan.";
     },
     `/admin/pengguna/${id}`,
     "/admin/pengguna",

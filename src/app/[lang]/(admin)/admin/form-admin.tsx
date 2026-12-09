@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
-import { AlertTriangle, Copy, KeyRound, Loader2, LogOut, Trash2, Unplug, X } from "lucide-react";
+import { AlertTriangle, Copy, KeyRound, Loader2, LogOut, Minus, Plus, Trash2, Unplug, X } from "lucide-react";
 import {
   adminBlokirAction,
   adminBuatAkunAction,
@@ -14,6 +14,7 @@ import {
   adminPaketAction,
   adminBonusKuotaAction,
   adminKuotaAction,
+  adminNomorTambahanAction,
   adminKatalogPintarAction,
   adminPengaturanAction,
   adminPeranAction,
@@ -285,6 +286,60 @@ export function FormKuota({ id, kuota, bawaan }: { id: number; kuota: number | n
   );
 }
 
+/**
+ * Nomor WhatsApp tambahan (admin & developer): jumlah di atas kuota dasar akun (paket / gratis / kuota khusus), ikut
+ * terus walau paketnya berganti. Pratinjau menunjukkan kuota akhir sebelum disimpan.
+ */
+export function FormNomorTambahan({ id, tambahan, dasar, dipakai }: { id: number; tambahan: number; dasar: number; dipakai: number }) {
+  const [n, setN] = useState(tambahan);
+  const [hasil, aksi] = useActionState(adminNomorTambahanAction, null);
+  const atur = (v: number) => setN(Math.max(0, Math.min(100, Math.round(v) || 0)));
+  const total = dasar + n;
+  const tombol = "grid size-11 shrink-0 place-items-center rounded-lg border border-line text-muted transition-colors hover:bg-subtle hover:text-fg disabled:opacity-40 sm:size-10";
+  return (
+    <form action={aksi} className="space-y-3">
+      <input type="hidden" name="id" value={id} />
+      <label htmlFor="nomor-tambahan" className="label">
+        Jumlah nomor tambahan
+      </label>
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className={tombol} onClick={() => atur(n - 1)} disabled={n <= 0} aria-label="Kurangi satu nomor">
+          <Minus className="size-4" />
+        </button>
+        <input id="nomor-tambahan" name="jumlah" type="number" inputMode="numeric" min={0} max={100} value={n} onChange={(e) => atur(Number(e.target.value))} className="field w-20 text-center tabular-nums" />
+        <button type="button" className={tombol} onClick={() => atur(n + 1)} disabled={n >= 100} aria-label="Tambah satu nomor">
+          <Plus className="size-4" />
+        </button>
+        <div className="flex gap-1.5 sm:pl-1">
+          {[1, 2, 5].map((x) => (
+            <button key={x} type="button" onClick={() => atur(n + x)} className="min-h-9 rounded-lg border border-line px-2.5 text-[12px] font-semibold tabular-nums text-muted transition-colors hover:bg-subtle hover:text-fg sm:min-h-0 sm:py-1">
+              +{x}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="rounded-lg bg-subtle/60 px-3 py-2.5 text-[12.5px] tabular-nums">
+        <span className="text-muted">Kuota jadi </span>
+        <span className="font-semibold">
+          {dasar} dari paket + {n} tambahan = {total} nomor
+        </span>
+        <span className="block text-[12px] text-muted">
+          Terpakai {dipakai} nomor{total > dipakai ? ` · bisa menambah ${total - dipakai} lagi` : total < dipakai ? " · nomor yang sudah ada tidak dihapus" : " · kuota penuh"}
+        </span>
+      </div>
+      <div className="flex items-center gap-3">
+        <SubmitButton disabled={n === tambahan}>Simpan</SubmitButton>
+        {n !== tambahan && (
+          <button type="button" onClick={() => setN(tambahan)} className="text-[12.5px] font-semibold text-muted hover:text-fg">
+            Batal
+          </button>
+        )}
+      </div>
+      <Pesan ok={!!hasil?.ok}>{hasil?.pesan}</Pesan>
+    </form>
+  );
+}
+
 /** Bonus balasan AI tanpa biaya: pilihan cepat + isian bebas. */
 export function FormBonusKuota({ id }: { id: number }) {
   const [jumlah, setJumlah] = useState("");
@@ -384,34 +439,57 @@ export function FormAiAkun({ id, penyedia, umum, adaKunci }: { id: number; penye
   );
 }
 
-/** Sakelar izin Katalog Pintar per akun (materi brosur/video/PDF, sapaan lead iklan, notifikasi Telegram). */
-export function FormKatalogPintar({ id, nyala, berbayar }: { id: number; nyala: boolean; berbayar: boolean }) {
-  const [aktif, setAktif] = useState(nyala);
+/**
+ * Sakelar izin Katalog Pintar PER NOMOR (materi brosur/video/PDF, sapaan lead iklan, notifikasi Telegram). Staf
+ * (admin/developer) memilih nomor mana saja milik akun ini yang boleh memakainya.
+ */
+export function FormKatalogPintar({ id, nomor, berbayar }: { id: number; nomor: { id: number; label: string; wa_id: string | null; nyala: boolean }[]; berbayar: boolean }) {
+  const [izin, setIzin] = useState<Record<number, boolean>>(() => Object.fromEntries(nomor.map((n) => [n.id, n.nyala])));
+  const [sibuk, setSibuk] = useState<number | null>(null);
   const [hasil, setHasil] = useState<{ ok: boolean; pesan?: string } | null>(null);
-  const [sedang, mulai] = useTransition();
+  const [, mulai] = useTransition();
+  const jumlah = nomor.filter((n) => izin[n.id]).length;
+  if (!nomor.length) return <p className="text-[13px] text-muted">Akun ini belum punya nomor WhatsApp. Izin diberikan per nomor setelah nomornya ditambahkan.</p>;
   return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-[13px]">
-          <span className="font-semibold">{aktif ? "Diizinkan" : "Tidak diizinkan"}</span>
-          <span className="block text-[12px] text-muted">Brosur/video/PDF per produk, sapaan pertama lead iklan, dan notifikasi prospek ke Telegram.</span>
+    <div className="space-y-3">
+      <p className="text-[12px] text-muted">
+        Brosur/video/PDF per produk, sapaan pertama lead iklan, dan notifikasi prospek ke Telegram.{" "}
+        <span className="font-semibold text-fg tabular-nums">
+          {jumlah} dari {nomor.length} nomor diizinkan.
         </span>
-        <Saklar
-          aktif={aktif}
-          disabled={sedang}
-          label="Izinkan Katalog Pintar"
-          analitik="Admin: saklar Katalog Pintar"
-          onUbah={(v) =>
-            mulai(async () => {
-              setAktif(v);
-              const r = await adminKatalogPintarAction(id, v);
-              setHasil(r);
-              if (!r.ok) setAktif(!v);
-            })
-          }
-        />
-      </div>
-      {aktif && !berbayar && <p className="text-[12px] text-warning">Akun ini belum punya paket aktif: fitur baru berjalan setelah paketnya aktif.</p>}
+      </p>
+      <ul className="divide-y divide-line rounded-xl border border-line">
+        {nomor.map((n) => {
+          const aktif = !!izin[n.id];
+          return (
+            <li key={n.id} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+              <span className="min-w-0 text-[13px]">
+                <span className="block truncate font-semibold">{n.label}</span>
+                <span className="block truncate text-[12px] text-muted">
+                  {n.wa_id ? `+${n.wa_id}` : "Belum tersambung"} · {aktif ? "Diizinkan" : "Tidak diizinkan"}
+                </span>
+              </span>
+              <Saklar
+                aktif={aktif}
+                disabled={sibuk === n.id}
+                label={`Izinkan Katalog Pintar untuk ${n.label}`}
+                analitik="Admin: saklar Katalog Pintar nomor"
+                onUbah={(v) =>
+                  mulai(async () => {
+                    setSibuk(n.id);
+                    setIzin((x) => ({ ...x, [n.id]: v }));
+                    const r = await adminKatalogPintarAction(id, n.id, v);
+                    setHasil(r);
+                    if (!r.ok) setIzin((x) => ({ ...x, [n.id]: !v }));
+                    setSibuk(null);
+                  })
+                }
+              />
+            </li>
+          );
+        })}
+      </ul>
+      {jumlah > 0 && !berbayar && <p className="text-[12px] text-warning">Akun ini belum punya paket aktif: fitur baru berjalan setelah paketnya aktif.</p>}
       <Pesan ok={!!hasil?.ok}>{hasil?.pesan}</Pesan>
     </div>
   );

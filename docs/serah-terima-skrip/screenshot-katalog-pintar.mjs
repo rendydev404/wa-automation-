@@ -69,9 +69,9 @@ for (const x of ["dashboard", "nomor", "admin"]) await P.tandaiTurSelesai(admin.
 const griya = await P.buatAkun({ email: "griya@contoh.test", nama: "Griya Aster Properti", password: PASS });
 for (const x of ["dashboard", "nomor"]) await P.tandaiTurSelesai(griya.id, x);
 await paket(griya.id);
-await sql`UPDATE users SET katalog_pintar = true, created_at = ${t - 60 * 86400} WHERE id = ${griya.id}`;
+await sql`UPDATE users SET created_at = ${t - 60 * 86400} WHERE id = ${griya.id}`;
 const nomor = await tambahNomor("Marketing Griya Aster", griya.id);
-await sql`UPDATE numbers SET wa_id = '6281277778888', bot_aktif = true, created_at = ${t - 40 * 86400} WHERE id = ${nomor.id}`;
+await sql`UPDATE numbers SET wa_id = '6281277778888', bot_aktif = true, katalog_pintar = true, created_at = ${t - 40 * 86400} WHERE id = ${nomor.id}`;
 await tambahDokumen({ numberId: nomor.id, judul: "Usaha", sumber: "teks", teks: "Griya Aster Properti, developer perumahan di Cibitung & Bekasi. Kantor pemasaran buka 09.00-17.00. KPR bank BTN, BRI, Mandiri." });
 const p1 = await KAT.simpanProduk(nomor.id, { nama: "Grand Aster Permata", harga: 450_000_000, deskripsi: "Tipe 36/72 & 45/90, 2 lantai, SHM", tersedia: true, foto: readFileSync(path.join(media, "lokasi.jpg")) });
 const p2 = await KAT.simpanProduk(nomor.id, { nama: "Mega Aster 2", harga: 385_000_000, deskripsi: "Tipe 30/60, cluster baru dekat stasiun", tersedia: true });
@@ -285,13 +285,13 @@ try {
     await foto(`11-akun-belum-diizinkan-terkunci-${akhiran}`, { pilih: kartu("Katalog Pintar") });
     // 10. Admin › Pengguna: sakelar izin Katalog Pintar.
     await masuk("admin@contoh.test");
-    await buka(`/admin/pengguna/${biasa.id}`);
+    await buka(`/admin/pengguna/${biasa.id}#pengaturan`);
     await tungguTeks("Katalog Pintar");
     await foto(`12-admin-izin-katalog-pintar-mati-${akhiran}`, { pilih: kartu("Katalog Pintar") });
     await evaluasi(`${kartu("Katalog Pintar")}.querySelector("[role=switch]").click()`);
     await tungguTeks("Katalog Pintar diizinkan");
     await foto(`13-admin-izin-katalog-pintar-diizinkan-${akhiran}`, { pilih: kartu("Katalog Pintar") });
-    await s`UPDATE users SET katalog_pintar = false WHERE id = ${biasa.id}`;
+    await s`UPDATE numbers SET katalog_pintar = false WHERE user_id = ${biasa.id}`;
   }
 } finally {
   chrome.kill();

@@ -48,6 +48,7 @@ export async function KartuLangganan({ tautan = false }: { tautan?: boolean }) {
               {nomor.length}
               <span className="text-base text-muted"> / {hak.nomor === null ? "∞" : hak.nomor}</span>
             </p>
+            {hak.nomorTambahan > 0 && <p className="text-[12px] text-muted tabular-nums">{t(`termasuk ${hak.nomorTambahan} nomor tambahan`, `includes ${hak.nomorTambahan} extra`)}</p>}
           </div>
           {tautan && (
             <Link href="/langganan" className="btn btn-primary self-start">
@@ -110,6 +111,7 @@ export async function KartuLangganan({ tautan = false }: { tautan?: boolean }) {
             {nomor.length}
             <span className="text-base text-muted"> / {hak.nomor === null ? "∞" : hak.nomor}</span>
           </p>
+          {hak.nomorTambahan > 0 && <p className="text-[12px] text-muted tabular-nums">{t(`termasuk ${hak.nomorTambahan} nomor tambahan`, `includes ${hak.nomorTambahan} extra`)}</p>}
         </div>
         {tautan && hak.paket !== "Admin" && (
           // Akun gratis yang AI-nya berhenti: ke halaman hasil trial + pilihan paket (/trial-habis), bukan langsung ke tagihan.

@@ -107,7 +107,7 @@ async function Isi({ params }: { params: Promise<{ id: string }> }) {
     admin ? Promise.resolve(true) : katalogBoleh(nomor.user_id),
     statusMl(id),
     nomor.user_id === null ? Promise.resolve(null) : sisaKuotaAi(nomor.user_id),
-    nomor.user_id === null ? Promise.resolve({ diizinkan: false, aktif: false }) : statusPintar(nomor.user_id),
+    nomor.user_id === null ? Promise.resolve({ diizinkan: false, aktif: false }) : statusPintar(nomor.id),
   ]);
   // Katalog Pintar (izin per akun dari staf): materi per produk, sapaan pertama lead, dan Telegram pemilik akun.
   const milikSendiri = nomor.user_id === user.id;

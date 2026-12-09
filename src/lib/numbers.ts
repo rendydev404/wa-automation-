@@ -21,6 +21,7 @@ export interface Nomor {
   saring_prospek: boolean; // chat yang bukan prospek dibisukan; dipelajari ML (lihat prospek.ts)
   abaikan_kontak: boolean; // AI tidak membalas kontak yang tersimpan di HP, kecuali pengecualian (lihat kontak.ts)
   jalur: "baileys" | "resmi"; // jalur WhatsApp: Baileys (QR) atau Cloud API resmi Meta (lihat wa-resmi.ts)
+  katalog_pintar: boolean; // staf mengizinkan Katalog Pintar di nomor ini (berlaku selama paket akun aktif, katalog-pintar.ts)
   created_at: number;
   last_connected_at: number | null;
 }
@@ -53,7 +54,7 @@ async function muat(): Promise<Cache> {
   const sql = await db();
   const semua = await sql<Nomor[]>`
     SELECT n.id, n.user_id, COALESCE(u.status = 'aktif', true) AS pemilik_aktif, n.sesi, n.wa_id, n.label, n.nama_wa, n.bot_aktif, n.instruksi,
-           n.tunggu_detik, n.tunggu_baca_detik, n.jeda_detik, n.belajar, n.saring_spam, n.saring_prospek, n.abaikan_kontak, n.jalur, n.created_at, n.last_connected_at
+           n.tunggu_detik, n.tunggu_baca_detik, n.jeda_detik, n.belajar, n.saring_spam, n.saring_prospek, n.abaikan_kontak, n.jalur, n.katalog_pintar, n.created_at, n.last_connected_at
       FROM numbers n LEFT JOIN users u ON u.id = n.user_id
      ORDER BY n.id`;
   return { semua: [...semua], perId: new Map(semua.map((n) => [n.id, n])), perSesi: new Map(semua.map((n) => [n.sesi, n])) };
@@ -265,6 +266,14 @@ export async function setAbaikanKontak(id: number, aktif: boolean): Promise<void
   const sql = await db();
   await sql`UPDATE numbers SET abaikan_kontak = ${aktif} WHERE id = ${id}`;
   basi();
+}
+
+/** Staf mengizinkan/mencabut Katalog Pintar untuk satu nomor. Mengembalikan pemiliknya (null = nomor tidak ada). */
+export async function setKatalogPintarNomor(id: number, nyala: boolean): Promise<{ user_id: number | null } | null> {
+  const sql = await db();
+  const [r] = await sql<{ user_id: number | null }[]>`UPDATE numbers SET katalog_pintar = ${nyala} WHERE id = ${id} RETURNING user_id`;
+  basi();
+  return r ?? null;
 }
 
 export async function setSaringProspek(id: number, aktif: boolean): Promise<void> {

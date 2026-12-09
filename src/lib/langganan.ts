@@ -191,6 +191,8 @@ export interface HakAkun {
   kodePaket: string | null;
   /** Bonus balasan AI dari admin di periode ini (sudah termasuk dalam `balasan`). */
   bonus: number;
+  /** Nomor WhatsApp tambahan dari staf (sudah termasuk dalam `nomor`). */
+  nomorTambahan: number;
   /** Kuota gratis sekali pakai (free trial): dihitung sejak akun dibuat, habis = harus berlangganan. */
   percobaan: boolean;
   /** Akhir masa free trial (detik epoch); null = bukan free trial atau tanpa batas waktu. */
@@ -212,18 +214,20 @@ const BUKAN_PERCOBAAN = { percobaan: false, percobaanSampai: null, percobaanBera
 export const hakAkunSekali = cache((user: { id: number; peran: string }): Promise<HakAkun> => hakAkun(user));
 
 export async function hakAkun(user: { id: number; peran: string }): Promise<HakAkun> {
-  if (staf(user.peran)) return { nomor: null, balasan: null, periodeMulai: awalBulanWib(), sampai: null, paket: labelPeran(user.peran), kodePaket: null, bonus: 0, ...BUKAN_PERCOBAAN };
+  if (staf(user.peran)) return { nomor: null, balasan: null, periodeMulai: awalBulanWib(), sampai: null, paket: labelPeran(user.peran), kodePaket: null, bonus: 0, nomorTambahan: 0, ...BUKAN_PERCOBAAN };
   // Mesin self-host: tanpa paket/kuota (server & AI milik pemiliknya); batas nomor dari lisensi (src/lib/mesin).
-  if (modeMesin()) return { nomor: null, balasan: null, periodeMulai: awalBulanWib(), sampai: null, paket: "Self-host", kodePaket: null, bonus: 0, ...BUKAN_PERCOBAAN };
+  if (modeMesin()) return { nomor: null, balasan: null, periodeMulai: awalBulanWib(), sampai: null, paket: "Self-host", kodePaket: null, bonus: 0, nomorTambahan: 0, ...BUKAN_PERCOBAAN };
   const sql = await db();
   const [[u], l] = await Promise.all([
-    sql<{ kuota_nomor: number | null; created_at: number; percobaan_mulai: number | null; percobaan_tolak: boolean }[]>`
-      SELECT kuota_nomor, created_at, percobaan_mulai, percobaan_tolak FROM users WHERE id = ${user.id}`,
+    sql<{ kuota_nomor: number | null; nomor_tambahan: number; created_at: number; percobaan_mulai: number | null; percobaan_tolak: boolean }[]>`
+      SELECT kuota_nomor, nomor_tambahan, created_at, percobaan_mulai, percobaan_tolak FROM users WHERE id = ${user.id}`,
     langgananAktif(user.id),
   ]);
+  // Nomor tambahan dari staf selalu ditambahkan di atas kuota dasar (override admin > paket > gratis).
+  const nomorTambahan = u?.nomor_tambahan ?? 0;
   if (l) {
     const bonus = await bonusKuota(user.id, l.mulai);
-    return { nomor: u?.kuota_nomor ?? l.kuota_nomor, balasan: l.kuota_balasan + bonus, periodeMulai: l.mulai, sampai: l.sampai, paket: l.nama_paket, kodePaket: l.kode_paket, bonus, ...BUKAN_PERCOBAAN };
+    return { nomor: (u?.kuota_nomor ?? l.kuota_nomor) + nomorTambahan, balasan: l.kuota_balasan + bonus, periodeMulai: l.mulai, sampai: l.sampai, paket: l.nama_paket, kodePaket: l.kode_paket, bonus, nomorTambahan, ...BUKAN_PERCOBAAN };
   }
   const [nomorGratis, p] = await Promise.all([kuotaNomorGratis(), aturanPercobaan()]);
   // Free trial: semua balasan AI sejak akun dibuat ikut dihitung, jadi akun yang langganannya berakhir tidak
@@ -240,7 +244,8 @@ export async function hakAkun(user: { id: number; peran: string }): Promise<HakA
   const periodeMulai = sekali ? dibuat : awalBulanWib();
   const bonus = await bonusKuota(user.id, periodeMulai);
   return {
-    nomor: u?.kuota_nomor ?? nomorGratis,
+    nomor: (u?.kuota_nomor ?? nomorGratis) + nomorTambahan,
+    nomorTambahan,
     balasan: (ditolak ? 0 : p.balasan) + bonus,
     periodeMulai,
     sampai: null,

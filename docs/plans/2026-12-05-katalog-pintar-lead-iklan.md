@@ -1,11 +1,15 @@
 # Katalog Pintar: materi brosur/video/PDF, sapaan lead iklan, notifikasi prospek Telegram
 
-Diminta 2026-12-05. Untuk **pengguna biasa berbayar** yang diizinkan staf ChatGerCep (admin/developer) per akun. Bukan
+Diminta 2026-12-05. Untuk **pengguna biasa berbayar** yang diizinkan staf ChatGerCep (admin/developer) per nomor (sejak 2026-12-09; awalnya per akun). Bukan
 bagian Developer API. Informasi Usaha tetap wajib diisi pengguna (tanpa itu AI tetap diam seperti sekarang).
 
-## 1. Izin per akun
-- `users.katalog_pintar boolean DEFAULT false`, diubah staf di Admin › Pengguna › [akun] (kartu "Katalog Pintar").
-- Boleh dipakai = staf, ATAU (`katalog_pintar` dan akun berbayar). Izin aktif tapi paket habis = terkunci, data tetap.
+## 1. Izin per nomor (2026-12-09; awalnya per akun)
+- `numbers.katalog_pintar boolean DEFAULT false`, diubah staf (admin/developer) di Admin › Pengguna › [akun] › Pengaturan:
+  kartu "Katalog Pintar" berisi sakelar untuk tiap nomor akun itu. `users.katalog_pintar` lama tidak dipakai lagi; saat
+  kolom baru dibuat, semua nomor akun yang sudah diizinkan ikut diizinkan.
+- Nomor boleh dipakai = pemiliknya staf, ATAU (`numbers.katalog_pintar` dan akun berbayar). Izin aktif tapi paket habis
+  = terkunci, data tetap. Telegram & pengumuman fitur berlaku untuk akun yang punya minimal satu nomor diizinkan;
+  laporan prospek hanya dari nomor yang diizinkan.
 - Tanpa izin: katalog biasa (foto + harga) tetap jalan seperti sekarang.
 
 ## 2. Materi per item katalog (brosur, lokasi, skema cicilan, video ke lokasi, ...)

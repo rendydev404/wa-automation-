@@ -54,7 +54,7 @@ await cek("migrasi membuat 3 paket awal (Starter, Bisnis unggulan, Pro) urut har
 });
 
 await cek("hak akun: admin tanpa batas; tanpa paket = TANPA free trial (0 balasan, bukan masa percobaan); admin masih bisa menyalakan trial (jumlah & 'tiap bulan'); kuota nomor per akun mengalahkan paket", async () => {
-  assert.deepEqual(await L.hakAkun({ id: admin.id, peran: "admin" }), { nomor: null, balasan: null, periodeMulai: L.awalBulanWib(), sampai: null, paket: "Admin", kodePaket: null, bonus: 0, percobaan: false, percobaanSampai: null, percobaanBerakhir: false, percobaanBelumMulai: false, percobaanDitolak: false });
+  assert.deepEqual(await L.hakAkun({ id: admin.id, peran: "admin" }), { nomor: null, balasan: null, periodeMulai: L.awalBulanWib(), sampai: null, paket: "Admin", kodePaket: null, bonus: 0, nomorTambahan: 0, percobaan: false, percobaanSampai: null, percobaanBerakhir: false, percobaanBelumMulai: false, percobaanDitolak: false });
   let h = await L.hakAkun(B);
   const [{ created_at: dibuat }] = await sql`SELECT created_at FROM users WHERE id = ${budi.id}`;
   // Migrasi v30 (jaminan uang kembali) mematikan trial: tidak ada masa percobaan yang bisa "berakhir".
@@ -119,9 +119,25 @@ await cek("berikan paket sama = diperpanjang (masa & kuota bertambah); paket lai
   await sql`UPDATE users SET kuota_nomor = 5 WHERE id = ${budi.id}`; // kuota dari admin per akun mengalahkan paket
   assert.equal((await L.hakAkun(B)).nomor, 5);
   await sql`UPDATE users SET kuota_nomor = NULL WHERE id = ${budi.id}`;
+  // Nomor tambahan dari staf DITAMBAHKAN di atas kuota paket / kuota khusus / gratis, dan ikut terus saat paket berganti.
+  const dev = await P.buatAkun({ email: "dev-tambah@uji.test", nama: "Dev", password: "rahasia-dev-0001" });
+  await sql`UPDATE users SET peran = 'developer' WHERE id = ${dev.id}`;
+  const devU = await P.penggunaById(dev.id);
+  await P.setNomorTambahan(devU, budi.id, 2);
+  assert.deepEqual([(await L.hakAkun(B)).nomor, (await L.hakAkun(B)).nomorTambahan], [5, 2], "3 dari paket + 2 tambahan");
+  await sql`UPDATE users SET kuota_nomor = 4 WHERE id = ${budi.id}`;
+  assert.equal((await L.hakAkun(B)).nomor, 6, "kuota khusus 4 + 2 tambahan");
+  await sql`UPDATE users SET kuota_nomor = NULL WHERE id = ${budi.id}`;
+  await assert.rejects(P.setNomorTambahan(devU, budi.id, 101), /0–100/);
+  await assert.rejects(P.setNomorTambahan(devU, admin.id, 1), /bebas menambah/);
+  const [notif] = await sql`SELECT judul FROM notifikasi WHERE user_id = ${budi.id} ORDER BY id DESC LIMIT 1`;
+  assert.match(JSON.stringify(notif?.judul ?? ""), /2 nomor WhatsApp tambahan/, "pengguna diberi tahu");
   await L.hentikanLangganan(budi.id);
   assert.equal(await L.langgananAktif(budi.id), undefined);
   assert.equal((await L.hakAkun(B)).paket, "Gratis");
+  assert.equal((await L.hakAkun(B)).nomor, (await L.kuotaNomorGratis()) + 2, "tambahan tetap ada setelah paket berhenti");
+  await P.setNomorTambahan(devU, budi.id, 0);
+  assert.equal((await L.hakAkun(B)).nomorTambahan, 0);
 });
 
 await cek("free trial: kuota percobaan dihitung sejak akun dibuat (tidak terisi lagi tiap bulan); langganan berakhir = tetap habis; admin menaikkan kuota = AI jalan lagi", async () => {

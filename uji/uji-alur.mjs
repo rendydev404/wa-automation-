@@ -1677,12 +1677,20 @@ bagian("D8. Katalog Pintar: materi, sapaan lead iklan, laporan Telegram");
     hermes.jawab = null;
   });
 
-  await cek("akun bukan staf tanpa izin: materi & sapaan tidak dipakai; diizinkan + paket aktif baru berlaku", async () => {
+  await cek("akun bukan staf tanpa izin: materi & sapaan tidak dipakai; izin PER NOMOR + paket aktif baru berlaku", async () => {
     await sql`UPDATE users SET peran = 'user' WHERE id = ${uid}`;
-    await KP.aturIzinPintar(uid, false);
+    assert.equal(await KP.aturIzinPintar(A.id, false), uid, "mengembalikan pemilik nomor");
     assert.equal(await KP.katalogPintarBoleh(uid), false);
-    await KP.aturIzinPintar(uid, true);
+    assert.equal(await KP.katalogPintarNomor(A.id), false);
+    assert.deepEqual(await KP.statusPintar(A.id), { diizinkan: false, aktif: false });
+    await KP.aturIzinPintar(A.id, true);
+    const [{ katalog_pintar }] = await sql`SELECT katalog_pintar FROM numbers WHERE id = ${A.id}`;
+    assert.equal(katalog_pintar, true, "izin disimpan di nomor, bukan akun");
+    assert.deepEqual(await KP.statusPintar(A.id), { diizinkan: true, aktif: false }, "diizinkan tapi belum berbayar");
+    assert.equal(await KP.katalogPintarNomor(A.id), false, "diizinkan tapi belum berbayar");
     assert.equal(await KP.katalogPintarBoleh(uid), false, "diizinkan tapi belum berbayar");
+    assert.equal(await KP.aturIzinPintar(999999, true), null, "nomor tidak ada");
+    await KP.aturIzinPintar(A.id, false);
   });
 
   // Kembalikan seperti semula untuk uji berikutnya.

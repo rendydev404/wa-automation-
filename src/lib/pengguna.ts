@@ -319,6 +319,29 @@ export async function setKuota(admin: User, id: number, kuota: number | null): P
   await catatLog(admin, "ubah kuota", u.email, kuota === null ? "bawaan" : `${kuota} nomor`);
 }
 
+/**
+ * Staf (admin/developer) mengatur jumlah nomor WhatsApp TAMBAHAN akun ini (0–100), ditambahkan di atas kuota paket /
+ * gratis / kuota khusus. Pengguna diberi notifikasi bila tambahannya bertambah.
+ */
+export async function setNomorTambahan(admin: User, id: number, jumlah: number): Promise<void> {
+  if (!Number.isInteger(jumlah) || jumlah < 0 || jumlah > 100) throw new PenggunaError("Nomor tambahan harus 0–100.");
+  const u = await wajib(id);
+  if (staf(u.peran)) throw new PenggunaError("Admin & developer sudah bebas menambah nomor.");
+  const sql = await db();
+  const [lama] = await sql<{ n: number }[]>`SELECT nomor_tambahan AS n FROM users WHERE id = ${id}`;
+  if ((lama?.n ?? 0) === jumlah) return;
+  await sql`UPDATE users SET nomor_tambahan = ${jumlah} WHERE id = ${id}`;
+  await catatLog(admin, "ubah nomor tambahan", u.email, `${lama?.n ?? 0} → ${jumlah} nomor`);
+  const naik = jumlah - (lama?.n ?? 0);
+  if (naik > 0)
+    await kirimNotif(id, {
+      jenis: "bonus",
+      judul: { id: `Kamu dapat ${naik} nomor WhatsApp tambahan`, en: `You got ${naik} extra WhatsApp ${naik === 1 ? "number" : "numbers"}` },
+      isi: { id: "Dari tim ChatGerCep. Sudah bisa langsung menambah nomor di halaman Nomor.", en: "From the ChatGerCep team. You can add the number right away on the Numbers page." },
+      tautan: "/nomor",
+    });
+}
+
 /** Paksa penyedia AI untuk semua nomor akun ini (null = ikut pengaturan Mesin AI); berlaku di pesan berikutnya. */
 export async function setAiAkun(admin: User, id: number, penyedia: PenyediaAkun | null): Promise<void> {
   const u = await wajib(id);
@@ -328,12 +351,18 @@ export async function setAiAkun(admin: User, id: number, penyedia: PenyediaAkun 
   await catatLog(admin, "ubah mesin AI akun", u.email, penyedia === null ? "ikut pengaturan umum" : penyedia === "anthropic" ? "Claude API" : "Hermes");
 }
 
-/** Staf (admin/developer) mengizinkan atau mencabut Katalog Pintar untuk akun ini; berlaku selama paketnya aktif. */
-export async function setKatalogPintar(admin: User, id: number, nyala: boolean): Promise<void> {
+/**
+ * Staf (admin/developer) mengizinkan atau mencabut Katalog Pintar untuk SATU nomor milik akun `id`; berlaku selama
+ * paket akun aktif. Nomor milik akun lain ditolak.
+ */
+export async function setKatalogPintar(admin: User, id: number, numberId: number, nyala: boolean): Promise<void> {
   const u = await wajib(id);
+  const { nomorById } = await import("./numbers");
+  const n = await nomorById(numberId);
+  if (!n || n.user_id !== id) throw new PenggunaError("Nomor tidak ditemukan di akun ini.");
   const { aturIzinPintar } = await import("./katalog-pintar");
-  await aturIzinPintar(id, nyala);
-  await catatLog(admin, nyala ? "izinkan Katalog Pintar" : "cabut Katalog Pintar", u.email);
+  await aturIzinPintar(numberId, nyala);
+  await catatLog(admin, nyala ? "izinkan Katalog Pintar" : "cabut Katalog Pintar", u.email, `${n.label}${n.wa_id ? ` (+${n.wa_id})` : ""}`);
 }
 
 /** Hanya admin yang memanggil ini (requireAdminUtama di aksinya). Menurunkan admin dijaga: bukan diri sendiri & bukan admin aktif terakhir. */

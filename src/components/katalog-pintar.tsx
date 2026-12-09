@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowDown, ArrowUp, BellRing, FileText, Film, Image as IkonGambar, Loader2, Lock, Megaphone, MessageSquareText, Paperclip, Pencil, Plus, Send, Sparkles, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, BellRing, FileText, Film, Image as IkonGambar, Loader2, Lock, Megaphone, MessageSquareText, Paperclip, Pencil, Plus, Send, Sparkles, Trash2, UserRound, X } from "lucide-react";
 import { BATAS_MATERI, type JenisMateri, MAKS_TEKS_SAPAAN, type Materi, type Produk, type SapaanIklan, teksSapaan } from "@/lib/katalog-def";
 import { useBahasa } from "./bahasa";
 import { Pesan, Saklar } from "./ui";
@@ -394,7 +394,7 @@ function FormMateri({ numberId, produk, materi, selesai }: { numberId: number; p
   );
 }
 
-/** Kartu ajakan untuk akun yang belum diizinkan memakai Katalog Pintar. */
+/** Kartu ajakan untuk nomor yang belum diizinkan memakai Katalog Pintar (izin per nomor). */
 export function KatalogPintarTerkunci() {
   const { t } = useBahasa();
   return (
@@ -422,7 +422,7 @@ export function KatalogPintarTerkunci() {
         </li>
       </ul>
       <p className="mt-3 text-[12.5px] text-muted">
-        {t("Hubungi CS ChatGerCep untuk mengaktifkan Katalog Pintar di akun kamu.", "Contact ChatGerCep support to enable Smart Catalog on your account.")}
+        {t("Hubungi CS ChatGerCep untuk mengaktifkan Katalog Pintar di nomor ini.", "Contact ChatGerCep support to enable Smart Catalog on this number.")}
       </p>
     </section>
   );
@@ -431,10 +431,16 @@ export function KatalogPintarTerkunci() {
 /** Pengaturan sapaan pertama untuk lead (chat baru dari iklan Meta / semua chat baru). */
 export function KartuSapaan({ numberId, awal, produk, terkirim }: { numberId: number; awal: SapaanIklan; produk: Produk[]; terkirim: number }) {
   const router = useRouter();
-  const [s, setS] = useState<SapaanIklan>(awal);
+  const { t } = useBahasa();
+  // Belum pernah diisi: langsung berisi contoh dengan {nama}, supaya jelas nama pelanggan diisi sistem, bukan diketik.
+  const [s, setS] = useState<SapaanIklan>(() =>
+    awal.teks.trim()
+      ? awal
+      : { ...awal, teks: t("Halo {nama}, terima kasih sudah menghubungi kami 🙏\nMau info produk yang mana nih?", "Hi {nama}, thanks for reaching out 🙏\nWhich product would you like to know about?") },
+  );
+  const kolomTeks = useRef<HTMLTextAreaElement>(null);
   const [pesan, setPesan] = useState<{ ok: boolean; teks: string } | null>(null);
   const [sedang, mulai] = useTransition();
-  const { t } = useBahasa();
   const tur = useTurOpsional();
   // Datang dari pengumuman "Fitur baru" (?tur=katalog-pintar): buka tab Katalog, putar panduannya, buang parameternya.
   const turDiminta = useSearchParams().get("tur") === "katalog-pintar";
@@ -461,7 +467,22 @@ export function KartuSapaan({ numberId, awal, produk, terkirim }: { numberId: nu
     setS((l) => ({ ...l, ...x }));
     setPesan(null);
   };
-  const pratinjau = teksSapaan(s, produk, null);
+  // Pratinjau memakai contoh nama, supaya terlihat {nama} benar-benar diganti nama pelanggan.
+  const CONTOH_NAMA = "Budi";
+  const pratinjau = teksSapaan(s, produk, CONTOH_NAMA);
+  const pakaiNama = /\{nama\}/i.test(s.teks);
+  /** Sisipkan {nama} di posisi kursor (atau di akhir sapaan pertama "Halo"). */
+  const sisipNama = () => {
+    const el = kolomTeks.current;
+    const a = el?.selectionStart ?? s.teks.length;
+    const b = el?.selectionEnd ?? a;
+    const teks = (s.teks.slice(0, a) + "{nama}" + s.teks.slice(b)).slice(0, MAKS_TEKS_SAPAAN);
+    ubah({ teks });
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(a + 6, a + 6);
+    });
+  };
   const lampiran = s.materi.map((id) => semuaMateri.find((m) => m.id === id)).filter((m): m is (typeof semuaMateri)[number] => !!m);
 
   const simpan = () =>
@@ -519,9 +540,23 @@ export function KartuSapaan({ numberId, awal, produk, terkirim }: { numberId: nu
           </div>
         </fieldset>
 
-        <label className="block">
-          <span className="label">{t("Teks sapaan", "Greeting text")}</span>
+        <div>
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5">
+            <label htmlFor={`sapaan-teks-${numberId}`} className="label !mb-0">
+              {t("Teks sapaan", "Greeting text")}
+            </label>
+            <button
+              type="button"
+              onClick={sisipNama}
+              title={t("Sisipkan nama pelanggan (diisi otomatis oleh sistem)", "Insert the customer's name (filled in automatically)")}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-accent/40 bg-accent-soft/40 px-2.5 text-[12px] font-semibold text-accent transition-colors hover:bg-accent-soft sm:min-h-0 sm:py-1"
+            >
+              <UserRound className="size-3.5" aria-hidden /> {t("+ Nama pelanggan", "+ Customer name")}
+            </button>
+          </div>
           <textarea
+            id={`sapaan-teks-${numberId}`}
+            ref={kolomTeks}
             value={s.teks}
             onChange={(e) => ubah({ teks: e.target.value })}
             rows={4}
@@ -532,13 +567,20 @@ export function KartuSapaan({ numberId, awal, produk, terkirim }: { numberId: nu
             )}
             className="field"
           />
-          <span className="mt-0.5 flex justify-between text-[11px] text-faint">
-            <span>{t("{nama} = nama profil WhatsApp pelanggan", "{nama} = the customer's WhatsApp profile name")}</span>
-            <span className="tabular-nums">
+          <span className="mt-1 flex justify-between gap-3 text-[11.5px]">
+            <span className={pakaiNama ? "text-accent" : "text-muted"}>
+              {pakaiNama
+                ? t(
+                    "✓ {nama} otomatis diganti nama profil WhatsApp tiap pelanggan. Tidak perlu diisi sendiri; kalau namanya kosong, ditulis \"Kak\".",
+                    "✓ {nama} is replaced automatically with each customer's WhatsApp profile name. No need to fill it in; if there's no name, \"Kak\" is used.",
+                  )
+                : t("Tekan \"+ Nama pelanggan\" supaya sapaan menyebut nama tiap pelanggan secara otomatis.", "Tap \"+ Customer name\" so the greeting greets each customer by name automatically.")}
+            </span>
+            <span className="shrink-0 text-faint tabular-nums">
               {s.teks.length}/{MAKS_TEKS_SAPAAN}
             </span>
           </span>
-        </label>
+        </div>
 
         <label className="flex items-start gap-2">
           <input type="checkbox" checked={s.pilihan} onChange={(e) => ubah({ pilihan: e.target.checked })} className="mt-0.5 size-4 accent-[var(--color-accent)]" />
@@ -587,10 +629,13 @@ export function KartuSapaan({ numberId, awal, produk, terkirim }: { numberId: nu
 
         {(pratinjau || lampiran.length > 0) && (
           <div className="rounded-xl bg-[#e7ddd3] p-3 dark:bg-[#0b141a]">
-            <p className="mb-1.5 text-[11px] font-semibold text-black/50 uppercase dark:text-white/50">{t("Pratinjau di WhatsApp", "WhatsApp preview")}</p>
+            <p className="mb-1.5 text-[11px] font-semibold text-black/50 dark:text-white/50">
+              <span className="uppercase">{t("Pratinjau di WhatsApp", "WhatsApp preview")}</span>
+              {pakaiNama && <span className="font-normal"> · {t(`contoh untuk pelanggan bernama ${CONTOH_NAMA}`, `example for a customer named ${CONTOH_NAMA}`)}</span>}
+            </p>
             {pratinjau && (
               <div className="ml-auto max-w-[85%] rounded-lg rounded-tr-sm bg-[#d9fdd3] px-3 py-2 text-[13px] whitespace-pre-wrap text-black shadow-sm dark:bg-[#005c4b] dark:text-white">
-                {pratinjau.replace(/\{nama\}/gi, "Kak")}
+                {pratinjau}
               </div>
             )}
             {lampiran.map((m) => (

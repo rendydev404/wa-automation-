@@ -476,24 +476,26 @@ await cek("fitur baru: hanya akun lama yang punya nomor QR, sudah lewat tur awal
   assert.equal(await FB.pengumumanFiturBaru(sudahTur.u.id, kini), null, "turnya sudah diputar sendiri");
 });
 
-await cek("fitur baru bersyarat (Katalog Pintar): hanya akun yang diizinkan staf & berbayar, juga akun yang dibuat sesudah rilis; ke tab Katalog", async () => {
+await cek("fitur baru bersyarat (Katalog Pintar): hanya akun yang punya nomor diizinkan staf & berbayar, juga akun yang dibuat sesudah rilis; ke tab Katalog nomor yang diizinkan", async () => {
   const FB = await lib("src/lib/fitur-baru.ts");
   const { FITUR_BARU } = await lib("src/lib/fitur-baru-def.ts");
   const f = FITUR_BARU.find((x) => x.kode === "katalog-pintar");
   const kini = f.rilis + 3600;
   const akun = async (email, izin) => {
     const u = await P.buatAkun({ email, nama: email, password: "rahasia-fb-0001" });
-    await sql`UPDATE users SET created_at = ${f.rilis + 60}, katalog_pintar = ${izin} WHERE id = ${u.id}`;
+    await sql`UPDATE users SET created_at = ${f.rilis + 60} WHERE id = ${u.id}`;
     await sql`INSERT INTO langganan(user_id, nama_paket, mulai, sampai, kuota_nomor, kuota_balasan, sumber) VALUES (${u.id}, 'Bisnis', ${kini - 86400}, ${kini + 30 * 86400}, 3, 4000, 'admin')`;
     await P.tandaiTurSelesai(u.id, "dashboard");
+    const lain = await tambahNomor(`${email}-1`, u.id); // nomor pertama tanpa izin: izin Katalog Pintar per nomor
     const n = await tambahNomor(email, u.id);
+    await sql`UPDATE numbers SET katalog_pintar = ${izin} WHERE id = ${n.id}`;
     globalThis.__waNomor.janji = null;
-    return { u, n };
+    return { u, n, lain };
   };
   const boleh = await akun("fb-pintar@uji.test", true);
   const p = await FB.pengumumanFiturBaru(boleh.u.id, kini);
   assert.equal(p?.f.kode, "katalog-pintar");
-  assert.equal(p.tujuan, `/nomor/${boleh.n.id}?tur=katalog-pintar#katalog`);
+  assert.equal(p.tujuan, `/nomor/${boleh.n.id}?tur=katalog-pintar#katalog`, "ke nomor yang diizinkan, bukan nomor pertama");
   const tidak = await akun("fb-tanpa-izin@uji.test", false);
   assert.notEqual((await FB.pengumumanFiturBaru(tidak.u.id, kini))?.f.kode, "katalog-pintar", "tanpa izin staf tidak diumumkan");
 });
