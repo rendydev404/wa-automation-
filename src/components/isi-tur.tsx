@@ -249,6 +249,34 @@ export const TUR_KATALOG_PINTAR: IsiTur = (t) => [
   },
 ];
 
+/** Panduan sorotan "Salin ke nomor lain" di tab Katalog (salin-katalog.tsx). */
+export const TUR_SALIN_KATALOG: IsiTur = (t) => [
+  {
+    sasaran: "salin-katalog",
+    judul: t("Salin katalog ke nomor lain", "Copy the catalog to another number"),
+    isi: (
+      <p>
+        {t(
+          "Punya beberapa nomor WhatsApp? Tekan tombol ini, pilih nomor tujuan dan produknya, lalu semua produk, foto, dan materi jawaban (brosur, video, PDF) tersalin sekaligus. Tidak perlu unggah ulang satu per satu.",
+          "Have several WhatsApp numbers? Tap this button, choose the target numbers and products, and every product, photo, and answer material (brochures, videos, PDFs) is copied at once. No need to re-upload one by one."
+        )}
+      </p>
+    ),
+  },
+  {
+    sasaran: "salin-katalog-satu",
+    judul: t("Atau salin satu produk saja", "Or copy just one product"),
+    isi: (
+      <p>
+        {t(
+          "Ikon salin di tiap produk menyalin produk itu saja ke nomor lain.",
+          "The copy icon on each product copies only that product to another number."
+        )}
+      </p>
+    ),
+  },
+];
+
 /**
  * Panduan sorotan "Jangan balas kontak yang tersimpan di HP" (panel-kontak.tsx). Langkah yang bagiannya belum tampil
  * (mis. fitur masih mati: belum ada daftar kontak) dilewati otomatis oleh tur.tsx.

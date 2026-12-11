@@ -9,6 +9,7 @@ import { BATAS_KATALOG, type Produk } from "@/lib/katalog-def";
 import { useBahasa } from "./bahasa";
 import { Pesan, Saklar } from "./ui";
 import { MateriProduk, perkecil } from "./katalog-pintar";
+import { SalinKatalog } from "./salin-katalog";
 
 const rp = (n: number) => `Rp${n.toLocaleString("id-ID")}`;
 const urlFoto = (p: Produk) => `/api/katalog/foto?id=${p.id}&v=${p.diubah}`;
@@ -17,7 +18,10 @@ const urlFoto = (p: Produk) => `/api/katalog/foto?id=${p.id}&v=${p.diubah}`;
  * Katalog produk satu nomor (fitur paket berbayar). Produk berisi foto, nama, harga, dan keterangan; AI memakainya
  * sebagai sumber harga dan bisa mengirim daftar katalog atau foto produk ke pelanggan di WhatsApp.
  */
-export function PanelKatalog({ numberId, produk, boleh, pintar = false }: { numberId: number; produk: Produk[]; boleh: boolean; pintar?: boolean }) {
+/**
+ * `nomorLain` = jumlah nomor lain di akun yang sama: tombol "Salin ke nomor lain" hanya tampil bila ada tujuannya.
+ */
+export function PanelKatalog({ numberId, produk, boleh, pintar = false, nomorLain = 0 }: { numberId: number; produk: Produk[]; boleh: boolean; pintar?: boolean; nomorLain?: number }) {
   const [edit, setEdit] = useState<Produk | "baru" | null>(null);
   /** Produk yang baru ditambahkan: form "Materi jawaban"-nya langsung dibuka supaya video/PDF bisa diunggah. */
   const [bukaMateri, setBukaMateri] = useState<number | null>(null);
@@ -90,17 +94,20 @@ export function PanelKatalog({ numberId, produk, boleh, pintar = false }: { numb
           </p>
         </div>
         {!edit && (
-          <button
-            type="button"
-            onClick={() => {
-              setBukaMateri(null);
-              setEdit("baru");
-            }}
-            disabled={penuh}
-            className="btn btn-primary"
-          >
-            <Plus className="size-4" aria-hidden /> {t("Tambah produk", "Add product")}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {nomorLain > 0 && produk.length > 0 && <SalinKatalog numberId={numberId} produk={produk} pintar={pintar} />}
+            <button
+              type="button"
+              onClick={() => {
+                setBukaMateri(null);
+                setEdit("baru");
+              }}
+              disabled={penuh}
+              className="btn btn-primary"
+            >
+              <Plus className="size-4" aria-hidden /> {t("Tambah produk", "Add product")}
+            </button>
+          </div>
         )}
       </div>
 
@@ -142,7 +149,7 @@ export function PanelKatalog({ numberId, produk, boleh, pintar = false }: { numb
       ) : (
         <ul data-analitik-privat className="mt-4 divide-y divide-line rounded-xl border border-line">
           {tampil.map((p) => (
-            <BarisProduk key={p.id} numberId={numberId} p={p} pertama={p.id === produk[0]?.id} terakhir={p.id === produk[produk.length - 1]?.id} bisaGeser={!q} ubah={() => setEdit(p)} pintar={pintar} bukaMateri={bukaMateri === p.id} />
+            <BarisProduk key={p.id} numberId={numberId} p={p} semua={produk} salin={nomorLain > 0} pertama={p.id === produk[0]?.id} terakhir={p.id === produk[produk.length - 1]?.id} bisaGeser={!q} ubah={() => setEdit(p)} pintar={pintar} bukaMateri={bukaMateri === p.id} />
           ))}
           {!tampil.length && <li className="px-4 py-6 text-center text-[13px] text-muted">{t("Tidak ada produk yang cocok.", "No matching products.")}</li>}
         </ul>
@@ -151,7 +158,7 @@ export function PanelKatalog({ numberId, produk, boleh, pintar = false }: { numb
   );
 }
 
-function BarisProduk({ numberId, p, pertama, terakhir, bisaGeser, ubah, pintar, bukaMateri }: { numberId: number; p: Produk; pertama: boolean; terakhir: boolean; bisaGeser: boolean; ubah: () => void; pintar: boolean; bukaMateri: boolean }) {
+function BarisProduk({ numberId, p, semua, salin, pertama, terakhir, bisaGeser, ubah, pintar, bukaMateri }: { numberId: number; p: Produk; semua: Produk[]; salin: boolean; pertama: boolean; terakhir: boolean; bisaGeser: boolean; ubah: () => void; pintar: boolean; bukaMateri: boolean }) {
   const router = useRouter();
   const [sedang, mulai] = useTransition();
   const [tanyaHapus, setTanyaHapus] = useState(false);
@@ -202,6 +209,7 @@ function BarisProduk({ numberId, p, pertama, terakhir, bisaGeser, ubah, pintar, 
               </button>
             </span>
           )}
+          {salin && <SalinKatalog numberId={numberId} produk={semua} pintar={pintar} satu={p} ikon />}
           <button type="button" data-analitik="Katalog: ubah produk" aria-label={t(`Ubah ${p.nama}`, `Edit ${p.nama}`)} onClick={ubah} className="grid size-9 place-items-center rounded-lg text-muted hover:bg-subtle hover:text-fg sm:size-8">
             <Pencil className="size-4" aria-hidden />
           </button>

@@ -29,7 +29,7 @@ import { sekarang } from "@/lib/db";
 import { angka, formatNomor, tanggal } from "@/lib/format";
 import { teksHalaman } from "@/lib/bahasa-halaman";
 import { BATAS_UTUH, daftarDokumen } from "@/lib/knowledge";
-import { type Nomor, statHarian, tanggalWib } from "@/lib/numbers";
+import { type Nomor, nomorMilik, statHarian, tanggalWib } from "@/lib/numbers";
 import { bolehLihatChat, nomorUntuk } from "@/lib/akses";
 import { daftarPelajaran, jumlahPelajaran } from "@/lib/pelajaran";
 import { daftarKontak, ringkasanKontak } from "@/lib/kontak";
@@ -114,6 +114,8 @@ async function Isi({ params }: { params: Promise<{ id: string }> }) {
   const [materi, sapaan, sapaanTerkirim, telegram] = pintar.aktif
     ? await Promise.all([daftarMateri(id), ambilSapaan(id), jumlahSapaanTerkirim(id), milikSendiri ? statusTelegram(user.id) : null])
     : [null, null, 0, null];
+  // Nomor lain di akun yang sama (dari cache nomor, tanpa query): tujuan "Salin ke nomor lain" di tab Katalog.
+  const nomorLain = nomor.user_id === null ? 0 : (await nomorMilik(nomor.user_id)).length - 1;
   const produk = materi ? produkDasar.map((p) => ({ ...p, materi: materi.get(p.id) ?? [] })) : produkDasar;
   const chatPertama = daftarChat.daftar[0] ? await ambilPesanPercakapan(id, daftarChat.daftar[0].id) : null;
   const total = dokumen.reduce((n, d) => n + d.jumlah_karakter, 0);
@@ -337,7 +339,7 @@ async function Isi({ params }: { params: Promise<{ id: string }> }) {
             isi: kunci(
               "katalog",
               <div className="space-y-4">
-                <PanelKatalog numberId={nomor.id} produk={produk} boleh={katalogAktif} pintar={pintar.aktif} />
+                <PanelKatalog numberId={nomor.id} produk={produk} boleh={katalogAktif} pintar={pintar.aktif} nomorLain={nomorLain} />
                 {pintar.aktif && sapaan ? (
                   <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
                     <KartuSapaan numberId={nomor.id} awal={sapaan} produk={produk} terkirim={sapaanTerkirim} />

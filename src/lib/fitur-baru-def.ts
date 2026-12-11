@@ -30,10 +30,23 @@ export interface FiturBaru {
    * Hanya untuk akun yang memenuhi syarat ini (mis. diizinkan staf). Fitur bersyarat juga diumumkan ke akun yang dibuat
    * sesudah rilis, karena aksesnya baru diberikan belakangan.
    */
-  syarat?: "katalog-pintar";
+  syarat?: "katalog-pintar" | "salin-katalog";
 }
 
 export const FITUR_BARU: readonly FiturBaru[] = [
+  {
+    kode: "salin-katalog",
+    rilis: Math.floor(Date.UTC(2026, 11, 10, 17, 0) / 1000), // 11 Des 2026 00.00 WIB
+    berlakuHari: 60,
+    judul: { id: "Baru: salin katalog ke nomor WhatsApp lain", en: "New: copy your catalog to another WhatsApp number" },
+    isi: {
+      id: "Produk, foto, dan materi jawaban (brosur, video, PDF) di satu nomor kini bisa disalin ke nomor lain di akun Anda sekaligus. Pilih nomor tujuan dan produknya, selesai tanpa unggah ulang.",
+      en: "Products, photos, and answer materials (brochures, videos, PDFs) on one number can now be copied to your other numbers at once. Pick the target numbers and products, no re-uploading needed.",
+    },
+    tur: "salin-katalog",
+    tujuan: "nomor-katalog",
+    syarat: "salin-katalog",
+  },
   {
     kode: "katalog-pintar",
     rilis: Math.floor(Date.UTC(2026, 11, 5, 7, 0) / 1000), // 5 Des 2026 14.00 WIB

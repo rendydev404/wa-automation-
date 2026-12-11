@@ -2,6 +2,7 @@ import "server-only";
 import { db, sekarang } from "./db";
 import { FITUR_BARU, type FiturBaru, KUNCI_LIHAT, jalurFiturBaru } from "./fitur-baru-def";
 import { nomorMilik } from "./numbers";
+import { katalogBoleh } from "./katalog";
 import { izinPintarBerlaku, katalogPintarBoleh } from "./katalog-pintar";
 
 /**
@@ -20,6 +21,13 @@ export async function pengumumanFiturBaru(userId: number, kini = sekarang()): Pr
   for (const f of aktif) {
     if ((!f.syarat && Number(u.created_at) >= f.rilis) || u.tur_selesai.includes(KUNCI_LIHAT(f.kode)) || u.tur_selesai.includes(f.tur)) continue;
     if (f.syarat === "katalog-pintar" && !(await katalogPintarBoleh(userId))) continue;
+    if (f.syarat === "salin-katalog") {
+      // Hanya akun berkatalog dengan 2+ nomor; diarahkan ke nomor yang katalognya sudah berisi (tombol salin ada di sana).
+      if (nomor.length < 2 || !(await katalogBoleh(userId))) continue;
+      const [r] = await sql<{ number_id: number }[]>`SELECT number_id FROM produk WHERE number_id IN ${sql(nomor.map((n) => n.id))} LIMIT 1`;
+      if (!r) continue;
+      return { f, tujuan: jalurFiturBaru(f, r.number_id) };
+    }
     if (f.tujuan === "nomor-qr" && nomorQr) return { f, tujuan: jalurFiturBaru(f, nomorQr.id) };
     if (f.tujuan === "nomor-katalog" && nomor[0]) {
       // Katalog Pintar diizinkan per nomor: arahkan ke nomor yang benar-benar diizinkan.

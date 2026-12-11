@@ -1247,7 +1247,7 @@ export async function adminAiAction(_lalu: Hasil | null, form: FormData): Promis
 
 // ---------- Tur panduan ----------
 
-const TUR_SAH = new Set(["dashboard", "nomor", "admin", "kontak", "katalog-pintar"]);
+const TUR_SAH = new Set(["dashboard", "nomor", "admin", "kontak", "katalog-pintar", "salin-katalog"]);
 
 /** Pengumuman fitur baru sudah dilihat (dibuka atau ditutup): tidak ditampilkan lagi di perangkat mana pun. */
 export async function tandaiFiturBaruAction(kode: string): Promise<void> {

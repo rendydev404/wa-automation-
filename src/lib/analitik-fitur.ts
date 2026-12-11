@@ -77,6 +77,7 @@ const DAFTAR_FITUR = {
   "katalog.materi.tambah": "Tambah materi Katalog Pintar (brosur/video/PDF)",
   "katalog.materi.ubah": "Ubah materi Katalog Pintar",
   "katalog.sapaan": "Simpan sapaan pertama lead iklan",
+  "katalog.salin": "Salin katalog ke nomor lain",
 
   // ---------- Histori percakapan & Uji bot ----------
   "percakapan.hapus": "Hapus satu percakapan",
