@@ -25,15 +25,28 @@ export interface FiturBaru {
    * Halaman tujuan. `nomor-qr` = tab Pengaturan nomor pertama yang tersambung lewat scan QR (pengguna tanpa nomor itu
    * dilewati); `nomor-katalog` = tab Katalog nomor pertama.
    */
-  tujuan: "nomor-qr" | "nomor-katalog";
+  tujuan: "nomor-qr" | "nomor-katalog" | "nomor-funnel";
   /**
    * Hanya untuk akun yang memenuhi syarat ini (mis. diizinkan staf). Fitur bersyarat juga diumumkan ke akun yang dibuat
    * sesudah rilis, karena aksesnya baru diberikan belakangan.
    */
-  syarat?: "katalog-pintar" | "salin-katalog";
+  syarat?: "katalog-pintar" | "salin-katalog" | "funnel";
 }
 
 export const FITUR_BARU: readonly FiturBaru[] = [
+  {
+    kode: "funnel",
+    rilis: Math.floor(Date.UTC(2026, 11, 14, 7, 0) / 1000), // 14 Des 2026 14.00 WIB
+    berlakuHari: 120,
+    judul: { id: "Baru: Funnel Lead sudah aktif di nomor Anda", en: "New: Lead Funnel is now active on your number" },
+    isi: {
+      id: "Setiap calon pelanggan kini punya tahap Inquiry → Consultation → Trial → Paid yang dinilai AI otomatis dari chat. Lihat jumlahnya per tahap dan ekspor chat beserta labelnya ke CSV.",
+      en: "Every lead now has an Inquiry → Consultation → Trial → Paid stage set automatically by the AI from the chat. See the count per stage and export chats with their labels to CSV.",
+    },
+    tur: "funnel",
+    tujuan: "nomor-funnel",
+    syarat: "funnel",
+  },
   {
     kode: "salin-katalog",
     rilis: Math.floor(Date.UTC(2026, 11, 10, 17, 0) / 1000), // 11 Des 2026 00.00 WIB
@@ -77,4 +90,4 @@ export const FITUR_BARU: readonly FiturBaru[] = [
 export const KUNCI_LIHAT = (kode: string) => `baru:${kode}`;
 
 /** Jalur halaman tujuan (tanpa awalan bahasa); `?tur=` memutar turnya begitu halaman tampil. */
-export const jalurFiturBaru = (f: FiturBaru, numberId: number) => `/nomor/${numberId}?tur=${encodeURIComponent(f.tur)}#${f.tujuan === "nomor-katalog" ? "katalog" : "pengaturan"}`;
+export const jalurFiturBaru = (f: FiturBaru, numberId: number) => `/nomor/${numberId}?tur=${encodeURIComponent(f.tur)}#${f.tujuan === "nomor-katalog" ? "katalog" : f.tujuan === "nomor-funnel" ? "funnel" : "pengaturan"}`;

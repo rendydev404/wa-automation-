@@ -46,7 +46,7 @@ export function minatEfektif(minat: number | null | undefined, pada: number | nu
 }
 
 const POLA_TAG_RUSAK =
-  /<\s*\|?\s*(\/?)\s*\|?\s*(nilai|minat|penilaian[\s_-]*pesan|abaikan|teruskan|kirim[\s_-]*produk|lewati)\b([^<>|]*?)\s*\|?\s*>/gi;
+  /<\s*\|?\s*(\/?)\s*\|?\s*(nilai|minat|tahap|penilaian[\s_-]*pesan|abaikan|teruskan|kirim[\s_-]*produk|lewati)\b([^<>|]*?)\s*\|?\s*>/gi;
 
 /**
  * Model kadang menulis tag sistem dengan pembatas token khusus (`<|nilai>`, `<nilai|>`, `<|/nilai|>`, `< nilai >`).
@@ -61,7 +61,7 @@ const BLOK_INTERNAL =
 
 /** Tag XML blok sistem pasif (tanpa tag aksi <abaikan>, <kirim_produk>, <lewati> yang diurai terpisah). */
 const POLA_XML_BLOK = new RegExp(
-  String.raw`<\s*\|?\s*\/?\s*\|?\s*(?:${BLOK_INTERNAL}|penilaian|sapaan|katalog_produk|gambar_panduan|foto_pelanggan|koreksi_jawaban)\b[^<>]*>`,
+  String.raw`<\s*\|?\s*\/?\s*\|?\s*(?:${BLOK_INTERNAL}|penilaian|sapaan|tahap_funnel|katalog_produk|gambar_panduan|foto_pelanggan|koreksi_jawaban)\b[^<>]*>`,
   "gi"
 );
 /** Penanda blok sistem yang ditulis model tanpa kurung sudut, mis. "-penilaian pesan-", "--- penilaian pesan ---", "*penilaian pesan*", "[penilaian_pesan]". */
@@ -90,20 +90,23 @@ const POLA_NILAI_LONGGAR =
 const POLA_MINAT_TAG = /<minat(?:\s+[a-z]+\s*=\s*["']?([a-z]+)["']?)?\s*\/?>\s*([a-z]*)\s*(?:<\/minat>)?/gi;
 /** Cadangan: tag minat berpembatas rusak di baris terakhir ("[minat: panas]", "minat=hangat"). */
 const POLA_MINAT_LONGGAR = /[^\S\n]*[^\p{L}\p{N}\n]{0,10}minat[^\p{L}\n]{0,6}(dingin|hangat|panas|beli)[^\p{L}\p{N}\n]*(?:minat[^\p{L}\p{N}\n]*)?$/iu;
+/** Tag tahap funnel (funnel-def.ts aturanFunnel): angka 1-4, hanya diminta di nomor yang Funnel Lead-nya aktif. */
+const POLA_TAHAP = /<tahap(?:\s+[a-z]+\s*=\s*["']?(\d+)["']?)?\s*\/?>\s*(\d*)\s*(?:<\/tahap>)?/gi;
 
 /**
  * Pisahkan tag <nilai> & <minat> (beserta penanda blok seperti "-penilaian pesan-") dari jawaban AI: teks bersih +
  * label (tag terakhir yang dikenal; null bila tidak ada) + tingkat minat (hanya bila labelnya prospek) + `beli: true`
  * bila tag minatnya "beli" (transaksi sudah terjadi; kunci ini hanya ada bila benar).
  */
-export function ambilNilai(jawaban: string): { teks: string; nilai: Label | null; minat: Minat | null; beli?: true } {
+export function ambilNilai(jawaban: string): { teks: string; nilai: Label | null; minat: Minat | null; beli?: true; tahap?: number } {
   let nilai: Label | null = null;
   let minat: Minat | null = null;
   let beli = false;
+  let tahap = 0;
   const asli = jawaban.trim();
   let teks = bakukanTag(jawaban)
     .replace(/<penilaian_pesan\b[^>]*>([\s\S]*?)<\/penilaian_pesan>/gi, (_, isi: string) => {
-      if (/<\/?(?:nilai|minat)\b/i.test(isi)) return `\n${isi}\n`;
+      if (/<\/?(?:nilai|minat|tahap)\b/i.test(isi)) return `\n${isi}\n`;
       const mn = /\b(prospek|netral|selesai|bukan)\b/i.exec(isi);
       const mm = /\b(dingin|hangat|panas|beli)\b/i.exec(isi);
       if (mn) nilai = mn[1].toLowerCase() as Label;
@@ -115,6 +118,13 @@ export function ambilNilai(jawaban: string): { teks: string; nilai: Label | null
       return "";
     })
     .replace(/<\/?penilaian_pesan[^>]*>/gi, "")
+    .replace(/<\/tahap>(?=\s*\d)/gi, "<tahap>") // tag penutup dipakai sebagai pembuka
+    .replace(POLA_TAHAP, (_, attr: string | undefined, isi: string) => {
+      const n = Number(isi || attr);
+      if (Number.isInteger(n) && n >= 1 && n <= 4) tahap = Math.max(tahap, n);
+      return "";
+    })
+    .replace(/<\/?tahap\b[^>]*>/gi, "")
     .replace(/<\/minat>(?=\s*(?:dingin|hangat|panas|beli)\b)/gi, "<minat>")
     .replace(POLA_MINAT_TAG, (_, attr: string | undefined, isi: string) => {
       const m = (isi || attr || "").toLowerCase();
@@ -170,7 +180,8 @@ export function ambilNilai(jawaban: string): { teks: string; nilai: Label | null
   if (teks !== asli) teks = teks.replace(/(?:^|\n)[^\S\n]*[-–—_=]{2,}[^\S\n]*$/g, "").trim();
   if (nilai !== "prospek") return { teks, nilai, minat: null };
   // Sudah beli: tidak dibujuk lagi sebagai lead (follow-up prospek), bahan pengingat order ulang (followup-usaha.ts).
-  return beli ? { teks, nilai, minat, beli: true } : { teks, nilai, minat };
+  // Kunci `beli` & `tahap` hanya ada bila terisi (tahap funnel hanya diminta di nomor yang Funnel Lead-nya aktif).
+  return { teks, nilai, minat, ...(beli ? { beli: true as const } : {}), ...(tahap ? { tahap } : {}) };
 }
 
 /**

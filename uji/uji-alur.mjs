@@ -1714,6 +1714,80 @@ bagian("D8. Katalog Pintar: materi, sapaan lead iklan, laporan Telegram");
   hermes.jawab = null;
 }
 
+bagian("D9. Funnel Lead: tahap dari tag AI lewat alur WhatsApp sungguhan");
+{
+  const F = await lib("src/lib/funnel.ts");
+  let uid;
+  const tahapDb = async (jid) => (await bridge.tulisTuntas(), (await sql`SELECT tahap, otomatis, tahap2_pada, tahap4_pada FROM funnel WHERE kunci = ${kunciChat(A.sesi, jid)}`)[0] ?? null);
+  const balasan = (jid, k0) => sA.terkirim.slice(k0).filter((x) => x.jid === jid);
+
+  await cek("persiapan: nomor A milik akun yang diizinkan Funnel Lead dengan nama tahap sendiri", async () => {
+    [{ id: uid }] = await sql`INSERT INTO users(email, password_hash, peran, created_at) VALUES ('funnel@uji.test', 'x', 'admin', ${kini()}) RETURNING id`;
+    await sql`UPDATE numbers SET user_id = ${uid} WHERE id = ${A.id}`;
+    cacheNomorBasi();
+    assert.equal(await F.funnelNomor(A.id), null, "belum diizinkan = tidak berjalan, walau pemiliknya staf");
+    await F.aturIzinFunnel(A.id, true, 30);
+    await F.simpanNamaTahap(A.id, ["Inquiry", "Konsultasi", "Free trial", "Paid"]);
+    assert.deepEqual(await F.funnelNomor(A.id), ["Inquiry", "Konsultasi", "Free trial", "Paid"]);
+  });
+
+  await cek("AI menilai tahap 2: aturan tahap (nama sendiri) ada di pesan sistem, tag TIDAK terkirim ke pelanggan, tahap tersimpan otomatis", async () => {
+    const P = "555000901@lid";
+    const n0 = hermes.panggilan.length;
+    const k0 = sA.terkirim.length;
+    hermes.jawab = () => "Boleh Kak, anaknya umur berapa dan mau jadwal hari apa?\n<nilai>prospek</nilai><minat>hangat</minat><tahap>2</tahap>";
+    tiba(sA, pesan(P, "halo kak, berapa harga les gitar untuk anak?"));
+    await tunggu(() => hermes.panggilan.length === n0 + 1, 4000, "AI menjawab");
+    assert.match(hermes.panggilan[n0].sistem, /<tahap_funnel>[\s\S]*<tahap>3<\/tahap> = Free trial[\s\S]*<\/tahap_funnel>/);
+    await tunggu(() => balasan(P, k0).length === 1, 4000, "jawaban terkirim");
+    assert.equal(balasan(P, k0)[0].isi.text, "Boleh Kak, anaknya umur berapa dan mau jadwal hari apa?");
+    const r = await tahapDb(P);
+    assert.equal(r?.tahap, 2);
+    assert.equal(r.otomatis, true);
+    assert.ok(r.tahap2_pada > 0);
+  });
+
+  await cek("tahap tidak turun lewat AI; 'sudah beli' (<minat>beli</minat>) = tahap 4 Paid", async () => {
+    const P = "555000901@lid";
+    let n0 = hermes.panggilan.length;
+    hermes.jawab = () => "Siap Kak, ada lagi yang mau ditanyakan?\n<nilai>prospek</nilai><minat>dingin</minat><tahap>1</tahap>";
+    tiba(sA, pesan(P, "oke kak nanti saya kabari jadwalnya"));
+    await tunggu(() => hermes.panggilan.length === n0 + 1, 4000, "AI menjawab");
+    await tidur(300);
+    assert.equal((await tahapDb(P)).tahap, 2, "tidak turun");
+    n0 = hermes.panggilan.length;
+    hermes.jawab = () => "Terima kasih Kak, buktinya sudah kami terima dan akan dicek tim ya 🙏\n<nilai>prospek</nilai><minat>beli</minat>";
+    tiba(sA, pesan(P, "kak saya sudah transfer biaya bulan pertama ya"));
+    await tunggu(() => hermes.panggilan.length === n0 + 1, 4000, "AI menjawab");
+    await tidur(300);
+    const r = await tahapDb(P);
+    assert.equal(r.tahap, 4);
+    assert.ok(r.tahap4_pada > 0);
+    assert.equal((await F.rekapFunnel(A.id)).per[3], 1, "rekap: 1 Paid");
+  });
+
+  await cek("izin dicabut: aturan tahap tidak dikirim ke AI, chat baru tidak masuk funnel, tag nyasar tetap tidak terkirim", async () => {
+    await F.aturIzinFunnel(A.id, false);
+    const P = "555000902@lid";
+    const n0 = hermes.panggilan.length;
+    const k0 = sA.terkirim.length;
+    hermes.jawab = () => "Halo Kak, ada yang bisa dibantu?\n<nilai>prospek</nilai><minat>hangat</minat><tahap>3</tahap>";
+    tiba(sA, pesan(P, "mau tanya harga les gitar kak"));
+    await tunggu(() => hermes.panggilan.length === n0 + 1, 4000, "AI menjawab");
+    assert.doesNotMatch(hermes.panggilan[n0].sistem, /<tahap_funnel>/);
+    await tunggu(() => balasan(P, k0).length === 1, 4000, "jawaban terkirim");
+    assert.equal(balasan(P, k0)[0].isi.text, "Halo Kak, ada yang bisa dibantu?");
+    assert.equal(await tahapDb(P), null);
+    assert.equal((await F.rekapFunnel(A.id)).total, 1, "data lama tetap tersimpan");
+  });
+
+  // Kembalikan seperti semula untuk uji berikutnya.
+  hermes.jawab = null;
+  await sql`DELETE FROM funnel WHERE number_id = ${A.id}`;
+  await sql`UPDATE numbers SET user_id = NULL, funnel = false, funnel_sampai = NULL, funnel_nama = NULL WHERE id = ${A.id}`;
+  cacheNomorBasi();
+}
+
 bagian("E. Batas dan galat");
 
 // Tidak ada batas jumlah balasan per chat dan tidak ada sesi baru karena pelanggan diam lama:

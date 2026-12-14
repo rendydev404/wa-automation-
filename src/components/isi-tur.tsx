@@ -249,6 +249,46 @@ export const TUR_KATALOG_PINTAR: IsiTur = (t) => [
   },
 ];
 
+/** Panduan sorotan Funnel Lead (panel-funnel.tsx). */
+export const TUR_FUNNEL: IsiTur = (t) => [
+  {
+    sasaran: "funnel-tahap",
+    judul: t("1. Jumlah lead per tahap", "1. Leads per stage"),
+    isi: (
+      <p>
+        {t(
+          "AI menilai tahap tiap calon pelanggan dari isi chat: baru masuk, konsultasi, sudah booking trial, sampai sudah bayar. Tahap hanya naik. Ketuk satu tahap untuk melihat kontaknya.",
+          "The AI judges each lead's stage from the chat: just in, consulting, trial booked, all the way to paid. Stages only move up. Tap a stage to see its contacts."
+        )}
+      </p>
+    ),
+  },
+  {
+    sasaran: "funnel-kontak",
+    judul: t("2. Koreksi bila perlu", "2. Correct it if needed"),
+    isi: (
+      <p>
+        {t(
+          "Tahap yang kurang pas bisa Anda ubah langsung dari daftar ini. Label minat (panas/hangat/dingin) tetap terpisah.",
+          "If a stage isn't right, change it straight from this list. Interest labels (hot/warm/cold) stay separate."
+        )}
+      </p>
+    ),
+  },
+  {
+    sasaran: "funnel-ekspor",
+    judul: t("3. Ekspor ke CSV", "3. Export to CSV"),
+    isi: (
+      <p>
+        {t(
+          "Unduh kontak beserta semua labelnya, atau riwayat chat lengkap, untuk dimasukkan ke database atau dashboard sales Anda.",
+          "Download contacts with all their labels, or the full chat history, to load into your own database or sales dashboard."
+        )}
+      </p>
+    ),
+  },
+];
+
 /** Panduan sorotan "Salin ke nomor lain" di tab Katalog (salin-katalog.tsx). */
 export const TUR_SALIN_KATALOG: IsiTur = (t) => [
   {

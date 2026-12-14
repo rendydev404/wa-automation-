@@ -79,6 +79,12 @@ const DAFTAR_FITUR = {
   "katalog.sapaan": "Simpan sapaan pertama lead iklan",
   "katalog.salin": "Salin katalog ke nomor lain",
 
+  // ---------- Funnel Lead ----------
+  "funnel.ubah_tahap": "Koreksi tahap funnel kontak",
+  "funnel.nama_tahap": "Ubah nama tahap funnel",
+  "funnel.ekspor_kontak": "Ekspor kontak & label (CSV)",
+  "funnel.ekspor_pesan": "Ekspor riwayat chat (CSV)",
+
   // ---------- Histori percakapan & Uji bot ----------
   "percakapan.hapus": "Hapus satu percakapan",
   "percakapan.hapus_semua": "Hapus semua histori percakapan",
@@ -121,6 +127,7 @@ const DAFTAR_FITUR = {
   "admin.bonus_kuota": "Beri bonus balasan AI",
   "admin.ai_akun": "Atur mesin AI per akun",
   "admin.katalog_pintar": "Izinkan/cabut Katalog Pintar per nomor",
+  "admin.funnel": "Izinkan/cabut Funnel Lead per nomor",
   "admin.nomor_tambahan": "Beri nomor WhatsApp tambahan",
   "admin.ubah_peran": "Ubah peran pengguna",
   "admin.blokir": "Blokir akun pengguna",
@@ -205,6 +212,7 @@ export const GRUP_FITUR: Record<string, string> = {
   belajar: "Belajar dari balasan manusia",
   knowledge: "Informasi Usaha",
   katalog: "Katalog produk",
+  funnel: "Funnel Lead",
   percakapan: "Histori percakapan",
   uji: "Uji bot",
   tur: "Tur panduan",

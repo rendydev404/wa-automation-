@@ -1128,6 +1128,14 @@ await cek("penyaring prospek: tag penilaian dipisah dari jawaban; penutup, kata 
   assert.deepEqual(P.ambilNilai("Maaf kak\n<nilai>bukan</nilai><minat>panas</minat>"), { teks: "Maaf kak", nilai: "bukan", minat: null }, "minat diabaikan bila bukan prospek");
   assert.deepEqual(P.ambilNilai("Siap kak\n<nilai>prospek</nilai><minat>entah</minat>"), { teks: "Siap kak", nilai: "prospek", minat: null }, "tingkat tak dikenal diabaikan");
   assert.deepEqual(P.ambilNilai("Saya minat panas-panasnya kak\n<nilai>prospek</nilai>"), { teks: "Saya minat panas-panasnya kak", nilai: "prospek", minat: null }, "kata minat di kalimat biasa tidak dipotong");
+  // Tahap Funnel Lead: hanya bersama nilai prospek, angka 1-4, tag selalu dibuang dari teks pelanggan.
+  assert.deepEqual(P.ambilNilai(`${yangMana}\n<nilai>prospek</nilai><minat>hangat</minat><tahap>3</tahap>`), { teks: yangMana, nilai: "prospek", minat: "hangat", tahap: 3 });
+  assert.deepEqual(P.ambilNilai(AI.bakukanTag(`${yangMana}\n<|nilai>prospek<|minat>panas<|tahap>2`)), { teks: yangMana, nilai: "prospek", minat: "panas", tahap: 2 });
+  assert.deepEqual(P.ambilNilai(`${yangMana}\n<tahap>2</tahap><nilai>prospek</nilai>`), { teks: yangMana, nilai: "prospek", minat: null, tahap: 2 });
+  assert.deepEqual(P.ambilNilai(`${yangMana}\n<nilai>prospek</nilai><minat>beli</minat><tahap>4</tahap>`), { teks: yangMana, nilai: "prospek", minat: null, beli: true, tahap: 4 });
+  assert.deepEqual(P.ambilNilai("Maaf kak\n<nilai>bukan</nilai><tahap>3</tahap>"), { teks: "Maaf kak", nilai: "bukan", minat: null }, "tahap diabaikan bila bukan prospek");
+  assert.deepEqual(P.ambilNilai("Siap kak\n<nilai>prospek</nilai><tahap>9</tahap>"), { teks: "Siap kak", nilai: "prospek", minat: null }, "tahap di luar 1-4 diabaikan");
+  assert.equal(P.buangTandaSistem("Jadwal trial Sabtu jam 10 ya Kak.\n<nilai>prospek</nilai><minat>panas</minat><tahap>3</tahap>"), "Jadwal trial Sabtu jam 10 ya Kak.");
   // Luruh: turun satu tingkat per 7 hari diam, tidak di bawah dingin.
   assert.equal(P.minatEfektif(2, 1000, 1000 + 6 * 86400), 2);
   assert.equal(P.minatEfektif(2, 1000, 1000 + 7 * 86400), 1);
@@ -1247,6 +1255,111 @@ await cek("Hermes gagal di penyedia model (HTTP 200 berisi teks galat): dilempar
   } finally {
     globalThis.fetch = asli;
   }
+});
+
+await cek("Funnel Lead: izin per nomor, tahap hanya naik, koreksi manual, rekap & daftar, ekspor CSV, tahan histori terhapus", async () => {
+  const D = await lib("src/lib/funnel-def.ts");
+  const F = await lib("src/lib/funnel.ts");
+  const N = await lib("src/lib/numbers.ts");
+  const { susunSistem } = await lib("src/lib/knowledge.ts");
+  // Bagian murni: nama tahap & aturan prompt.
+  assert.deepEqual(D.namaTahap(null), ["Inquiry", "Consultation", "Trial", "Paid"]);
+  assert.deepEqual(D.namaTahap(["", "Konsultasi"]), ["Inquiry", "Konsultasi", "Trial", "Paid"]);
+  assert.equal(D.rapikanNamaTahap(["Inquiry", " Consultation ", "Trial", "Paid"]), null, "sama dengan bawaan = NULL");
+  assert.deepEqual(D.rapikanNamaTahap(["Masuk", "Konsul<tasi>\nbaru", "", "x".repeat(40)]), ["Masuk", "Konsul tasi baru", "Trial", "x".repeat(24)]);
+  assert.match(D.aturanFunnel(["Masuk", "Konsultasi", "Survei lokasi", "Bayar"]), /<tahap>3<\/tahap> = Survei lokasi: .*jadwal Survei lokasi/);
+  assert.deepEqual(D.sampaiTahap([5, 3, 2, 1]), [11, 6, 3, 1]);
+  assert.equal(D.periodeSah("7"), 7);
+  assert.equal(D.periodeSah("abc"), 30);
+
+  const [pemilik] = await sql`INSERT INTO users(email, nama, password_hash, peran, created_at) VALUES ('funnel@uji', 'Les Gitar', 'x', 'admin', ${sekarang()}) RETURNING id`;
+  const nf = await N.tambahNomor("Les gitar", pemilik.id);
+  // Tanpa izin staf: tidak berjalan walau pemiliknya staf (fitur custom, harus dipilih).
+  assert.equal(await F.funnelNomor(nf.id), null);
+  await F.aturIzinFunnel(nf.id, true, 30);
+  assert.deepEqual(await F.funnelNomor(nf.id), ["Inquiry", "Consultation", "Trial", "Paid"]);
+  assert.deepEqual(await F.simpanNamaTahap(nf.id, ["Inquiry", "Konsultasi", "Trial", "Paid"]), ["Inquiry", "Konsultasi", "Trial", "Paid"]);
+  assert.deepEqual(await F.funnelNomor(nf.id), ["Inquiry", "Konsultasi", "Trial", "Paid"]);
+  // Aturan tahap ikut di pesan sistem hanya bersama penilaian pesan.
+  const s1 = (await susunSistem(nf, "halo", { nilaiPesan: true, funnel: await F.funnelNomor(nf.id) })).sistem;
+  assert.match(s1, /<tahap_funnel>[\s\S]*Konsultasi[\s\S]*<\/tahap_funnel>/);
+  assert.doesNotMatch((await susunSistem(nf, "halo", { funnel: ["a", "b", "c", "d"] })).sistem, /<tahap_funnel>/);
+
+  const k1 = "funnel-kontak-1";
+  const k2 = "funnel-kontak-2";
+  await catatPesan({ numberId: nf.id, kunci: k1, peran: 0, teks: "Halo, mau les gitar untuk anak", telepon: "6281111", nama: "=Bu Rina" });
+  await catatPesan({ numberId: nf.id, kunci: k1, peran: 1, teks: "Boleh Kak, umurnya berapa?\n<nilai>prospek</nilai><minat>hangat</minat><tahap>1</tahap>" });
+  await catatPesan({ numberId: nf.id, kunci: k2, peran: 0, teks: "Info harga", telepon: "6282222", nama: "Andi, \"gitaris\"" });
+  await F.catatTahap(k1, nf.id, 1);
+  await F.catatTahap(k2, nf.id, 1);
+  const [awal1] = await sql`SELECT * FROM funnel WHERE kunci = ${k1}`;
+  assert.equal(awal1.tahap, 1);
+  assert.equal(awal1.telepon, "6281111");
+  assert.equal(awal1.tahap2_pada, null);
+  // Lompat ke 3: tahap 2 ikut terisi; turun lewat AI ditolak tanpa tulis (diubah tetap).
+  await F.catatTahap(k1, nf.id, 3);
+  const [naik] = await sql`SELECT tahap, otomatis, tahap1_pada, tahap2_pada, tahap3_pada, tahap4_pada, diubah FROM funnel WHERE kunci = ${k1}`;
+  assert.equal(naik.tahap, 3);
+  assert.ok(naik.tahap2_pada && naik.tahap3_pada && naik.tahap4_pada === null);
+  assert.equal(naik.tahap1_pada, awal1.tahap1_pada, "waktu masuk tidak berubah");
+  await sql`UPDATE funnel SET diubah = 1 WHERE kunci = ${k1}`;
+  await F.catatTahap(k1, nf.id, 2);
+  assert.deepEqual({ ...(await sql`SELECT tahap, diubah FROM funnel WHERE kunci = ${k1}`)[0] }, { tahap: 3, diubah: 1 });
+  await F.catatTahap(k1, nf.id, 9); // di luar 1-4: diabaikan
+  // Rekap per tahap & daftar (dengan saringan tahap & kursor).
+  assert.deepEqual(await F.rekapFunnel(nf.id, 0), { per: [1, 0, 1, 0], total: 2 });
+  assert.deepEqual(await F.rekapFunnel(nf.id, sekarang() + 10), { per: [0, 0, 0, 0], total: 0 }, "periode sesudah lead masuk = kosong");
+  const semua = await F.daftarFunnel(nf.id);
+  assert.equal(semua.daftar.length, 2);
+  assert.deepEqual((await F.daftarFunnel(nf.id, { tahap: 3 })).daftar.map((x) => x.kunci), [k1]);
+  const h1 = await F.daftarFunnel(nf.id, { batas: 1 });
+  assert.equal(h1.adaLagi, true);
+  const h2 = await F.daftarFunnel(nf.id, { batas: 1, kursor: { t: h1.daftar[0].pada[0], k: h1.daftar[0].kunci } });
+  assert.deepEqual([h1.daftar[0].kunci, h2.daftar[0].kunci].sort(), [k1, k2].sort());
+  assert.equal(h2.adaLagi, false);
+  // Koreksi manual: boleh turun, waktu tahap di atasnya dihapus; nomor lain tidak bisa mengubah.
+  assert.equal(await F.ubahTahap(nf.id, k1, 2), true);
+  const [kor] = await sql`SELECT tahap, otomatis, tahap3_pada FROM funnel WHERE kunci = ${k1}`;
+  assert.deepEqual({ ...kor }, { tahap: 2, otomatis: false, tahap3_pada: null });
+  assert.equal(await F.ubahTahap(n.id, k1, 4), false, "kontak milik nomor lain");
+  assert.equal(await F.ubahTahap(nf.id, k1, 0), false);
+  // AI menaikkan lagi: tanda otomatis kembali.
+  await F.catatTahap(k1, nf.id, 4);
+  assert.deepEqual({ ...(await sql`SELECT tahap, otomatis FROM funnel WHERE kunci = ${k1}`)[0] }, { tahap: 4, otomatis: true });
+
+  // Ekspor CSV: kepala, label, kutip RFC 4180, rumus dinetralkan, tag sistem AI dibuang.
+  const kumpul = async (gen) => {
+    const baris = [];
+    for await (const kel of gen) baris.push(...kel);
+    return baris;
+  };
+  const kontak = await kumpul(F.eksporKontak(nf.id, D.namaTahap(["Inquiry", "Konsultasi", "Trial", "Paid"])));
+  assert.equal(kontak.length, 2);
+  const rina = kontak.find((b) => b.startsWith(k1));
+  assert.match(rina, /^funnel-kontak-1,6281111,'=Bu Rina,4,Paid,otomatis,\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,/);
+  assert.match(kontak.find((b) => b.startsWith(k2)), /,"Andi, ""gitaris""",1,Inquiry,otomatis,/);
+  const pesan = await kumpul(F.eksporPesan(nf.id));
+  assert.equal(pesan.length, 3);
+  assert.ok(pesan.some((b) => b.endsWith(",ai,\"Boleh Kak, umurnya berapa?\"")), pesan.join("\n"));
+  assert.ok(!pesan.some((b) => b.includes("<tahap>")));
+  // Histori chat terhapus (umur 30 hari): jejak funnel tetap ada & tetap terekspor.
+  await sql`DELETE FROM percakapan WHERE kunci = ${k2}`;
+  const sisa = await kumpul(F.eksporKontak(nf.id, D.namaTahap(null)));
+  assert.match(sisa.find((b) => b.startsWith(k2)), /^funnel-kontak-2,6282222,"Andi, ""gitaris""",1,Inquiry,otomatis,/);
+  assert.equal((await F.rekapFunnel(nf.id)).total, 2);
+
+  // Izin kedaluwarsa = berhenti sendiri; dicabut = berhenti, data tetap.
+  await sql`UPDATE numbers SET funnel_sampai = ${sekarang() - 1} WHERE id = ${nf.id}`;
+  N.segarkanNomor();
+  assert.equal(await F.funnelNomor(nf.id), null);
+  assert.deepEqual(await F.statusFunnel(await N.nomorById(nf.id)), { diizinkan: false, aktif: false });
+  await F.aturIzinFunnel(nf.id, false);
+  assert.equal((await N.nomorById(nf.id)).funnel_sampai, null);
+  assert.equal((await F.rekapFunnel(nf.id)).total, 2);
+  // Rencana query rekap: index-only scan di funnel_nomor_idx.
+  await sql`ANALYZE funnel`;
+  const rencana = (await sql`EXPLAIN SELECT tahap, count(*) FROM funnel WHERE number_id = ${nf.id} AND tahap1_pada >= 0 GROUP BY tahap`).map((r) => r["QUERY PLAN"]).join("\n");
+  assert.ok(/funnel_nomor_idx|Seq Scan on funnel/.test(rencana), rencana);
 });
 
 await sql.end({ timeout: 2 });

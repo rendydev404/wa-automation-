@@ -1285,6 +1285,34 @@ const KOLOM_PASTI: readonly { tabel: string; kolom?: string; indeks?: string; sq
     kolom: "nomor_tambahan_sampai",
     sql: `ALTER TABLE users ADD COLUMN IF NOT EXISTS nomor_tambahan_sampai bigint;`,
   },
+  // Funnel Lead (2026-12-14, src/lib/funnel.ts): izin per nomor dari staf (+ masa berlaku), nama 4 tahap per nomor, dan
+  // tahap tiap kontak. Tabel sendiri (bukan kolom percakapan) supaya jejak lead tetap ada walau histori chat-nya terhapus
+  // setelah UMUR_HISTORI_HARI. tahapN_pada = kapan tahap N tercapai (tahap di bawahnya selalu ikut terisi, jadi
+  // "sampai tahap N" = tahapN_pada IS NOT NULL). Satu indeks melayani rekap (rentang tahap1_pada + tahap dari INCLUDE,
+  // index-only scan) dan daftar (urutan masuk terbaru, kursor tahap1_pada + kunci).
+  {
+    tabel: "funnel",
+    kolom: "tahap",
+    sql: `
+      ALTER TABLE numbers ADD COLUMN IF NOT EXISTS funnel boolean NOT NULL DEFAULT false,
+                          ADD COLUMN IF NOT EXISTS funnel_sampai bigint,
+                          ADD COLUMN IF NOT EXISTS funnel_nama text[];
+      CREATE TABLE IF NOT EXISTS funnel (
+        kunci       text PRIMARY KEY,
+        number_id   integer NOT NULL REFERENCES numbers(id) ON DELETE CASCADE,
+        telepon     text,
+        nama        text,
+        tahap       smallint NOT NULL CHECK (tahap BETWEEN 1 AND 4),
+        otomatis    boolean NOT NULL DEFAULT true,
+        tahap1_pada bigint NOT NULL,
+        tahap2_pada bigint,
+        tahap3_pada bigint,
+        tahap4_pada bigint,
+        diubah      bigint NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS funnel_nomor_idx ON funnel (number_id, tahap1_pada DESC, kunci DESC) INCLUDE (tahap);
+    `,
+  },
 ];
 
 interface Keadaan {

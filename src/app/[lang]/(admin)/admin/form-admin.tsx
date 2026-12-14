@@ -16,6 +16,7 @@ import {
   adminKuotaAction,
   adminNomorTambahanAction,
   adminKatalogPintarAction,
+  adminFunnelAction,
   adminPengaturanAction,
   adminPeranAction,
   adminPutuskanWaAction,
@@ -532,17 +533,34 @@ function PilihMasa({ id, nilai, onUbah }: { id: string; nilai: number | null; on
  * Sakelar izin Katalog Pintar PER NOMOR (materi brosur/video/PDF, sapaan lead iklan, notifikasi Telegram). Staf
  * (admin/developer) memilih nomor mana saja milik akun ini yang boleh memakainya, dan berapa lama (lewat = mati sendiri).
  */
-export function FormKatalogPintar({
-  id,
-  nomor,
-  berbayar,
-  kini,
-}: {
+type PropsIzinNomor = {
   id: number;
   nomor: { id: number; label: string; wa_id: string | null; nyala: boolean; sampai: number | null }[];
   berbayar: boolean;
   kini: number;
-}) {
+};
+
+/** Fitur dengan izin per nomor dari staf: teks & aksinya. */
+const IZIN_NOMOR = {
+  pintar: {
+    aksi: adminKatalogPintarAction,
+    ket: "Brosur/video/PDF per produk, sapaan pertama lead iklan, dan notifikasi prospek ke Telegram.",
+    nama: "Katalog Pintar",
+    analitik: "Admin: saklar Katalog Pintar nomor",
+  },
+  funnel: {
+    aksi: adminFunnelAction,
+    ket: "Tahap tiap kontak (Inquiry → Consultation → Trial → Paid) dinilai AI otomatis, rekap per tahap, dan ekspor chat + label ke CSV.",
+    nama: "Funnel Lead",
+    analitik: "Admin: saklar Funnel Lead nomor",
+  },
+} as const;
+
+export const FormKatalogPintar = (p: PropsIzinNomor) => <FormIzinNomor jenis="pintar" {...p} />;
+export const FormFunnel = (p: PropsIzinNomor) => <FormIzinNomor jenis="funnel" {...p} />;
+
+function FormIzinNomor({ jenis, id, nomor, berbayar, kini }: PropsIzinNomor & { jenis: keyof typeof IZIN_NOMOR }) {
+  const f = IZIN_NOMOR[jenis];
   const [izin, setIzin] = useState<Record<number, { nyala: boolean; sampai: number | null }>>(() => Object.fromEntries(nomor.map((n) => [n.id, { nyala: n.nyala, sampai: n.sampai }])));
   const [masa, setMasa] = useState<number | null>(30);
   const [sibuk, setSibuk] = useState<number | null>(null);
@@ -557,7 +575,7 @@ export function FormKatalogPintar({
       setSibuk(n.id);
       const sampai = nyala && masa ? Math.floor(Date.now() / 1000) + masa * 86400 : null;
       setIzin((x) => ({ ...x, [n.id]: { nyala, sampai } }));
-      const r = await adminKatalogPintarAction(id, n.id, nyala, nyala ? masa : null);
+      const r = await f.aksi(id, n.id, nyala, nyala ? masa : null);
       setHasil(r);
       if (!r.ok) setIzin((x) => ({ ...x, [n.id]: lama }));
       setSibuk(null);
@@ -565,12 +583,12 @@ export function FormKatalogPintar({
   return (
     <div className="space-y-3">
       <p className="text-[12px] text-muted">
-        Brosur/video/PDF per produk, sapaan pertama lead iklan, dan notifikasi prospek ke Telegram.{" "}
+        {f.ket}{" "}
         <span className="font-semibold text-fg tabular-nums">
           {jumlah} dari {nomor.length} nomor diizinkan.
         </span>
       </p>
-      <PilihMasa id={`masa-pintar-${id}`} nilai={masa} onUbah={setMasa} />
+      <PilihMasa id={`masa-${jenis}-${id}`} nilai={masa} onUbah={setMasa} />
       <ul className="divide-y divide-line rounded-xl border border-line">
         {nomor.map((n) => {
           const x = izin[n.id];
@@ -596,7 +614,7 @@ export function FormKatalogPintar({
                   </button>
                 )}
               </span>
-              <Saklar aktif={aktif} disabled={sibuk === n.id} label={`Izinkan Katalog Pintar untuk ${n.label}`} analitik="Admin: saklar Katalog Pintar nomor" onUbah={(v) => kirim(n, v)} />
+              <Saklar aktif={aktif} disabled={sibuk === n.id} label={`Izinkan ${f.nama} untuk ${n.label}`} analitik={f.analitik} onUbah={(v) => kirim(n, v)} />
             </li>
           );
         })}

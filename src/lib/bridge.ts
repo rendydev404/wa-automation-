@@ -8,6 +8,7 @@ import { MEREK } from "./merek";
 import { adaKnowledge, susunSistem } from "./knowledge";
 import { type KirimProduk, bahanKirim, captionMateri, captionProduk, daftarProduk, katalogBoleh, namaBerkasMateri, perluDaftar, teksKatalog, teksRiwayatMateri, teksSapaan } from "./katalog";
 import { ambilSapaan, catatMateriTerkirim, catatSapaanTerkirim, katalogPintarNomor } from "./katalog-pintar";
+import { catatTahap, funnelNomor } from "./funnel";
 import { laporProspek } from "./telegram";
 import { type Nomor, catatStat, catatTerhubung, nomorBySesi } from "./numbers";
 import { kontakDiabaikan, kontakSaatTerhubung } from "./kontak";
@@ -701,15 +702,17 @@ async function proses(kunci: string): Promise<void> {
         // strike/bisu & pengalaman ML tetap hanya bila penyaring aktif.
         // Begitu juga nomor pengguna yang follow-up-nya aktif (followup-usaha.ts memakai minat & "sudah beli").
         // Katalog Pintar juga selalu dinilai: tingkat minat dipakai laporan prospek ke Telegram (telegram.ts).
+        // Funnel Lead juga (funnel.ts): tahap ikut dinilai lewat tag <tahap> di jawaban yang sama.
         const pintarP = katalogPintarNomor(nomor.id).catch(() => false);
-        const [ai, saringSpam, katalog, penilaian, pintar] = await Promise.all([
+        const [ai, saringSpam, katalog, penilaian, pintar, funnel] = await Promise.all([
           aiUntukAkun(nomor.user_id),
           nomor.saring_spam && fiturBoleh("spam") ? st.tulis.then(() => chatDipercaya(kunci)).then((p) => !p, () => false) : false,
           Promise.all([katalogBoleh(nomor.user_id), pintarP]).then(([ok, pintar]) => (ok ? daftarProduk(nomor.id, { materi: pintar }) : []), () => []),
           pakaiNilai && pesan.trim() ? nilaiPesan(nomor.id, pesan) : null,
           pintarP,
+          funnelNomor(nomor.id).catch(() => null),
         ]);
-        const mintaNilai = pakaiNilai || pintar || !!st.kaitCs?.nomorCs().ids.has(nomor.id) || !!st.kaitCs?.nomorFollowup?.().has(nomor.id);
+        const mintaNilai = pakaiNilai || pintar || !!funnel || !!st.kaitCs?.nomorCs().ids.has(nomor.id) || !!st.kaitCs?.nomorFollowup?.().has(nomor.id);
         const lengkap = tanpaIngatan(ai.penyedia);
         const riwayat = st.tulis.then(() => riwayatUntukAi(kunci, { sesiBaru: sesi !== sesiLalu, tertunda, lengkap }));
         // Posisi obrolan (awal / sedang berjalan / kembali setelah lama): AI tidak membuka dengan salam di tengah obrolan.
@@ -719,7 +722,7 @@ async function proses(kunci: string): Promise<void> {
         const gagalFoto = pemuatFoto.length - gambar.length;
         const isiPesan = gagalFoto ? `${pesan}\n[${gagalFoto} foto gagal dimuat sehingga tidak bisa kamu lihat; minta pelanggan mengirim ulang bila perlu]` : pesan;
         const posisi = await posisiP;
-        const { sistem } = await susunSistem(nomor, kueri, { catatan, riwayat, adaFoto: gambar.length > 0, riwayatLengkap: lengkap, saringSpam, katalog, nilaiPesan: mintaNilai, posisi });
+        const { sistem } = await susunSistem(nomor, kueri, { catatan, riwayat, adaFoto: gambar.length > 0, riwayatLengkap: lengkap, saringSpam, katalog, nilaiPesan: mintaNilai, funnel, posisi });
         // Sumber fakta untuk pemeriksa: pesan sistem + pesan pelanggan + seluruh chat sesi ini (Hermes hanya diberi
         // yang belum ia lihat, jadi sisanya dibaca terpisah supaya angka yang pernah disebut di chat tetap sah).
         const sumber = [sistem, isiPesan, ...(lengkap ? [] : await riwayatUntukAi(kunci, { sesiBaru: false, tertunda, lengkap: true }))].join("\n");
@@ -753,6 +756,12 @@ async function proses(kunci: string): Promise<void> {
             const t = sekarang();
             perbaruiMinat(kunci, a, 2, nomor.user_id);
             tulisLatar(() => tandaiBeli(kunci, t));
+          }
+          // Funnel Lead: prospek = minimal tahap 1; "sudah beli" = tahap 4. Hanya naik (tanpa tulis bila tidak naik).
+          if (funnel) {
+            const tahap = Math.max(1, hasil.tahap ?? 1, hasil.beli ? 4 : 1);
+            const nid = nomor.id;
+            tulisLatar(() => catatTahap(kunci, nid, tahap));
           }
           // Penyaring mati (nomor CS) atau chat yang dikenal pemilik: status prospek tetap dicatat (lead), tanpa strike/bisu.
           if ((!pakaiNilai || a.dikenal) && (a.chat?.prospek ?? STATUS.baru) === STATUS.baru) ubahStatus(kunci, a, STATUS.prospek, null);

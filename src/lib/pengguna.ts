@@ -380,6 +380,21 @@ export async function setKatalogPintar(admin: User, id: number, numberId: number
   await catatLog(admin, nyala ? "izinkan Katalog Pintar" : "cabut Katalog Pintar", u.email, `${n.label}${n.wa_id ? ` (+${n.wa_id})` : ""}${nyala ? ` · ${teksMasa(hari)}` : ""}`);
 }
 
+/**
+ * Staf (admin/developer) mengizinkan atau mencabut Funnel Lead untuk SATU nomor milik akun `id` (fitur custom,
+ * src/lib/funnel.ts); berjalan selama paket akun aktif. Nomor milik akun lain ditolak.
+ */
+export async function setFunnel(admin: User, id: number, numberId: number, nyala: boolean, hari: number | null = null): Promise<void> {
+  if (!hariSah(hari)) throw new PenggunaError("Masa berlaku harus 1–3.650 hari, atau tanpa batas.");
+  const u = await wajib(id);
+  const { nomorById } = await import("./numbers");
+  const n = await nomorById(numberId);
+  if (!n || n.user_id !== id) throw new PenggunaError("Nomor tidak ditemukan di akun ini.");
+  const { aturIzinFunnel } = await import("./funnel");
+  await aturIzinFunnel(numberId, nyala, hari);
+  await catatLog(admin, nyala ? "izinkan Funnel Lead" : "cabut Funnel Lead", u.email, `${n.label}${n.wa_id ? ` (+${n.wa_id})` : ""}${nyala ? ` · ${teksMasa(hari)}` : ""}`);
+}
+
 /** Hanya admin yang memanggil ini (requireAdminUtama di aksinya). Menurunkan admin dijaga: bukan diri sendiri & bukan admin aktif terakhir. */
 export async function setPeran(admin: User, id: number, peran: Peran): Promise<void> {
   if (admin.peran !== "admin") throw new PenggunaError("Hanya admin yang bisa mengubah peran.");

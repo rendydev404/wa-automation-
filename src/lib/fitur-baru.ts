@@ -4,6 +4,7 @@ import { FITUR_BARU, type FiturBaru, KUNCI_LIHAT, jalurFiturBaru } from "./fitur
 import { nomorMilik } from "./numbers";
 import { katalogBoleh } from "./katalog";
 import { izinPintarBerlaku, katalogPintarBoleh } from "./katalog-pintar";
+import { statusFunnel } from "./funnel";
 
 /**
  * Pengumuman fitur baru yang ditampilkan ke pengguna ini sekarang, atau null (lib/fitur-baru-def.ts). Satu query
@@ -21,6 +22,17 @@ export async function pengumumanFiturBaru(userId: number, kini = sekarang()): Pr
   for (const f of aktif) {
     if ((!f.syarat && Number(u.created_at) >= f.rilis) || u.tur_selesai.includes(KUNCI_LIHAT(f.kode)) || u.tur_selesai.includes(f.tur)) continue;
     if (f.syarat === "katalog-pintar" && !(await katalogPintarBoleh(userId))) continue;
+    if (f.syarat === "funnel") {
+      // Fitur custom per nomor: hanya akun yang punya nomor dengan Funnel Lead berjalan; diarahkan ke nomor itu.
+      let tujuan: number | null = null;
+      for (const n of nomor) {
+        if (!(await statusFunnel(n)).aktif) continue;
+        tujuan = n.id;
+        break;
+      }
+      if (tujuan === null) continue;
+      return { f, tujuan: jalurFiturBaru(f, tujuan) };
+    }
     if (f.syarat === "salin-katalog") {
       // Hanya akun berkatalog dengan 2+ nomor; diarahkan ke nomor yang katalognya sudah berisi (tombol salin ada di sana).
       if (nomor.length < 2 || !(await katalogBoleh(userId))) continue;

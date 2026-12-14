@@ -79,6 +79,7 @@ import {
   resetPassword,
   setAiAkun,
   setKatalogPintar,
+  setFunnel,
   setNomorTambahan,
   hariSah,
   setBlokir,
@@ -1054,6 +1055,24 @@ export async function adminKatalogPintarAction(id: number, numberId: number, nya
   );
 }
 
+/** Izinkan / cabut Funnel Lead (fitur custom) untuk satu nomor milik akun `id` (staf: admin atau developer). */
+export async function adminFunnelAction(id: number, numberId: number, nyala: boolean, hari: number | null = null): Promise<Hasil> {
+  const admin = await requireStaf();
+  if (!idSah(id) || !idSah(numberId)) return { ok: false, pesan: "Data tidak valid." };
+  if (!hariSah(hari)) return { ok: false, pesan: "Masa berlaku harus 1–3.650 hari, atau tanpa batas." };
+  return jalankanAdmin(
+    [admin.id, "admin.funnel"],
+    async () => {
+      await setFunnel(admin, id, numberId, nyala, hari);
+      return nyala
+        ? `Funnel Lead diizinkan untuk nomor ini${hari ? ` selama ${hari} hari, lalu mati otomatis` : " tanpa batas waktu"}. Aktif selama paket akun berjalan.`
+        : "Izin Funnel Lead nomor ini dicabut. Data tahap kontak tetap tersimpan.";
+    },
+    `/admin/pengguna/${id}`,
+    "/admin/pengguna",
+  );
+}
+
 /** Ubah peran akun (pengguna / developer / admin). Hanya admin: developer internal tidak bisa mengatur peran. */
 export async function adminPeranAction(id: number, peran: Peran): Promise<Hasil> {
   const admin = await requireAdminUtama();
@@ -1247,7 +1266,7 @@ export async function adminAiAction(_lalu: Hasil | null, form: FormData): Promis
 
 // ---------- Tur panduan ----------
 
-const TUR_SAH = new Set(["dashboard", "nomor", "admin", "kontak", "katalog-pintar", "salin-katalog"]);
+const TUR_SAH = new Set(["dashboard", "nomor", "admin", "kontak", "katalog-pintar", "salin-katalog", "funnel"]);
 
 /** Pengumuman fitur baru sudah dilihat (dibuka atau ditutup): tidak ditampilkan lagi di perangkat mana pun. */
 export async function tandaiFiturBaruAction(kode: string): Promise<void> {

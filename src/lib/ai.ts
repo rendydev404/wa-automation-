@@ -420,6 +420,8 @@ export interface JawabanTerjaga extends JawabanAi {
   minat: Minat | null;
   /** Pelanggan menyatakan transaksinya sudah terjadi (tag <minat>beli</minat>, hanya bila nilai = prospek). */
   beli: boolean;
+  /** Tahap funnel tertinggi yang dicapai (tag <tahap> 1-4, hanya bila nilai = prospek dan nomornya memakai Funnel Lead). */
+  tahap: number | null;
 }
 
 /**
@@ -439,13 +441,14 @@ export async function tanyaAiTerjaga(
   const nilai = opsiJaga.nilai ? n1.nilai : null;
   const minat = opsiJaga.nilai ? n1.minat : null;
   const beli = !!opsiJaga.nilai && !!n1.beli;
+  const tahap = opsiJaga.nilai ? (n1.tahap ?? null) : null;
   // Jawaban berupa tag <abaikan> saja: pesan dinilai spam. Tidak diperiksa/ditulis ulang karena tidak ada yang dikirim.
   const abaikan = opsiJaga.saringSpam ? ambilAbaikan(j1.teks) : null;
-  if (abaikan) return { ...j1, teks: "", pelanggaran: [], ditulisUlang: false, aman: false, kirimProduk: null, abaikan, nilai, minat, beli };
+  if (abaikan) return { ...j1, teks: "", pelanggaran: [], ditulisUlang: false, aman: false, kirimProduk: null, abaikan, nilai, minat, beli, tahap };
   // Sisa tag <teruskan> (fitur lama yang sudah dicabut) dibuang sebelum diperiksa supaya isinya tidak dinilai.
   j1.teks = buangTagTeruskan(buangTagAbaikan(j1.teks));
   // Hanya tag penilaian tanpa jawaban (mis. "ok makasih" saat urusan sudah tuntas): tidak ada yang dikirim.
-  if (nilai && !j1.teks) return { ...j1, teks: "", pelanggaran: [], ditulisUlang: false, aman: false, kirimProduk: null, abaikan: null, nilai, minat, beli };
+  if (nilai && !j1.teks) return { ...j1, teks: "", pelanggaran: [], ditulisUlang: false, aman: false, kirimProduk: null, abaikan: null, nilai, minat, beli, tahap };
   // `gaya`: pemeriksaan gaya robot memakai pesan pelanggan (ditanya "ini bot?" = boleh menjawab jujur).
   const opsi = { adaFoto: !!r.gambar?.length, katalog: !!opsiJaga.katalog, ...(opsiJaga.gaya ? { pesanPelanggan: r.pesan } : {}) };
   // Tag kirim katalog dan sisa tanda sistem yang bocor dibuang dari teks pelanggan.
@@ -455,7 +458,7 @@ export async function tanyaAiTerjaga(
   };
   const d1 = pisah(j1.teks);
   const p1 = periksaJawaban(j1.teks, sumber, opsi);
-  if (!p1.length) return { ...j1, teks: d1.teks, pelanggaran: [], ditulisUlang: false, aman: false, kirimProduk: d1.produk, abaikan: null, nilai, minat, beli };
+  if (!p1.length) return { ...j1, teks: d1.teks, pelanggaran: [], ditulisUlang: false, aman: false, kirimProduk: d1.produk, abaikan: null, nilai, minat, beli, tahap };
 
   // Sesi Hermes terpisah supaya draf yang ditolak tidak masuk ingatan percakapan aslinya.
   const j2 = await tanyaAi({ ...r, sessionId: `${r.sessionId}-koreksi`, sistem: `${r.sistem}\n\n${pesanKoreksi(j1.teks, p1, opsi.katalog)}` });
@@ -471,10 +474,10 @@ export async function tanyaAiTerjaga(
   const d2 = pisah(j2.teks);
   // Sisa pelanggaran hanya soal gaya (masih terdengar robot): tulisan ulang tetap lebih baik daripada jawaban aman.
   const p2 = periksaJawaban(j2.teks, sumber, opsi).filter((x) => x.jenis !== "robotik");
-  if (!p2.length) return { ...gabung, teks: d2.teks, pelanggaran: p1, ditulisUlang: true, aman: false, kirimProduk: d2.produk, abaikan: null, nilai, minat, beli };
+  if (!p2.length) return { ...gabung, teks: d2.teks, pelanggaran: p1, ditulisUlang: true, aman: false, kirimProduk: d2.produk, abaikan: null, nilai, minat, beli, tahap };
   // Tetap melanggar: buang hanya kalimat yang melanggar (tulisan ulang dulu, lalu draf pertama). Jawaban aman hanya
   // bila tidak ada yang tersisa, supaya pertanyaan yang sebenarnya terjawab tidak berubah jadi "nanti dijawab tim".
   const sisa = pangkasPelanggaran(d2.teks, sumber, { ...opsi, katalog: false }) ?? pangkasPelanggaran(d1.teks, sumber, { ...opsi, katalog: false });
-  if (sisa) return { ...gabung, teks: sisa, pelanggaran: p1, ditulisUlang: true, aman: false, dipangkas: true, kirimProduk: null, abaikan: null, nilai, minat, beli };
-  return { ...gabung, teks: jawabanAman(r.pesan), pelanggaran: p1, ditulisUlang: true, aman: true, kirimProduk: null, abaikan: null, nilai, minat, beli };
+  if (sisa) return { ...gabung, teks: sisa, pelanggaran: p1, ditulisUlang: true, aman: false, dipangkas: true, kirimProduk: null, abaikan: null, nilai, minat, beli, tahap };
+  return { ...gabung, teks: jawabanAman(r.pesan), pelanggaran: p1, ditulisUlang: true, aman: true, kirimProduk: null, abaikan: null, nilai, minat, beli, tahap };
 }

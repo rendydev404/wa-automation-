@@ -6,6 +6,7 @@ import { aturanGlobal, blokAturanAdmin } from "./aturan";
 import { ATURAN_INTI } from "./pemeriksa";
 import { ATURAN_SPAM } from "./spam";
 import { ATURAN_NILAI } from "./prospek-def";
+import { aturanFunnel } from "./funnel-def";
 import { type Produk, blokKatalog } from "./katalog-def";
 import { ATURAN_SERAH_TIM } from "./teruskan";
 import { ATURAN_TOPIK } from "./penjaga";
@@ -354,6 +355,8 @@ export interface OpsiSistem {
   saringSpam?: boolean;
   /** Pasang aturan penilaian pesan (src/lib/prospek-def.ts): AI memberi label prospek/netral/selesai/bukan di tiap jawaban. */
   nilaiPesan?: boolean;
+  /** Nama tahap Funnel Lead (src/lib/funnel.ts): AI ikut menulis tag <tahap> sesudah tag minat. Hanya bersama nilaiPesan. */
+  funnel?: readonly string[] | null;
   /** Katalog produk nomor ini (akun berbayar, src/lib/katalog.ts): sumber fakta + cara mengirim fotonya. */
   katalog?: Produk[];
   /**
@@ -452,6 +455,7 @@ export async function susunSistem(
   // Paling akhir dan di luar blok admin: batas topik berlaku untuk semua nomor dan tidak bisa ditimpa knowledge.
   if (opsi.saringSpam) bagian.push(ATURAN_SPAM);
   if (opsi.nilaiPesan) bagian.push(ATURAN_NILAI);
+  if (opsi.nilaiPesan && opsi.funnel) bagian.push(aturanFunnel(opsi.funnel));
   if (konteks.materi) bagian.push(ATURAN_MATERI_BERBAYAR);
   bagian.push(ATURAN_SERAH_TIM, ATURAN_TOPIK, ATURAN_INTI);
   return { sistem: bagian.join("\n\n"), konteks, pelajaran: pelajaran.n };

@@ -44,6 +44,9 @@ async function akun(userId: number): Promise<{ staf: boolean; layak: boolean }> 
   return r;
 }
 
+/** Status akun yang sama (cache 60 dtk), dipakai fitur izin per nomor lain (funnel.ts). */
+export const statusAkunFitur = akun;
+
 /** Izin staf di nomor ini masih berlaku (masa berlakunya belum lewat). Lewat = mati sendiri, tanpa penjadwal. */
 export const izinPintarBerlaku = (n: Pick<Nomor, "katalog_pintar" | "katalog_pintar_sampai">, kini = sekarang()): boolean =>
   n.katalog_pintar && (n.katalog_pintar_sampai === null || n.katalog_pintar_sampai > kini);

@@ -23,6 +23,9 @@ export interface Nomor {
   jalur: "baileys" | "resmi"; // jalur WhatsApp: Baileys (QR) atau Cloud API resmi Meta (lihat wa-resmi.ts)
   katalog_pintar: boolean; // staf mengizinkan Katalog Pintar di nomor ini (berlaku selama paket akun aktif, katalog-pintar.ts)
   katalog_pintar_sampai: number | null; // izin itu berakhir otomatis pada detik ini; null = tanpa batas
+  funnel: boolean; // staf mengizinkan Funnel Lead di nomor ini (berlaku selama paket akun aktif, funnel.ts)
+  funnel_sampai: number | null; // izin Funnel Lead berakhir otomatis pada detik ini; null = tanpa batas
+  funnel_nama: string[] | null; // nama 4 tahap funnel; null = bawaan (funnel-def.ts TAHAP_BAWAAN)
   created_at: number;
   last_connected_at: number | null;
 }
@@ -55,7 +58,7 @@ async function muat(): Promise<Cache> {
   const sql = await db();
   const semua = await sql<Nomor[]>`
     SELECT n.id, n.user_id, COALESCE(u.status = 'aktif', true) AS pemilik_aktif, n.sesi, n.wa_id, n.label, n.nama_wa, n.bot_aktif, n.instruksi,
-           n.tunggu_detik, n.tunggu_baca_detik, n.jeda_detik, n.belajar, n.saring_spam, n.saring_prospek, n.abaikan_kontak, n.jalur, n.katalog_pintar, n.katalog_pintar_sampai, n.created_at, n.last_connected_at
+           n.tunggu_detik, n.tunggu_baca_detik, n.jeda_detik, n.belajar, n.saring_spam, n.saring_prospek, n.abaikan_kontak, n.jalur, n.katalog_pintar, n.katalog_pintar_sampai, n.funnel, n.funnel_sampai, n.funnel_nama, n.created_at, n.last_connected_at
       FROM numbers n LEFT JOIN users u ON u.id = n.user_id
      ORDER BY n.id`;
   return { semua: [...semua], perId: new Map(semua.map((n) => [n.id, n])), perSesi: new Map(semua.map((n) => [n.sesi, n])) };
@@ -279,6 +282,22 @@ export async function setKatalogPintarNomor(id: number, nyala: boolean, sampai: 
     UPDATE numbers SET katalog_pintar = ${nyala}, katalog_pintar_sampai = ${nyala ? sampai : null} WHERE id = ${id} RETURNING user_id`;
   basi();
   return r ?? null;
+}
+
+/** Staf mengizinkan/mencabut Funnel Lead satu nomor (sama dengan setKatalogPintarNomor). */
+export async function setFunnelNomor(id: number, nyala: boolean, sampai: number | null = null): Promise<{ user_id: number | null } | null> {
+  const sql = await db();
+  const [r] = await sql<{ user_id: number | null }[]>`
+    UPDATE numbers SET funnel = ${nyala}, funnel_sampai = ${nyala ? sampai : null} WHERE id = ${id} RETURNING user_id`;
+  basi();
+  return r ?? null;
+}
+
+/** Nama 4 tahap funnel nomor ini (null = bawaan). Sudah dirapikan pemanggil (funnel-def.ts rapikanNamaTahap). */
+export async function setNamaTahap(id: number, nama: string[] | null): Promise<void> {
+  const sql = await db();
+  await sql`UPDATE numbers SET funnel_nama = ${nama} WHERE id = ${id}`;
+  basi();
 }
 
 export async function setSaringProspek(id: number, aktif: boolean): Promise<void> {

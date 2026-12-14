@@ -784,7 +784,7 @@ export function HistoriPercakapan({
 }
 
 /** Tingkat minat beli (lead): Panas / Hangat / Dingin; tanpa lencana bila belum dinilai. */
-function LencanaMinat({ minat, t, besar = false }: { minat: ItemPercakapan["minat"]; t: T; besar?: boolean }) {
+export function LencanaMinat({ minat, t, besar = false }: { minat: ItemPercakapan["minat"]; t: T; besar?: boolean }) {
   if (minat === null || minat === undefined) return null;
   const gaya = [
     { Ikon: Snowflake, label: t("Dingin", "Cold"), kelas: "bg-subtle text-muted", judul: t("Minat beli masih tipis", "Low buying intent") },

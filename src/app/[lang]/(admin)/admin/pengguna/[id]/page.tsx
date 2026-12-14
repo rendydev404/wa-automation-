@@ -10,7 +10,7 @@ import { nomorMilik } from "@/lib/numbers";
 import { penggunaById } from "@/lib/pengguna";
 import { kuotaBawaan, requireStaf } from "@/lib/session";
 import { infoSesi } from "@/lib/wa";
-import { AksiAkun, FormAiAkun, FormKatalogPintar, FormBonusKuota, FormBlokir, FormKuota, FormNomorTambahan, HapusAkun, HentikanLangganan, PutuskanWa } from "../../form-admin";
+import { AksiAkun, FormAiAkun, FormFunnel, FormKatalogPintar, FormBonusKuota, FormBlokir, FormKuota, FormNomorTambahan, HapusAkun, HentikanLangganan, PutuskanWa } from "../../form-admin";
 import { BerikanPaket } from "../../berikan-paket";
 import { sekarang } from "@/lib/db";
 import { kursUsd } from "@/lib/kurs";
@@ -264,6 +264,12 @@ async function Isi({ params }: { params: Promise<{ id: string }> }) {
             />
           </Kartu>
         )}
+        <Kartu judul="Funnel Lead" keterangan="Fitur custom: izin per nomor WhatsApp. Pilih nomor mana saja yang boleh memakainya dan berapa lama; lewat masanya, mati otomatis.">
+          <FormFunnel id={u.id} nomor={nomor.map((n) => ({ id: n.id, label: n.label, wa_id: n.wa_id, nyala: n.funnel, sampai: n.funnel_sampai }))}
+            berbayar={!!u.paket_nama || staf(u.peran)}
+            kini={kini}
+          />
+        </Kartu>
       </div>
     ),
   });

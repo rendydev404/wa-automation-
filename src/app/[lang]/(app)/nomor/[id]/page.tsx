@@ -4,7 +4,7 @@ import type { FiturApi } from "@/lib/api-def";
 import { fiturBoleh } from "@/lib/mesin/lisensi";
 import Link from "@/components/link";
 import { notFound } from "next/navigation";
-import { BookOpenText, Bot, ChevronRight, FileText, FlaskConical, Lightbulb, MessageCircleMore, MessagesSquare, Package, Repeat, Settings2, Smartphone, Users } from "lucide-react";
+import { BookOpenText, Bot, ChevronRight, FileText, FlaskConical, Funnel, Lightbulb, MessageCircleMore, MessagesSquare, Package, Repeat, Settings2, Smartphone, Users } from "lucide-react";
 import { ConnectionCard } from "@/components/connection-card";
 import { HistoriPercakapan } from "@/components/conversation-history";
 import { KnowledgePanel } from "@/components/knowledge-panel";
@@ -18,12 +18,15 @@ import { TestChat } from "@/components/test-chat";
 import { PanelKatalog } from "@/components/panel-katalog";
 import { KartuSapaan, KartuTelegram, KatalogPintarTerkunci } from "@/components/katalog-pintar";
 import { PanelFollowup } from "@/components/panel-followup";
+import { PanelFunnel } from "@/components/panel-funnel";
 import { PanelJalurResmi, PanelTemplatWa } from "@/components/panel-jalur";
 import { nomorCsChatGercep } from "@/lib/followup";
 import { daftarUsaha, statusUsaha } from "@/lib/followup-usaha";
 import { daftarProduk, katalogBoleh } from "@/lib/katalog";
 import { ambilSapaan, daftarMateri, jumlahSapaanTerkirim, statusPintar } from "@/lib/katalog-pintar";
 import { statusTelegram } from "@/lib/telegram";
+import { awalPeriode, daftarFunnel, rekapFunnel, statusFunnel } from "@/lib/funnel";
+import { namaTahap } from "@/lib/funnel-def";
 import { sisaKuotaAi, syaratBotTerpenuhi } from "@/lib/langganan";
 import { sekarang } from "@/lib/db";
 import { angka, formatNomor, tanggal } from "@/lib/format";
@@ -89,7 +92,7 @@ async function Isi({ params }: { params: Promise<{ id: string }> }) {
   const lihatChat = bolehLihatChat(user, nomor);
 
   const hari = hariTerakhir(tanggalWib(), 7);
-  const [dokumen, sinkronIds, statusSs, sinkronCgIds, statusCg, sinkronAaIds, statusAa, ringkasanChat, daftarChat, stat, totalPelajaran, pelajaran, tur, produkDasar, katalogAktif, ml, sisaAi, pintar] = await Promise.all([
+  const [dokumen, sinkronIds, statusSs, sinkronCgIds, statusCg, sinkronAaIds, statusAa, ringkasanChat, daftarChat, stat, totalPelajaran, pelajaran, tur, produkDasar, katalogAktif, ml, sisaAi, pintar, funnel] = await Promise.all([
     daftarDokumen(id, admin),
     admin ? nomorSinkron() : Promise.resolve([] as number[]),
     admin ? statusSinkron() : Promise.resolve(null),
@@ -108,6 +111,7 @@ async function Isi({ params }: { params: Promise<{ id: string }> }) {
     statusMl(id),
     nomor.user_id === null ? Promise.resolve(null) : sisaKuotaAi(nomor.user_id),
     nomor.user_id === null ? Promise.resolve({ diizinkan: false, aktif: false }) : statusPintar(nomor.id),
+    statusFunnel(nomor),
   ]);
   // Katalog Pintar (izin per akun dari staf): materi per produk, sapaan pertama lead, dan Telegram pemilik akun.
   const milikSendiri = nomor.user_id === user.id;
@@ -331,6 +335,21 @@ async function Isi({ params }: { params: Promise<{ id: string }> }) {
               },
               ]
             : []),
+          // Funnel Lead (fitur custom per nomor, izin dari staf): hanya bagi yang boleh melihat chat nomor ini.
+          ...(funnel.diizinkan && lihatChat
+            ? [
+                {
+                  id: "funnel",
+                  label: { id: "Funnel", en: "Funnel" },
+                  ikon: <Funnel aria-hidden />,
+                  isi: (
+                    <Suspense fallback={<div aria-hidden className="card h-[520px] animate-denyut" />}>
+                      <TabFunnel nomor={nomor} aktif={funnel.aktif} />
+                    </Suspense>
+                  ),
+                },
+              ]
+            : []),
           {
             id: "katalog",
             label: { id: "Katalog", en: "Catalog" },
@@ -420,6 +439,13 @@ async function TabFollowup({ nomor }: { nomor: Nomor }) {
     );
   const [status, daftar] = await Promise.all([statusUsaha(nomor), daftarUsaha(nomor.id)]);
   return <PanelFollowup numberId={nomor.id} status={status} daftar={daftar} kini={sekarang()} />;
+}
+
+/** Tab Funnel: rekap 30 hari + halaman pertama kontak, dimuat terpisah (streaming) supaya halaman nomor tidak menunggu. */
+async function TabFunnel({ nomor, aktif }: { nomor: Nomor; aktif: boolean }) {
+  const sejak = awalPeriode(30);
+  const [rekap, { daftar, adaLagi }] = await Promise.all([rekapFunnel(nomor.id, sejak), daftarFunnel(nomor.id, { sejak })]);
+  return <PanelFunnel numberId={nomor.id} nama={namaTahap(nomor.funnel_nama)} aktif={aktif} awal={{ rekap, daftar, adaLagi }} />;
 }
 
 /**
