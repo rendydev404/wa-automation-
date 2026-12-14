@@ -129,9 +129,9 @@ export const BATAS_DAFTAR_FUNNEL = 25;
  */
 export async function daftarFunnel(
   numberId: number,
-  o: { tahap?: number; sejak?: number; kursor?: { t: number; k: string } | null; batas?: number } = {},
+  o: { tahap?: number; sejak?: number; kursor?: { t: number; k: string } | null; batas?: number; maksBatas?: number } = {},
 ): Promise<{ daftar: KontakFunnel[]; adaLagi: boolean }> {
-  const batas = Math.min(Math.max(1, o.batas ?? BATAS_DAFTAR_FUNNEL), 50);
+  const batas = Math.min(Math.max(1, o.batas ?? BATAS_DAFTAR_FUNNEL), o.maksBatas ?? 50);
   const tahap = Number.isInteger(o.tahap) && o.tahap! >= 1 && o.tahap! <= JUMLAH_TAHAP ? o.tahap! : 0;
   const k = o.kursor ?? null;
   const sql = await db();
@@ -179,11 +179,31 @@ export const KEPALA_KONTAK = [
   "minat", "status_prospek", "pesan_masuk", "balasan_ai", "balasan_manusia", "chat_terakhir_wib",
 ];
 
+/** Satu kontak untuk ekspor (CSV, Excel, PDF): chat yang masih tersimpan dan/atau baris funnel-nya. */
+export interface BarisKontak {
+  kunci: string;
+  telepon: string | null;
+  nama: string | null;
+  /** Tahap funnel 1-4; null = chat ini belum masuk funnel. */
+  tahap: number | null;
+  otomatis: boolean | null;
+  /** Waktu tiap tahap tercapai (indeks 0 = tahap 1). */
+  pada: (number | null)[];
+  /** Tingkat minat saat ini (0 dingin, 1 hangat, 2 panas) atau null. */
+  minat: number | null;
+  /** Status penyaring prospek (null = histori chat sudah terhapus). */
+  prospek: number | null;
+  masuk_n: number | null;
+  bot_n: number | null;
+  manusia_n: number | null;
+  terakhir_pada: number | null;
+}
+
 /**
  * Semua kontak nomor ini beserta labelnya: tiap chat yang masih tersimpan (+ tahap funnel bila ada) dan kontak funnel
- * yang histori chat-nya sudah terhapus. Baris CSV (tanpa baris baru), per kelompok.
+ * yang histori chat-nya sudah terhapus. Dialirkan per 500 baris lewat kursor.
  */
-export async function* eksporKontak(numberId: number, nama: readonly string[]): AsyncGenerator<string[]> {
+export async function* barisKontak(numberId: number): AsyncGenerator<BarisKontak[]> {
   const sql = await db();
   const kini = sekarang();
   const kueri = sql<
@@ -200,32 +220,103 @@ export async function* eksporKontak(numberId: number, nama: readonly string[]): 
       FROM funnel f
      WHERE f.number_id = ${numberId} AND NOT EXISTS (SELECT 1 FROM percakapan p WHERE p.kunci = f.kunci)`;
   for await (const kelompok of kueri.cursor(500)) {
-    yield kelompok.map((b) => {
-      const m = b.prospek === 1 ? minatEfektif(b.minat, b.minat_pada, kini) : null;
-      return [
+    yield kelompok.map((b) => ({
+      kunci: b.kunci,
+      telepon: b.telepon,
+      nama: b.nama,
+      tahap: b.tahap,
+      otomatis: b.otomatis,
+      pada: [b.t1, b.t2, b.t3, b.t4],
+      minat: b.prospek === 1 ? minatEfektif(b.minat, b.minat_pada, kini) : null,
+      prospek: b.prospek,
+      masuk_n: b.masuk_n,
+      bot_n: b.bot_n,
+      manusia_n: b.manusia_n,
+      terakhir_pada: b.terakhir_pada,
+    }));
+  }
+}
+
+/** Kontak & label dalam CSV (baris tanpa baris baru), per kelompok. Format kolomnya tetap untuk impor database. */
+export async function* eksporKontak(numberId: number, nama: readonly string[]): AsyncGenerator<string[]> {
+  for await (const kelompok of barisKontak(numberId)) {
+    yield kelompok.map((b) =>
+      [
         b.kunci, b.telepon, b.nama, b.tahap, b.tahap ? nama[b.tahap - 1] : "", b.tahap ? (b.otomatis ? "otomatis" : "manual") : "",
-        waktuWibCsv(b.t1), waktuWibCsv(b.t2), waktuWibCsv(b.t3), waktuWibCsv(b.t4),
-        m === null ? "" : MINAT[m], b.prospek === null ? "" : (STATUS_PROSPEK[b.prospek] ?? ""), b.masuk_n, b.bot_n, b.manusia_n, waktuWibCsv(b.terakhir_pada),
+        ...b.pada.map(waktuWibCsv),
+        b.minat === null ? "" : MINAT[b.minat], b.prospek === null ? "" : (STATUS_PROSPEK[b.prospek] ?? ""), b.masuk_n, b.bot_n, b.manusia_n, waktuWibCsv(b.terakhir_pada),
       ]
         .map(selCsv)
-        .join(",");
-    });
+        .join(","),
+    );
   }
 }
 
 export const KEPALA_PESAN = ["id_kontak", "telepon", "nama", "waktu_wib", "pengirim", "isi"];
 
-/** Semua pesan yang masih tersimpan di nomor ini, per chat lalu urut waktu. Tanda sistem AI dibuang dari teks balasan. */
-export async function* eksporPesan(numberId: number): AsyncGenerator<string[]> {
+/** Satu pesan untuk ekspor; teks balasan AI sudah bersih dari tanda sistem. peran: 0 pelanggan, 1 AI, 2 manusia. */
+export interface BarisPesan {
+  kunci: string;
+  telepon: string | null;
+  nama: string | null;
+  waktu: number;
+  peran: number;
+  teks: string;
+}
+
+/** Semua pesan yang masih tersimpan di nomor ini, per chat lalu urut waktu; dialirkan per 500 baris. */
+export async function* barisPesan(numberId: number): AsyncGenerator<BarisPesan[]> {
   const sql = await db();
-  const kueri = sql<{ kunci: string; telepon: string | null; nama: string | null; waktu: number; peran: number; teks: string }[]>`
+  const kueri = sql<BarisPesan[]>`
     SELECT p.kunci, p.telepon, p.nama, m.waktu, m.peran, m.teks
       FROM percakapan p JOIN pesan_chat m ON m.percakapan_id = p.id
      WHERE p.number_id = ${numberId}
      ORDER BY p.id, m.id`;
-  for await (const kelompok of kueri.cursor(500)) {
-    yield kelompok.map((b) =>
-      [b.kunci, b.telepon, b.nama, waktuWibCsv(b.waktu), PENGIRIM[b.peran] ?? "", b.peran === 1 ? buangTandaSistem(b.teks) : b.teks].map(selCsv).join(","),
-    );
+  for await (const kelompok of kueri.cursor(500)) yield kelompok.map((b) => (b.peran === 1 ? { ...b, teks: buangTandaSistem(b.teks) } : b));
+}
+
+/** Riwayat chat dalam CSV, per kelompok. */
+export async function* eksporPesan(numberId: number): AsyncGenerator<string[]> {
+  for await (const kelompok of barisPesan(numberId))
+    yield kelompok.map((b) => [b.kunci, b.telepon, b.nama, waktuWibCsv(b.waktu), PENGIRIM[b.peran] ?? "", b.teks].map(selCsv).join(","));
+}
+
+/**
+ * Bahan laporan PDF: kontak funnel yang MASUK sejak `sejak` (opsional satu tahap), terbaru dulu, paling banyak
+ * `maksKontak`; tiap kontak membawa paling banyak `maksPesan` pesan terakhirnya (urut waktu), total `maksTotal` pesan.
+ * Dua query: kontak lewat funnel_nomor_idx, pesan lewat LATERAL per chat di indeks (percakapan_id, id DESC).
+ */
+export async function bahanLaporan(
+  numberId: number,
+  o: { sejak?: number; tahap?: number; maksKontak?: number; maksPesan?: number; maksTotal?: number } = {},
+): Promise<{ kontak: (KontakFunnel & { pesan: BarisPesan[] })[]; kontakTerpotong: boolean; pesanTerpotong: boolean }> {
+  const maksKontak = o.maksKontak ?? 200;
+  const maksPesan = o.maksPesan ?? 40;
+  const maksTotal = o.maksTotal ?? 2500;
+  const tahap = Number.isInteger(o.tahap) && o.tahap! >= 1 && o.tahap! <= JUMLAH_TAHAP ? o.tahap! : 0;
+  const { daftar, adaLagi } = await daftarFunnel(numberId, { sejak: o.sejak ?? 0, tahap, batas: maksKontak, maksBatas: maksKontak });
+  const kunci = daftar.map((k) => k.kunci);
+  const sql = await db();
+  const pesan = kunci.length
+    ? await sql<(BarisPesan & { urut: number })[]>`
+        SELECT k.kunci, p.telepon, p.nama, m.waktu, m.peran, m.teks, k.urut::int AS urut
+          FROM unnest(${kunci}::text[]) WITH ORDINALITY AS k(kunci, urut)
+          JOIN percakapan p ON p.kunci = k.kunci AND p.number_id = ${numberId}
+          CROSS JOIN LATERAL (SELECT id, waktu, peran, teks FROM pesan_chat WHERE percakapan_id = p.id ORDER BY id DESC LIMIT ${maksPesan + 1}) m
+         ORDER BY k.urut, m.id
+         LIMIT ${maksTotal + 1}`
+    : [];
+  const per = new Map<string, BarisPesan[]>();
+  let pesanTerpotong = pesan.length > maksTotal;
+  for (const b of pesan.slice(0, maksTotal)) {
+    const x = per.get(b.kunci) ?? [];
+    x.push({ kunci: b.kunci, telepon: b.telepon, nama: b.nama, waktu: b.waktu, peran: b.peran, teks: b.peran === 1 ? buangTandaSistem(b.teks) : b.teks });
+    per.set(b.kunci, x);
   }
+  for (const [k, x] of per)
+    if (x.length > maksPesan) {
+      per.set(k, x.slice(-maksPesan));
+      pesanTerpotong = true;
+    }
+  return { kontak: daftar.map((k) => ({ ...k, pesan: per.get(k.kunci) ?? [] })), kontakTerpotong: adaLagi, pesanTerpotong };
 }

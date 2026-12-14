@@ -30,6 +30,8 @@ const nextConfig: NextConfig = {
       "./lp/aset/*",
       // Template AI per industri untuk Instruksi khusus nomor (src/app/api/templat-ai).
       "./lp/prompt/*",
+      // Logo & font laporan ekspor Excel/PDF bermerek ChatGercep (src/lib/ekspor/aset.ts).
+      "./ekspor/aset/*",
       "./ml/model/model.onnx",
       "./ml/model/tokenizer.json",
       "./ml/model/tokenizer_config.json",

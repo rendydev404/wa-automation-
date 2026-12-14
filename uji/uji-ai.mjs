@@ -1342,6 +1342,45 @@ await cek("Funnel Lead: izin per nomor, tahap hanya naik, koreksi manual, rekap 
   assert.equal(pesan.length, 3);
   assert.ok(pesan.some((b) => b.endsWith(",ai,\"Boleh Kak, umurnya berapa?\"")), pesan.join("\n"));
   assert.ok(!pesan.some((b) => b.includes("<tahap>")));
+  // Excel bermerek: ZIP sah (dialirkan, data descriptor), 3 lembar, logo, kop, nama tahap, teks XML aman, tanpa tag AI.
+  const E = await lib("src/lib/ekspor/funnel-ekspor.ts");
+  const { inflateRawSync } = await import("node:zlib");
+  const potongan = [];
+  for await (const b of await E.excelFunnel(await N.nomorById(nf.id))) potongan.push(b);
+  const xlsx = Buffer.concat(potongan);
+  const isiZip = {};
+  const akhir = xlsx.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  let pos = xlsx.readUInt32LE(akhir + 16);
+  for (let i = 0; i < xlsx.readUInt16LE(akhir + 10); i++) {
+    const [ukuran, panjangNama, lokal] = [xlsx.readUInt32LE(pos + 20), xlsx.readUInt16LE(pos + 28), xlsx.readUInt32LE(pos + 42)];
+    const nama = xlsx.subarray(pos + 46, pos + 46 + panjangNama).toString();
+    const mulai = lokal + 30 + xlsx.readUInt16LE(lokal + 26) + xlsx.readUInt16LE(lokal + 28);
+    isiZip[nama] = inflateRawSync(xlsx.subarray(mulai, mulai + ukuran));
+    assert.equal(isiZip[nama].length, xlsx.readUInt32LE(pos + 24), `ukuran ${nama}`);
+    pos += 46 + panjangNama + xlsx.readUInt16LE(pos + 30) + xlsx.readUInt16LE(pos + 32);
+  }
+  assert.ok(isiZip["xl/media/logo.png"]?.subarray(1, 4).toString() === "PNG", "logo PNG tertanam");
+  assert.match(isiZip["xl/workbook.xml"].toString(), /name="Ringkasan".*name="Kontak &amp; label".*name="Riwayat chat"/s);
+  const lembarKontak = isiZip["xl/worksheets/sheet2.xml"].toString();
+  assert.match(lembarKontak, /Laporan Funnel Lead · Kontak &amp; label/);
+  assert.match(lembarKontak, /By ChatGercep/);
+  assert.match(lembarKontak, /=Bu Rina/, "nama apa adanya di sel teks (tanpa kutip rumus)");
+  assert.match(lembarKontak, /Andi, &quot;gitaris&quot;/);
+  assert.match(lembarKontak, /4\. Paid/);
+  assert.match(isiZip["xl/worksheets/sheet1.xml"].toString(), /2\. Konsultasi/, "nama tahap sendiri di ringkasan");
+  const lembarPesan = isiZip["xl/worksheets/sheet3.xml"].toString();
+  assert.match(lembarPesan, /Boleh Kak, umurnya berapa\?/);
+  assert.doesNotMatch(lembarPesan, /&lt;tahap&gt;|&lt;nilai&gt;/, "tag sistem AI tidak ikut");
+  // PDF bermerek: teks terbaca (font tertanam), kop & footer ChatGercep, filter tahap dari layar.
+  const { teksDariPdf } = await lib("src/lib/pdf.ts");
+  const pdf = await E.pdfFunnel(await N.nomorById(nf.id), { hari: 30, tahap: 0 });
+  assert.equal(Buffer.from(pdf.subarray(0, 5)).toString(), "%PDF-");
+  const teksPdf = (await teksDariPdf(pdf)).teks;
+  for (const x of ["Laporan Funnel Lead", "By ChatGercep", "Bu Rina", "Boleh Kak, umurnya berapa?", "Halaman 1 dari"]) assert.ok(teksPdf.includes(x), `PDF memuat "${x}"`);
+  assert.ok(!teksPdf.includes("<tahap>"));
+  const hanyaPaid = (await teksDariPdf(await E.pdfFunnel(await N.nomorById(nf.id), { hari: 0, tahap: 4 }))).teks;
+  assert.ok(hanyaPaid.includes("Bu Rina") && !hanyaPaid.includes("Andi"), "PDF mengikuti saringan tahap");
+
   // Histori chat terhapus (umur 30 hari): jejak funnel tetap ada & tetap terekspor.
   await sql`DELETE FROM percakapan WHERE kunci = ${k2}`;
   const sisa = await kumpul(F.eksporKontak(nf.id, D.namaTahap(null)));

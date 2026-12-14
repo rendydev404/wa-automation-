@@ -2,7 +2,7 @@
 
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Bot, CircleHelp, Download, FileSpreadsheet, Funnel, Loader2, Pencil, UserRound, X } from "lucide-react";
+import { Bot, CircleHelp, Download, FileSpreadsheet, FileText, Funnel, Loader2, Pencil, UserRound, X } from "lucide-react";
 import type { KontakFunnel } from "@/lib/funnel";
 import { KETERANGAN_TAHAP, MAKS_NAMA_TAHAP, PERIODE_FUNNEL, type PeriodeFunnel, type RekapFunnel, TAHAP_BAWAAN, persenDari, sampaiTahap } from "@/lib/funnel-def";
 import { angka, formatNomor, tanggal } from "@/lib/format";
@@ -23,7 +23,7 @@ interface Data {
 
 /**
  * Funnel Lead satu nomor (src/lib/funnel.ts): rekap jumlah kontak per tahap untuk lead yang masuk dalam periode, daftar
- * kontak (bisa disaring per tahap, tahapnya bisa dikoreksi), nama tahap, dan ekspor CSV. Data awal dari server; ganti
+ * kontak (bisa disaring per tahap, tahapnya bisa dikoreksi), nama tahap, dan ekspor Excel/PDF bermerek + CSV. Data awal dari server; ganti
  * periode/tahap = satu permintaan (yang basi diabaikan).
  */
 export function PanelFunnel({ numberId, nama: namaAwal, aktif, awal }: { numberId: number; nama: string[]; aktif: boolean; awal: Data }) {
@@ -125,7 +125,8 @@ export function PanelFunnel({ numberId, nama: namaAwal, aktif, awal }: { numberI
   const { per, total } = data.rekap;
   const sampai = sampaiTahap(per);
   const labelPeriode = (p: number) => (p === 0 ? t("Semua", "All") : t(`${p} hari`, `${p} days`));
-  const ekspor = (jenis: "kontak" | "pesan") => `/api/funnel/ekspor?nomor=${numberId}&jenis=${jenis}`;
+  const ekspor = (jenis: "kontak" | "pesan" | "excel" | "pdf") =>
+    `/api/funnel/ekspor?nomor=${numberId}&jenis=${jenis}${jenis === "pdf" ? `&hari=${periode}&tahap=${tahap}` : ""}`;
 
   return (
     <section className="card" data-tur="funnel">
@@ -279,25 +280,39 @@ export function PanelFunnel({ numberId, nama: namaAwal, aktif, awal }: { numberI
         <div className="grid gap-3 lg:grid-cols-2">
           <div className="rounded-xl bg-subtle/70 px-4 py-3.5" data-tur="funnel-ekspor">
             <p className="flex items-center gap-1.5 text-[13px] font-semibold">
-              <FileSpreadsheet className="size-4 text-accent" aria-hidden />
-              {t("Ekspor ke CSV", "Export to CSV")}
+              <Download className="size-4 text-accent" aria-hidden />
+              {t("Ekspor laporan", "Export report")}
             </p>
             <p className="hint mt-0.5">
               {t(
-                "Untuk database atau dashboard sales Anda. Kontak berisi semua label (tahap & waktunya, minat); riwayat chat berisi pesan 30 hari terakhir.",
-                "For your own database or sales dashboard. Contacts include every label (stages & timestamps, interest); chat history covers the last 30 days.",
+                "Excel: data lengkap & rapi berlogo ChatGercep (ringkasan, kontak + semua label, riwayat chat 30 hari). PDF: laporan siap dibagikan, mengikuti periode & tahap yang sedang dipilih.",
+                "Excel: complete, tidy data with the ChatGercep logo (summary, contacts + all labels, 30-day chat history). PDF: a shareable report that follows the period & stage selected above.",
               )}
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <a href={ekspor("kontak")} download className="btn btn-ghost h-9 px-3" data-analitik="Ekspor kontak funnel">
-                <Download className="size-4" aria-hidden />
-                {t("Kontak & label", "Contacts & labels")}
+              <a href={ekspor("excel")} download className="btn btn-primary h-9 px-3" data-analitik="Ekspor Excel funnel">
+                <FileSpreadsheet className="size-4" aria-hidden />
+                Excel
               </a>
-              <a href={ekspor("pesan")} download className="btn btn-ghost h-9 px-3" data-analitik="Ekspor riwayat chat funnel">
-                <Download className="size-4" aria-hidden />
-                {t("Riwayat chat", "Chat history")}
+              <a href={ekspor("pdf")} download className="btn btn-ghost h-9 px-3" data-analitik="Ekspor PDF funnel">
+                <FileText className="size-4" aria-hidden />
+                PDF
+                <span className="text-[11.5px] font-medium text-muted">
+                  · {labelPeriode(periode)}
+                  {tahap ? ` · ${nama[tahap - 1]}` : ""}
+                </span>
               </a>
             </div>
+            <p className="mt-2.5 text-[12px] text-muted">
+              {t("Untuk impor ke database: ", "For database import: ")}
+              <a href={ekspor("kontak")} download className="font-semibold text-accent hover:underline" data-analitik="Ekspor kontak funnel">
+                {t("CSV kontak", "Contacts CSV")}
+              </a>
+              {" · "}
+              <a href={ekspor("pesan")} download className="font-semibold text-accent hover:underline" data-analitik="Ekspor riwayat chat funnel">
+                {t("CSV riwayat chat", "Chat history CSV")}
+              </a>
+            </p>
           </div>
           <div className="rounded-xl bg-subtle/70 px-4 py-3.5">
             <div className="flex items-start justify-between gap-3">

@@ -289,9 +289,10 @@ try {
 
     // 4. Tab Funnel berisi: 30 hari (61 / 9 / 6 / 2), seluruh panel + layar atas.
     await buka(`/nomor/${cs.id}#funnel`);
-    await tungguTeks("Ekspor ke CSV");
+    await tungguTeks("Ekspor laporan");
     await fotoLayar(`07-tab-funnel-layar-atas-${akhiran}`);
     await foto(`08-tab-funnel-panel-penuh-${akhiran}`, { pilih: panel });
+    await foto(`08b-kotak-ekspor-excel-pdf-csv-${akhiran}`, { pilih: `document.querySelector('[data-tur="funnel-ekspor"]')` });
 
     // 5. Saring satu tahap (Trial) & periode "Semua".
     await pilihTahap("Trial");
@@ -332,11 +333,12 @@ try {
     await foto(`15-nomor-tanpa-izin-tanpa-tab-funnel-${akhiran}`, { pilih: `document.querySelector('[role="tablist"]')` });
   }
 
-  // Contoh CSV ekspor (diunduh lewat sesi pengguna, disimpan apa adanya).
-  for (const jenis of ["kontak", "pesan"]) {
-    const isi = await evaluasi(`fetch("/api/funnel/ekspor?nomor=${cs.id}&jenis=${jenis}").then((r) => r.text())`);
-    writeFileSync(path.join(keluar, `contoh-ekspor-${jenis}.csv`), isi);
-    console.log(`  csv contoh-ekspor-${jenis}.csv (${isi.split("\r\n").length - 2} baris)`);
+  // Contoh berkas ekspor, diunduh lewat sesi pengguna dari server lokal (persis tombolnya), disimpan apa adanya.
+  for (const [jenis, nama, q] of [["excel", "laporan.xlsx", ""], ["pdf", "laporan-30-hari.pdf", "&hari=30&tahap=0"], ["kontak", "kontak.csv", ""], ["pesan", "riwayat-chat.csv", ""]]) {
+    const r = await evaluasi(`fetch("/api/funnel/ekspor?nomor=${cs.id}&jenis=${jenis}${q}").then(async (r) => { const b = new Uint8Array(await r.arrayBuffer()); let s = ""; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768)); return { ms: 0, tipe: r.headers.get("content-type"), b64: btoa(s) }; })`);
+    const buf = Buffer.from(r.b64, "base64");
+    writeFileSync(path.join(keluar, `contoh-ekspor-${nama}`), buf);
+    console.log(`  unduh contoh-ekspor-${nama} (${(buf.length / 1024).toFixed(0)} KB, ${r.tipe})`);
   }
 } finally {
   chrome.kill();

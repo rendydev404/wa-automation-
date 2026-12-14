@@ -277,12 +277,12 @@ export const TUR_FUNNEL: IsiTur = (t) => [
   },
   {
     sasaran: "funnel-ekspor",
-    judul: t("3. Ekspor ke CSV", "3. Export to CSV"),
+    judul: t("3. Ekspor Excel, PDF, CSV", "3. Export Excel, PDF, CSV"),
     isi: (
       <p>
         {t(
-          "Unduh kontak beserta semua labelnya, atau riwayat chat lengkap, untuk dimasukkan ke database atau dashboard sales Anda.",
-          "Download contacts with all their labels, or the full chat history, to load into your own database or sales dashboard."
+          "Unduh laporan Excel atau PDF berlogo ChatGercep (kontak, semua label, riwayat chat), atau CSV polos untuk dimasukkan ke database Anda.",
+          "Download a ChatGercep-branded Excel or PDF report (contacts, all labels, chat history), or a plain CSV to load into your own database."
         )}
       </p>
     ),

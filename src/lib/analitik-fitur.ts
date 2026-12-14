@@ -84,6 +84,8 @@ const DAFTAR_FITUR = {
   "funnel.nama_tahap": "Ubah nama tahap funnel",
   "funnel.ekspor_kontak": "Ekspor kontak & label (CSV)",
   "funnel.ekspor_pesan": "Ekspor riwayat chat (CSV)",
+  "funnel.ekspor_excel": "Ekspor laporan Funnel (Excel)",
+  "funnel.ekspor_pdf": "Ekspor laporan Funnel (PDF)",
 
   // ---------- Histori percakapan & Uji bot ----------
   "percakapan.hapus": "Hapus satu percakapan",
