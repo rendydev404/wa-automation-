@@ -171,6 +171,8 @@ const DAFTAR_FITUR = {
   "admin.followup_setelan": "Ubah setelan follow-up",
   "admin.followup_lepas_rem": "Lepas rem follow-up",
   "admin.followup_tautkan": "Tautkan chat CS ke akun",
+  "admin.crm_chat": "CRM: buka chat WhatsApp pengguna",
+  "admin.crm_batas": "CRM: ubah batas chat pertama",
   "admin.followup_antre_ulang": "Antrekan ulang follow-up",
   "admin.followup_tulis_ulang": "Tulis ulang pesan follow-up",
   "admin.followup_ubah_pesan": "Ubah pesan follow-up",

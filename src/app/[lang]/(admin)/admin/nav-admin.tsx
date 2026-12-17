@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity, ArrowLeft, Bot, ChartColumnIncreasing, Code2, Ellipsis, LayoutDashboard, LogOut, MessageCircleReply, Package, ScrollText, Settings2, Share2, Users, Wallet } from "lucide-react";
+import { Activity, ArrowLeft, Bot, Contact, ChartColumnIncreasing, Code2, Ellipsis, LayoutDashboard, LogOut, MessageCircleReply, Package, ScrollText, Settings2, Share2, Users, Wallet } from "lucide-react";
 import { logoutAction } from "@/app/actions";
 import { BilahBawah, TabBawah, TabLembar } from "@/components/bilah-bawah";
 
@@ -21,6 +21,7 @@ const MENU: ItemMenu[] = [
   { href: "/admin/analitik", label: "Analitik", ikon: ChartColumnIncreasing },
   { href: "/admin/afiliasi", label: "Afiliasi", ikon: Share2, pusat: true },
   { href: "/admin/developer-api", label: "Developer API", ikon: Code2, pusat: true, developer: true },
+  { href: "/admin/crm", label: "CRM", ikon: Contact, pusat: true },
   { href: "/admin/followup", label: "Follow-up WA", ikon: MessageCircleReply, pusat: true },
   { href: "/admin/pixel", label: "Meta Pixel", ikon: Activity, pusat: true },
   { href: "/admin/ai", label: "Mesin AI", ikon: Bot },

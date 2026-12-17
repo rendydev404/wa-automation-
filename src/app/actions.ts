@@ -2037,6 +2037,38 @@ export async function adminTautChatCsAction(_lalu: Hasil | null, form: FormData)
   );
 }
 
+/** CRM: staf menekan Chat (wa.me terbuka di tab baru oleh tautan itu sendiri); di sini hanya dicatat siapa & kapan. */
+export async function adminCrmHubungiAction(id: number, keadaan: string): Promise<Hasil> {
+  const admin = await requireStaf();
+  const { keadaanSah } = await import("@/lib/crm-def");
+  if (!idSah(id) || !keadaanSah(keadaan)) return { ok: false, pesan: "Data tidak valid." };
+  return jalankanAdmin(
+    [admin.id, "admin.crm_chat"],
+    async () => {
+      const { catatHubungi } = await import("@/lib/crm");
+      await catatHubungi(admin.id, id, keadaan);
+      return "Tercatat.";
+    },
+    "/admin/crm",
+  );
+}
+
+/** CRM: ubah batas chat pertama per staf per hari. */
+export async function adminCrmBatasAction(_lalu: Hasil | null, form: FormData): Promise<Hasil> {
+  const admin = await requireStaf();
+  const n = Number(form.get("batas"));
+  return jalankanAdmin(
+    [admin.id, "admin.crm_batas"],
+    async () => {
+      const { simpanBatasPertama } = await import("@/lib/crm");
+      await simpanBatasPertama(n);
+      await catatLog(admin, "crm_batas_pertama", null, String(n));
+      return `Batas chat pertama: ${n} per hari per staf.`;
+    },
+    "/admin/crm",
+  );
+}
+
 export async function adminAntrekanFollowupAction(id: number): Promise<Hasil> {
   const admin = await requireStaf();
   if (!idSah(id)) return { ok: false, pesan: "Pengguna tidak valid." };

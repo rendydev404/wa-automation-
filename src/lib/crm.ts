@@ -1,0 +1,230 @@
+import "server-only";
+import { type KeadaanCrm, type SumberTelepon, BATAS_PERTAMA_AWAL, BATAS_PERTAMA_MAKS, KEADAAN_CRM, awalHariWib, pesanCrm, teleponSah, urlChatWa } from "./crm-def";
+import { db, getSetting, sekarang, setSetting } from "./db";
+import { type AturanPercobaan, aturanPercobaan, awalBulanWib } from "./langganan";
+import { PenggunaError } from "./pengguna";
+import { infoSesi } from "./wa";
+
+/**
+ * CRM internal: daftar pemilik akun (peran user, aktif) dengan keadaannya dan nomor WhatsApp untuk dihubungi staf.
+ *
+ * Keadaan dihitung di PostgreSQL dalam satu query (tanpa N+1): tiap akun memakai beberapa LATERAL lewat indeks
+ * (langganan_user_sampai_idx, transaksi_user_idx, numbers_user_idx, percakapan.kunci unik, crm_hubungi_user_idx).
+ * Halaman memakai kursor id (tanpa OFFSET); hitungan per tab dikelompokkan di database.
+ *
+ * Nomor yang dihubungi, urutan prioritas:
+ *   1. chat CS yang ditautkan ke akun (users.cs_kunci -> percakapan.telepon): nomor pribadi yang pernah chat kita;
+ *   2. nomor "teruskan ke" milik akun (nomor pribadi pemilik);
+ *   3. nomor yang di-scan (nomor bisnis yang dipakai bot; AI di nomor itu bisa ikut membalas pesan staf).
+ */
+
+const HARI = 86400;
+const TAGIHAN_HARI = 14;
+const MAU_HABIS_HARI = 7;
+
+type Sql = Awaited<ReturnType<typeof db>>;
+
+interface BarisMentah {
+  id: number;
+  nama: string;
+  email: string;
+  created_at: number;
+  login_terakhir: number | null;
+  keadaan: KeadaanCrm;
+  paket_nama: string | null;
+  paket_sampai: number | null;
+  lalu_paket: string | null;
+  lalu_sampai: number | null;
+  tagihan_paket: string | null;
+  tagihan_pada: number | null;
+  trial_sampai: number | null;
+  sesi: string[] | null;
+  wa_bot: string | null;
+  telepon_cs: string | null;
+  pribadi: string | null;
+  hubungi_pada: number | null;
+  hubungi_oleh: string | null;
+}
+
+export interface BarisCrm {
+  id: number;
+  nama: string;
+  email: string;
+  daftarPada: number;
+  loginTerakhir: number | null;
+  keadaan: KeadaanCrm;
+  /** Paket yang relevan untuk keadaannya (aktif / terakhir / yang gagal dibayar). */
+  paket: string | null;
+  /** Paket aktif / terakhir berakhir, atau trial berakhir. */
+  sampai: number | null;
+  telepon: string | null;
+  sumber: SumberTelepon | null;
+  /** Nomor yang di-scan; terhubung = ada sesi WORKING saat ini, null = belum pernah scan. */
+  nomorBot: string | null;
+  terhubung: boolean | null;
+  pesan: string;
+  urlWa: string | null;
+  hubungiPada: number | null;
+  hubungiOleh: string | null;
+}
+
+/** Fragmen SELECT dasar (satu baris per akun) dengan kolom keadaan & telepon. */
+function dasar(sql: Sql, kini: number, a: AturanPercobaan) {
+  const trialDtk = a.ulang === "sekali" && a.hari > 0 ? a.hari * HARI : 0;
+  const kuotaHabis = a.ulang === "bulanan" ? sql`u.kuota_habis_diberitahu >= ${awalBulanWib(kini)}` : sql`u.kuota_habis_diberitahu IS NOT NULL`;
+  return sql`
+    SELECT u.id, u.nama, u.email, u.created_at, u.login_terakhir,
+           pk.nama_paket AS paket_nama, pk.sampai AS paket_sampai, lk.nama_paket AS lalu_paket, lk.sampai AS lalu_sampai,
+           tg.nama_paket AS tagihan_paket, tg.dibuat AS tagihan_pada,
+           CASE WHEN ${trialDtk}::bigint > 0 AND u.percobaan_mulai IS NOT NULL THEN u.percobaan_mulai + ${trialDtk}::bigint END AS trial_sampai,
+           nm.sesi, nm.wa_bot, nm.pribadi, cs.telepon AS telepon_cs,
+           COALESCE(cs.telepon, nm.pribadi, nm.wa_bot) AS telepon,
+           CASE
+             WHEN tg.status IN ('gagal', 'kedaluwarsa') THEN 'gagal_bayar'
+             WHEN pk.sampai IS NOT NULL AND pk.sampai <= ${kini + MAU_HABIS_HARI * HARI} THEN 'mau_habis'
+             WHEN pk.sampai IS NOT NULL THEN 'berlangganan'
+             WHEN lk.sampai IS NOT NULL THEN 'paket_habis'
+             WHEN nm.wa_bot IS NULL THEN 'belum_scan'
+             WHEN ${kuotaHabis} OR (${trialDtk}::bigint > 0 AND u.percobaan_mulai + ${trialDtk}::bigint <= ${kini}) THEN 'trial_habis'
+             ELSE 'trial'
+           END AS keadaan
+      FROM users u
+      LEFT JOIN LATERAL (
+        SELECT l.nama_paket, l.sampai FROM langganan l
+         WHERE l.user_id = u.id AND l.sampai > ${kini}
+         ORDER BY l.sampai DESC, l.id DESC LIMIT 1
+      ) pk ON true
+      LEFT JOIN LATERAL (
+        SELECT l.nama_paket, l.sampai FROM langganan l
+         WHERE l.user_id = u.id AND l.sampai <= ${kini}
+         ORDER BY l.sampai DESC, l.id DESC LIMIT 1
+      ) lk ON true
+      LEFT JOIN LATERAL (
+        SELECT t.nama_paket, t.dibuat, t.status FROM transaksi t
+         WHERE t.user_id = u.id AND t.dibuat >= ${kini - TAGIHAN_HARI * HARI} AND t.status <> 'menunggu'
+           AND t.order_id LIKE 'WA-%' AND t.paket_id IS NOT NULL AND t.api_aplikasi_id IS NULL
+         ORDER BY t.dibuat DESC, t.id DESC LIMIT 1
+      ) tg ON true
+      LEFT JOIN LATERAL (
+        SELECT array_agg(n.sesi ORDER BY n.id) AS sesi,
+               (array_agg(n.wa_id ORDER BY n.last_connected_at DESC NULLS LAST, n.id) FILTER (WHERE n.wa_id IS NOT NULL))[1] AS wa_bot,
+               (array_agg(n.teruskan_ke ORDER BY n.id) FILTER (WHERE n.teruskan_ke IS NOT NULL))[1] AS pribadi
+          FROM numbers n WHERE n.user_id = u.id
+      ) nm ON true
+      LEFT JOIN percakapan cs ON cs.kunci = u.cs_kunci
+     WHERE u.peran = 'user' AND u.status = 'aktif'`;
+}
+
+const polaCari = (mentah?: string) => {
+  const cari = mentah?.trim().toLowerCase().slice(0, 100) ?? "";
+  const digit = cari.replace(/\D/g, "");
+  // "0812…" dicari sebagai "62812…" (telepon tersimpan dalam format internasional).
+  const tel = digit.length >= 4 ? (digit.startsWith("0") ? `62${digit.slice(1)}` : digit) : "";
+  const esc = (s: string) => `%${s.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  return { cari, pola: esc(cari), polaTel: tel ? esc(tel) : "" };
+};
+
+export async function daftarCrm(opsi: { keadaan?: KeadaanCrm | ""; cari?: string; sebelumId?: number; batas?: number; admin: string }) {
+  const [sql, aturan] = await Promise.all([db(), aturanPercobaan()]);
+  const kini = sekarang();
+  const batas = Math.min(Math.max(opsi.batas ?? 25, 1), 100);
+  const k = opsi.keadaan ?? "";
+  const { cari, pola, polaTel } = polaCari(opsi.cari);
+  const baris = await sql<BarisMentah[]>`
+    SELECT x.*, h.pada AS hubungi_pada, h.oleh AS hubungi_oleh
+      FROM (${dasar(sql, kini, aturan)}) x
+      LEFT JOIN LATERAL (
+        SELECT c.pada, a.nama AS oleh FROM crm_hubungi c LEFT JOIN users a ON a.id = c.admin_id
+         WHERE c.user_id = x.id ORDER BY c.pada DESC, c.id DESC LIMIT 1
+      ) h ON true
+     WHERE (${k} = '' OR x.keadaan = ${k})
+       AND (${opsi.sebelumId ?? null}::integer IS NULL OR x.id < ${opsi.sebelumId ?? null}::integer)
+       AND (${cari} = '' OR x.email LIKE ${pola} OR lower(x.nama) LIKE ${pola} OR (${polaTel} <> '' AND x.telepon LIKE ${polaTel}))
+     ORDER BY x.id DESC
+     LIMIT ${batas + 1}`;
+  return { daftar: baris.slice(0, batas).map((b) => olah(b, opsi.admin, kini)), adaLagi: baris.length > batas };
+}
+
+/** Jumlah akun per keadaan (mengikuti pencarian), satu pemindaian dikelompokkan di database. */
+export async function hitungCrm(opsi: { cari?: string } = {}): Promise<Record<KeadaanCrm | "semua", number>> {
+  const [sql, aturan] = await Promise.all([db(), aturanPercobaan()]);
+  const { cari, pola, polaTel } = polaCari(opsi.cari);
+  const baris = await sql<{ keadaan: KeadaanCrm; n: number }[]>`
+    SELECT x.keadaan, COUNT(*)::int AS n
+      FROM (${dasar(sql, sekarang(), aturan)}) x
+     WHERE (${cari} = '' OR x.email LIKE ${pola} OR lower(x.nama) LIKE ${pola} OR (${polaTel} <> '' AND x.telepon LIKE ${polaTel}))
+     GROUP BY x.keadaan`;
+  const hasil = Object.fromEntries([["semua", 0], ...KEADAAN_CRM.map((k) => [k, 0])]) as Record<KeadaanCrm | "semua", number>;
+  for (const b of baris) {
+    hasil[b.keadaan] = b.n;
+    hasil.semua += b.n;
+  }
+  return hasil;
+}
+
+function olah(b: BarisMentah, admin: string, kini: number): BarisCrm {
+  const cs = teleponSah(b.telepon_cs);
+  const pribadi = teleponSah(b.pribadi);
+  const bot = teleponSah(b.wa_bot);
+  const telepon = cs ?? pribadi ?? bot;
+  const sumber: SumberTelepon | null = cs ? "chat_cs" : pribadi ? "pribadi" : bot ? "bot" : null;
+  const paket =
+    b.keadaan === "gagal_bayar" ? b.tagihan_paket : b.keadaan === "paket_habis" ? b.lalu_paket : (b.paket_nama ?? null);
+  const sampai =
+    b.keadaan === "mau_habis" || b.keadaan === "berlangganan" ? b.paket_sampai : b.keadaan === "paket_habis" ? b.lalu_sampai : b.keadaan === "trial" ? b.trial_sampai : null;
+  const pesan = pesanCrm({ keadaan: b.keadaan, nama: b.nama, paket, sampai, tagihanPada: b.tagihan_pada, daftarPada: b.created_at, nomorBot: bot }, admin, kini);
+  return {
+    id: b.id,
+    nama: b.nama,
+    email: b.email,
+    daftarPada: b.created_at,
+    loginTerakhir: b.login_terakhir,
+    keadaan: b.keadaan,
+    paket,
+    sampai,
+    telepon,
+    sumber,
+    nomorBot: bot,
+    terhubung: bot ? (b.sesi ?? []).some((s) => infoSesi(s).status === "WORKING") : null,
+    pesan,
+    urlWa: telepon ? urlChatWa(telepon, pesan) : null,
+    hubungiPada: b.hubungi_pada,
+    hubungiOleh: b.hubungi_oleh,
+  };
+}
+
+/**
+ * Catat staf membuka chat WhatsApp ke akun ini (tombol Chat). pertama dihitung ulang di server (chat CS tertaut dengan
+ * nomor = bukan chat pertama), tidak dipercaya dari klien. Akun yang bukan pengguna biasa diabaikan.
+ */
+export async function catatHubungi(adminId: number, userId: number, keadaan: KeadaanCrm): Promise<boolean> {
+  const sql = await db();
+  const r = await sql`
+    INSERT INTO crm_hubungi(user_id, admin_id, keadaan, pertama, pada)
+    SELECT u.id, ${adminId}, ${keadaan},
+           NOT EXISTS (SELECT 1 FROM percakapan p WHERE p.kunci = u.cs_kunci AND p.telepon IS NOT NULL),
+           ${sekarang()}
+      FROM users u WHERE u.id = ${userId} AND u.peran = 'user'`;
+  return r.count > 0;
+}
+
+/** Batas chat pertama per staf per hari (setelan admin). */
+export async function batasPertama(): Promise<number> {
+  const mentah = await getSetting("crm_batas_pertama");
+  const n = mentah === null || mentah.trim() === "" ? NaN : Number(mentah);
+  return Number.isInteger(n) && n >= 0 ? Math.min(n, BATAS_PERTAMA_MAKS) : BATAS_PERTAMA_AWAL;
+}
+
+export async function simpanBatasPertama(n: number): Promise<void> {
+  if (!Number.isInteger(n) || n < 0 || n > BATAS_PERTAMA_MAKS) throw new PenggunaError(`Batas harus angka 0–${BATAS_PERTAMA_MAKS}.`);
+  await setSetting("crm_batas_pertama", String(n));
+}
+
+/** Jumlah akun berbeda yang dibuka chat pertamanya oleh staf ini sejak awal hari WIB (indeks parsial crm_hubungi_pertama_idx). */
+export async function pertamaHariIni(adminId: number): Promise<number> {
+  const sql = await db();
+  const [r] = await sql<{ n: number }[]>`
+    SELECT COUNT(DISTINCT user_id)::int AS n FROM crm_hubungi
+     WHERE admin_id = ${adminId} AND pertama AND pada >= ${awalHariWib(sekarang())}`;
+  return r.n;
+}
