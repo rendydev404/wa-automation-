@@ -464,7 +464,8 @@ await cek("fitur baru: hanya akun lama yang punya nomor QR, sudah lewat tur awal
   assert.equal(p?.f.kode, f.kode);
   assert.equal(p.tujuan, `/nomor/${lama.n.id}?tur=${f.tur}#pengaturan`);
   assert.equal(await FB.pengumumanFiturBaru(lama.u.id, f.rilis - 1), null, "sebelum rilis");
-  assert.equal(await FB.pengumumanFiturBaru(lama.u.id, f.rilis + f.berlakuHari * 86400), null, "masa berlaku habis");
+  // Sesudah masanya habis pengumuman lain (lebih baru) boleh tampil, asal bukan yang ini.
+  assert.notEqual((await FB.pengumumanFiturBaru(lama.u.id, f.rilis + f.berlakuHari * 86400))?.f.kode, f.kode, "masa berlaku habis");
   assert.equal(await FB.pengumumanFiturBaru((await akun("fb-baru@uji.test", { baru: true })).u.id, kini), null, "akun baru: fiturnya sudah ada sejak daftar");
   assert.equal(await FB.pengumumanFiturBaru((await akun("fb-onboarding@uji.test", { turAwal: true })).u.id, kini), null, "masih di tur awal");
   assert.equal(await FB.pengumumanFiturBaru((await akun("fb-tanpa-nomor@uji.test", { nomor: false })).u.id, kini), null, "tanpa nomor");
@@ -474,6 +475,25 @@ await cek("fitur baru: hanya akun lama yang punya nomor QR, sudah lewat tur awal
   const sudahTur = await akun("fb-sudah-tur@uji.test");
   await P.tandaiTurSelesai(sudahTur.u.id, f.tur);
   assert.equal(await FB.pengumumanFiturBaru(sudahTur.u.id, kini), null, "turnya sudah diputar sendiri");
+});
+
+await cek("fitur baru periode statistik: akun lama dengan nomor apa pun (juga resmi) diarahkan ke kartu statistik nomor pertama", async () => {
+  const FB = await lib("src/lib/fitur-baru.ts");
+  const { FITUR_BARU } = await lib("src/lib/fitur-baru-def.ts");
+  const f = FITUR_BARU.find((x) => x.kode === "periode-nomor");
+  const kini = f.rilis + 3600;
+  const u = await P.buatAkun({ email: "fb-periode@uji.test", nama: "Periode", password: "rahasia-fb-0001" });
+  await sql`UPDATE users SET created_at = ${f.rilis - 86400} WHERE id = ${u.id}`;
+  await P.tandaiTurSelesai(u.id, "dashboard");
+  assert.equal(await FB.pengumumanFiturBaru(u.id, kini), null, "tanpa nomor tidak diumumkan");
+  const n = await tambahNomor("periode", u.id);
+  await sql`UPDATE numbers SET jalur = 'resmi' WHERE id = ${n.id}`;
+  globalThis.__waNomor.janji = null;
+  const p = await FB.pengumumanFiturBaru(u.id, kini);
+  assert.equal(p?.f.kode, "periode-nomor");
+  assert.equal(p.tujuan, `/nomor/${n.id}?tur=periode#koneksi`);
+  await P.tandaiTurSelesai(u.id, "periode");
+  assert.equal(await FB.pengumumanFiturBaru(u.id, kini), null, "turnya sudah diputar");
 });
 
 await cek("fitur baru bersyarat (Katalog Pintar): hanya akun yang punya nomor diizinkan staf & berbayar, juga akun yang dibuat sesudah rilis; ke tab Katalog nomor yang diizinkan", async () => {

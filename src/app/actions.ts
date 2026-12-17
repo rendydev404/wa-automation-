@@ -390,6 +390,23 @@ export async function hubungkanWaAction(id: number): Promise<Hasil> {
   }
 }
 
+/** Statistik nomor untuk rentang tanggal sendiri (pemilih periode "Custom" di detail nomor). */
+export async function angkaNomorCustomAction(id: number, dari: string, sampai: string): Promise<Hasil & { angka?: import("@/lib/periode-nomor").AngkaPeriode }> {
+  const user = await requireUser();
+  const nomor = await nomorUntuk(user, id);
+  const { b, t } = await teksPermintaan();
+  if (!nomor) return nomorTidakAda(t);
+  const [{ periksaCustom }, { angkaRentang }, { tanggalWib }] = await Promise.all([import("@/lib/periode-nomor"), import("@/lib/stat-periode"), import("@/lib/numbers")]);
+  const hariIni = tanggalWib();
+  const galat = periksaCustom(dari, sampai, hariIni, b);
+  if (galat) return { ok: false, pesan: galat };
+  try {
+    return { ok: true, angka: await angkaRentang(nomor.id, { dari, sampai }, hariIni) };
+  } catch (e) {
+    return { ok: false, pesan: pesanGalat(e, b) };
+  }
+}
+
 export async function kodePairingWaAction(id: number, telepon: string): Promise<Hasil & { kode?: string }> {
   { const kunci = await fiturTerkunci("nomor"); if (kunci) return kunci; }
   const user = await requireUser();
@@ -1266,7 +1283,7 @@ export async function adminAiAction(_lalu: Hasil | null, form: FormData): Promis
 
 // ---------- Tur panduan ----------
 
-const TUR_SAH = new Set(["dashboard", "nomor", "admin", "kontak", "katalog-pintar", "salin-katalog", "funnel"]);
+const TUR_SAH = new Set(["dashboard", "nomor", "admin", "kontak", "katalog-pintar", "salin-katalog", "funnel", "periode"]);
 
 /** Pengumuman fitur baru sudah dilihat (dibuka atau ditutup): tidak ditampilkan lagi di perangkat mana pun. */
 export async function tandaiFiturBaruAction(kode: string): Promise<void> {

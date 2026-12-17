@@ -23,9 +23,9 @@ export interface FiturBaru {
   tur: string;
   /**
    * Halaman tujuan. `nomor-qr` = tab Pengaturan nomor pertama yang tersambung lewat scan QR (pengguna tanpa nomor itu
-   * dilewati); `nomor-katalog` = tab Katalog nomor pertama.
+   * dilewati); `nomor-katalog` = tab Katalog nomor pertama; `nomor-statistik` = kartu statistik nomor pertama.
    */
-  tujuan: "nomor-qr" | "nomor-katalog" | "nomor-funnel";
+  tujuan: "nomor-qr" | "nomor-katalog" | "nomor-funnel" | "nomor-statistik";
   /**
    * Hanya untuk akun yang memenuhi syarat ini (mis. diizinkan staf). Fitur bersyarat juga diumumkan ke akun yang dibuat
    * sesudah rilis, karena aksesnya baru diberikan belakangan.
@@ -34,6 +34,18 @@ export interface FiturBaru {
 }
 
 export const FITUR_BARU: readonly FiturBaru[] = [
+  {
+    kode: "periode-nomor",
+    rilis: Math.floor(Date.UTC(2026, 11, 17, 2, 0) / 1000), // 17 Des 2026 09.00 WIB
+    berlakuHari: 60,
+    judul: { id: "Baru: lihat statistik nomor per periode + jumlah prospek", en: "New: number stats by period + prospect count" },
+    isi: {
+      id: "Di halaman nomor, pilih Hari ini, Kemarin, 7 hari, 30 hari, Bulan ini, atau tanggal sendiri. Angka pesan masuk, balasan AI, pelanggan, dan prospek Hot/Warm/Cold ikut berubah, lengkap dengan perbandingan periode sebelumnya.",
+      en: "On the number page, pick Today, Yesterday, 7 days, 30 days, This month, or your own dates. Incoming messages, AI replies, customers, and Hot/Warm/Cold prospects follow, compared with the previous period.",
+    },
+    tur: "periode",
+    tujuan: "nomor-statistik",
+  },
   {
     kode: "funnel",
     rilis: Math.floor(Date.UTC(2026, 11, 14, 7, 0) / 1000), // 14 Des 2026 14.00 WIB
@@ -90,4 +102,4 @@ export const FITUR_BARU: readonly FiturBaru[] = [
 export const KUNCI_LIHAT = (kode: string) => `baru:${kode}`;
 
 /** Jalur halaman tujuan (tanpa awalan bahasa); `?tur=` memutar turnya begitu halaman tampil. */
-export const jalurFiturBaru = (f: FiturBaru, numberId: number) => `/nomor/${numberId}?tur=${encodeURIComponent(f.tur)}#${f.tujuan === "nomor-katalog" ? "katalog" : f.tujuan === "nomor-funnel" ? "funnel" : "pengaturan"}`;
+export const jalurFiturBaru = (f: FiturBaru, numberId: number) => `/nomor/${numberId}?tur=${encodeURIComponent(f.tur)}#${f.tujuan === "nomor-katalog" ? "katalog" : f.tujuan === "nomor-funnel" ? "funnel" : f.tujuan === "nomor-statistik" ? "koneksi" : "pengaturan"}`;

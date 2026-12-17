@@ -289,6 +289,34 @@ export const TUR_FUNNEL: IsiTur = (t) => [
   },
 ];
 
+/** Panduan sorotan filter periode statistik di halaman nomor (stat-periode-nomor.tsx). */
+export const TUR_PERIODE: IsiTur = (t) => [
+  {
+    sasaran: "periode-nomor",
+    judul: t("1. Pilih periode", "1. Pick a period"),
+    isi: (
+      <p>
+        {t(
+          "Lihat angka hari ini, kemarin, 7 hari, 30 hari, bulan ini, atau pilih tanggal sendiri lewat Custom.",
+          "See today, yesterday, 7 days, 30 days, this month, or pick your own dates with Custom."
+        )}
+      </p>
+    ),
+  },
+  {
+    sasaran: "stat-periode",
+    judul: t("2. Angka ikut berubah", "2. The numbers follow"),
+    isi: (
+      <p>
+        {t(
+          "Pesan masuk, balasan AI, pelanggan yang chat, dan prospek Hot/Warm/Cold dihitung untuk periode itu, dibandingkan dengan periode sebelumnya.",
+          "Incoming messages, AI replies, customers who chatted, and Hot/Warm/Cold prospects are counted for that period and compared with the one before."
+        )}
+      </p>
+    ),
+  },
+];
+
 /** Panduan sorotan "Salin ke nomor lain" di tab Katalog (salin-katalog.tsx). */
 export const TUR_SALIN_KATALOG: IsiTur = (t) => [
   {

@@ -4,7 +4,7 @@ import type { FiturApi } from "@/lib/api-def";
 import { fiturBoleh } from "@/lib/mesin/lisensi";
 import Link from "@/components/link";
 import { notFound } from "next/navigation";
-import { BookOpenText, Bot, ChevronRight, FileText, FlaskConical, Funnel, Lightbulb, MessageCircleMore, MessagesSquare, Package, Repeat, Settings2, Smartphone, Users } from "lucide-react";
+import { BookOpenText, ChevronRight, FlaskConical, Funnel, Lightbulb, MessagesSquare, Package, Repeat, Settings2, Smartphone } from "lucide-react";
 import { ConnectionCard } from "@/components/connection-card";
 import { HistoriPercakapan } from "@/components/conversation-history";
 import { KnowledgePanel } from "@/components/knowledge-panel";
@@ -13,7 +13,6 @@ import { TabNomor } from "@/components/tab-nomor";
 import { PanelPelajaran } from "@/components/panel-pelajaran";
 import { PanelKontak } from "@/components/panel-kontak";
 import { HapusNomor, LencanaTerhubung, NumberSettings, SaklarBot, SaklarSinkron } from "@/components/number-settings";
-import { KartuStat, Meter, Sparkline } from "@/components/stat";
 import { TestChat } from "@/components/test-chat";
 import { PanelKatalog } from "@/components/panel-katalog";
 import { KartuSapaan, KartuTelegram, KatalogPintarTerkunci } from "@/components/katalog-pintar";
@@ -29,10 +28,12 @@ import { awalPeriode, daftarFunnel, rekapFunnel, statusFunnel } from "@/lib/funn
 import { namaTahap } from "@/lib/funnel-def";
 import { sisaKuotaAi, syaratBotTerpenuhi } from "@/lib/langganan";
 import { sekarang } from "@/lib/db";
-import { angka, formatNomor, tanggal } from "@/lib/format";
+import { formatNomor, tanggal } from "@/lib/format";
 import { teksHalaman } from "@/lib/bahasa-halaman";
 import { BATAS_UTUH, daftarDokumen } from "@/lib/knowledge";
-import { type Nomor, nomorMilik, statHarian, tanggalWib } from "@/lib/numbers";
+import { type Nomor, nomorMilik, tanggalWib } from "@/lib/numbers";
+import { angkaPeriodeTetap } from "@/lib/stat-periode";
+import { StatPeriodeNomor } from "@/components/stat-periode-nomor";
 import { bolehLihatChat, nomorUntuk } from "@/lib/akses";
 import { daftarPelajaran, jumlahPelajaran } from "@/lib/pelajaran";
 import { daftarKontak, ringkasanKontak } from "@/lib/kontak";
@@ -45,7 +46,6 @@ import { turSelesai } from "@/lib/pengguna";
 import { konfigurasi as konfigurasiSinkron, nomorSinkron, statusSinkron, type Status } from "@/lib/sinkron";
 import { nomorSinkronCg, statusSinkronCg, type StatusCg } from "@/lib/sinkron-cg";
 import { nomorSinkronAa, statusSinkronAa, type StatusAa } from "@/lib/sinkron-aa";
-import { deretHarian, hariTerakhir, persen } from "@/lib/tren";
 import { staf } from "@/lib/peran";
 
 function teksStatusSinkron(s: Status | StatusCg | StatusAa): string {
@@ -91,8 +91,8 @@ async function Isi({ params }: { params: Promise<{ id: string }> }) {
   // Histori chat hanya untuk pemilik nomor & developer: admin yang membuka nomor pengguna lain tidak memuat isi percakapan sama sekali.
   const lihatChat = bolehLihatChat(user, nomor);
 
-  const hari = hariTerakhir(tanggalWib(), 7);
-  const [dokumen, sinkronIds, statusSs, sinkronCgIds, statusCg, sinkronAaIds, statusAa, ringkasanChat, daftarChat, stat, totalPelajaran, pelajaran, tur, produkDasar, katalogAktif, ml, sisaAi, pintar, funnel] = await Promise.all([
+  const hariIni = tanggalWib();
+  const [dokumen, sinkronIds, statusSs, sinkronCgIds, statusCg, sinkronAaIds, statusAa, ringkasanChat, daftarChat, angkaPeriode, totalPelajaran, pelajaran, tur, produkDasar, katalogAktif, ml, sisaAi, pintar, funnel] = await Promise.all([
     daftarDokumen(id, admin),
     admin ? nomorSinkron() : Promise.resolve([] as number[]),
     admin ? statusSinkron() : Promise.resolve(null),
@@ -102,7 +102,7 @@ async function Isi({ params }: { params: Promise<{ id: string }> }) {
     admin ? statusSinkronAa() : Promise.resolve(null),
     ringkasanPercakapan(id),
     lihatChat ? daftarPercakapan(id) : Promise.resolve({ daftar: [], adaLagi: false }),
-    statHarian(hari[0], id),
+    angkaPeriodeTetap(id, hariIni),
     jumlahPelajaran(id),
     daftarPelajaran(id),
     turSelesai(user.id),
@@ -126,9 +126,6 @@ async function Isi({ params }: { params: Promise<{ id: string }> }) {
   const adaKnowledge = total > 0;
   const adaKuota = syaratBotTerpenuhi(true, sisaAi);
   const siap = syaratBotTerpenuhi(adaKnowledge, sisaAi);
-  const tren = deretHarian(hari, stat);
-  const kini = tren[tren.length - 1];
-  const rasio = persen(kini.dibalas, kini.masuk);
 
   const kartuSinkron = admin && (
     <aside className="min-w-0 space-y-4">
@@ -186,39 +183,14 @@ async function Isi({ params }: { params: Promise<{ id: string }> }) {
         </div>
       </header>
 
-      <section aria-label={t("Statistik nomor ini", "Stats for this number")} className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        <KartuStat
-          label={t("Pesan masuk hari ini", "Messages in today")}
-          nilai={angka(kini.masuk, b)}
-          ikon={<MessageCircleMore className="size-4" aria-hidden />}
-          keterangan={t("7 hari: ", "7 days: ") + angka(tren.reduce((a, x) => a + x.masuk, 0), b)}
-        >
-          <Sparkline nilai={tren.map((x) => x.masuk)} warna="var(--c-seri-masuk)" className="h-7 w-[calc(100%-6px)]" />
-        </KartuStat>
-        <KartuStat
-          label={t("Dibalas AI hari ini", "AI replies today")}
-          nilai={angka(kini.dibalas, b)}
-          ikon={<Bot className="size-4" aria-hidden />}
-          keterangan={rasio === null ? t("Belum ada pesan masuk", "No incoming messages yet") : t(`${rasio}% dari pesan masuk`, `${rasio}% of incoming messages`)}
-        >
-          {rasio !== null && <Meter persen={rasio} label={t("Persentase pesan yang dibalas AI hari ini", "Share of messages AI replied to today")} />}
-        </KartuStat>
-        <KartuStat
-          label={t("Pelanggan", "Customers")}
-          nilai={angka(ringkasanChat.total_percakapan, b)}
-          ikon={<Users className="size-4" aria-hidden />}
-          keterangan={t(
-            `${angka(ringkasanChat.total_masuk)} pesan masuk sepanjang waktu`,
-            `${angka(ringkasanChat.total_masuk, b)} incoming ${ringkasanChat.total_masuk === 1 ? "message" : "messages"} all time`,
-          )}
-        />
-        <KartuStat
-          label={t("Dokumen Informasi Usaha", "Business Info documents")}
-          nilai={angka(dokumen.length, b)}
-          ikon={<FileText className="size-4" aria-hidden />}
-          keterangan={total === 0 ? t("Belum ada isi", "Empty so far") : t(`${angka(total)} karakter`, `${angka(total, b)} characters`)}
-        />
-      </section>
+      <StatPeriodeNomor
+        numberId={id}
+        b={b}
+        hariIni={hariIni}
+        tetap={angkaPeriode}
+        pelangganTotal={ringkasanChat.total_percakapan}
+        masukTotal={ringkasanChat.total_masuk}
+      />
 
       <TurOtomatis nama="nomor" langkah={TUR_NOMOR} sudah={tur.includes("nomor")} />
 

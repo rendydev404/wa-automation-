@@ -40,6 +40,7 @@ export async function pengumumanFiturBaru(userId: number, kini = sekarang()): Pr
       if (!r) continue;
       return { f, tujuan: jalurFiturBaru(f, r.number_id) };
     }
+    if (f.tujuan === "nomor-statistik" && nomor[0]) return { f, tujuan: jalurFiturBaru(f, nomor[0].id) };
     if (f.tujuan === "nomor-qr" && nomorQr) return { f, tujuan: jalurFiturBaru(f, nomorQr.id) };
     if (f.tujuan === "nomor-katalog" && nomor[0]) {
       // Katalog Pintar diizinkan per nomor: arahkan ke nomor yang benar-benar diizinkan.
