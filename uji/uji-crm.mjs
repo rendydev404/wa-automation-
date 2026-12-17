@@ -125,6 +125,8 @@ await cek("pesan sesuai keadaan & tautan wa.me berisi pesan itu", async () => {
   const g = per(d, gagal);
   assert.match(g.pesan, /^Halo Fani, kami dari tim ChatGerCep/);
   assert.doesNotMatch(g.pesan, /\bsaya\b|Rendy/, "atas nama tim, tanpa nama staf");
+  // Emoji/karakter khusus bisa tampil sebagai "�" di halaman wa.me: pesan hanya huruf, angka, tanda baca ASCII.
+  for (const b of d) assert.match(b.pesan, /^[\x20-\x7E\n]+$/, `pesan akun ${b.id} berisi karakter non-ASCII`);
   assert.match(g.pesan, /pembayaran paket Pro/);
   assert.equal(g.urlWa, `https://wa.me/6285555555555?text=${encodeURIComponent(g.pesan)}`);
   assert.match(per(d, mauHabis).pesan, /paket Starter akan berakhir .*\(3 hari lagi\)/);

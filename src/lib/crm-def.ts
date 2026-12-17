@@ -91,7 +91,7 @@ export function sebutPaket(nama: string | null, awalBesar = false): string {
  * Bahasa sopan-santai, satu ajakan jelas, tanpa tautan (staf bisa menambahkannya sendiri di WhatsApp sebelum mengirim).
  */
 export function pesanCrm(d: DataPesanCrm, kini: number): string {
-  const sapa = `Halo ${namaSapaan(d.nama)}, kami dari tim ${MEREK} 👋`;
+  const sapa = `Halo ${namaSapaan(d.nama)}, kami dari tim ${MEREK}.`;
   const paket = sebutPaket(d.paket);
   const nomor = d.nomorBot ? ` di nomor +${d.nomorBot}` : "";
   switch (d.keadaan) {
