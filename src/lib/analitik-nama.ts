@@ -42,6 +42,7 @@ export const NAMA_HALAMAN: Record<PolaHalaman, string> = {
   "/admin/afiliasi": "Admin · Afiliasi",
   "/admin/ai": "Admin · Mesin AI",
   "/admin/aturan": "Admin · Aturan",
+  "/admin/crm": "Admin · CRM",
   "/admin/followup": "Admin · Follow-up WA",
   "/admin/followup/prospek": "Admin · Follow-up prospek",
   "/admin/followup/jalur": "Admin · Jalur WhatsApp (resmi / QR)",
