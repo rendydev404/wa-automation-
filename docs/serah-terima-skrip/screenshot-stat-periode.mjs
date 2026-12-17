@@ -61,7 +61,10 @@ for (let c = 1; c <= 420; c++) {
     RETURNING id`;
   for (const h of hariAktif) {
     const w = PN.awalWib(PN.geserHari(hariIni, -h)) + (9 + (c % 12)) * 3600;
-    await sql`INSERT INTO pesan_chat(percakapan_id, peran, teks, waktu) VALUES (${p.id}, 0, 'Halo kak', ${Math.min(w, t - 60)}), (${p.id}, 1, 'Halo!', ${Math.min(w + 30, t - 30)})`;
+    // Kebanyakan dijawab AI; sebagian hanya dijawab admin dari HP; sedikit belum dijawab.
+    const peranJawab = c % 11 === 0 ? null : c % 7 === 0 ? 2 : 1;
+    await sql`INSERT INTO pesan_chat(percakapan_id, peran, teks, waktu) VALUES (${p.id}, 0, 'Halo kak', ${Math.min(w, t - 60)})`;
+    if (peranJawab !== null) await sql`INSERT INTO pesan_chat(percakapan_id, peran, teks, waktu) VALUES (${p.id}, ${peranJawab}, 'Halo!', ${Math.min(w + 30, t - 30)})`;
   }
 }
 // Akun lama (dibuat sebelum fitur rilis) supaya pengumuman "Fitur baru" tampil di dasbor.

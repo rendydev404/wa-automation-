@@ -85,6 +85,12 @@ export interface AngkaPeriode extends Rentang {
   /** Pelanggan berbeda yang mengirim pesan dalam rentang; null = di luar jangkauan histori chat. */
   pelanggan: number | null;
   /**
+   * Chat pelanggan dalam rentang menurut siapa yang menjawabnya (jumlahnya = pelanggan): ai, admin (hanya dibalas
+   * manusia), belum (tidak dijawab di rentang itu; `disaring` = bagian dari belum yang spam / dibisukan penyaring).
+   * null = di luar jangkauan histori chat.
+   */
+  chat: { ai: number; admin: number; belum: number; disaring: number } | null;
+  /**
    * Chat prospek yang terakhir dinilai AI dalam rentang, menurut tingkat minat saat dinilai: hot (siap beli), warm
    * (menimbang serius), cold (minat tipis). Penilaian terbaru saja yang tersimpan per chat, jadi rentang lampau adalah
    * perkiraan (chat yang dinilai ulang belakangan pindah ke rentang terbarunya).

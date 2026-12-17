@@ -18,7 +18,7 @@ import {
  * Statistik satu nomor per periode (halaman detail nomor). Hemat: semua periode tetap dihitung dari DUA query kecil
  * lalu dipilih di klien tanpa permintaan baru; rentang custom = dua query yang sama untuk rentang itu.
  *   - pesan masuk & dibalas AI: tabel stats (satu baris per nomor per tanggal WIB, PK (number_id, tanggal));
- *   - pelanggan chat: pasangan (percakapan, hari) dari pesan pelanggan, lewat percakapan_nomor_waktu_idx (hanya chat
+ *   - chat & siapa yang menjawab: (percakapan, hari, peran) dari histori pesan, lewat percakapan_nomor_waktu_idx (hanya chat
  *     yang aktif sejak awal rentang) + pesan_chat_percakapan_idx; histori pesan hanya HARI_RIWAYAT_CHAT hari;
  *   - prospek hot/warm/cold: penilaian minat terakhir AI per chat (percakapan.minat, minat_pada), indeks yang sama.
  */
@@ -33,16 +33,24 @@ async function barisStat(sql: Sql, numberId: number, dari: string, sampai: strin
   return new Map(baris.map((b) => [b.tanggal, b]));
 }
 
-/** Pasangan (percakapan, nomor hari WIB) yang berisi pesan pelanggan dalam rentang. */
-async function hariPelanggan(sql: Sql, numberId: number, dari: string, sampai: string): Promise<{ c: number; h: number }[]> {
+interface Aktivitas {
+  /** percakapan, nomor hari WIB, peran pengirim (0 pelanggan, 1 AI, 2 admin), chat disaring (spam / dibisukan penyaring). */
+  c: number;
+  h: number;
+  r: number;
+  s: boolean;
+}
+
+/** Siapa saja yang mengirim pesan di tiap chat per hari WIB dalam rentang (satu baris per chat x hari x peran). */
+async function aktivitasChat(sql: Sql, numberId: number, dari: string, sampai: string): Promise<Aktivitas[]> {
   const a = awalWib(dari);
   const z = awalWib(geserHari(sampai, 1));
-  return sql<{ c: number; h: number }[]>`
-    SELECT m.percakapan_id AS c, ((m.waktu + 25200) / 86400)::int AS h
+  return sql<Aktivitas[]>`
+    SELECT m.percakapan_id AS c, ((m.waktu + 25200) / 86400)::int AS h, m.peran::int AS r, (p.spam = 1 OR p.prospek IN (2, 3)) AS s
       FROM percakapan p
-      JOIN pesan_chat m ON m.percakapan_id = p.id AND m.peran = 0 AND m.waktu >= ${a} AND m.waktu < ${z}
+      JOIN pesan_chat m ON m.percakapan_id = p.id AND m.waktu >= ${a} AND m.waktu < ${z}
      WHERE p.number_id = ${numberId} AND p.terakhir_pada >= ${a}
-     GROUP BY 1, 2`;
+     GROUP BY 1, 2, 3, 4`;
 }
 
 /**
@@ -67,7 +75,7 @@ const hitungProspek = (baris: { m: number; h: number }[], r: Rentang): AngkaPeri
   return hasil;
 };
 
-function rakit(r: Rentang, stat: Map<string, { masuk: number; dibalas: number }>, pelanggan: number | null, prospek: AngkaPeriode["prospek"]): AngkaPeriode {
+function rakit(r: Rentang, stat: Map<string, { masuk: number; dibalas: number }>, chat: AngkaPeriode["chat"], prospek: AngkaPeriode["prospek"]): AngkaPeriode {
   const jumlah = (x: Rentang) =>
     daftarHari(x.dari, x.sampai).reduce((s, t) => ({ masuk: s.masuk + (stat.get(t)?.masuk ?? 0), dibalas: s.dibalas + (stat.get(t)?.dibalas ?? 0) }), { masuk: 0, dibalas: 0 });
   const kini = jumlah(r);
@@ -79,18 +87,41 @@ function rakit(r: Rentang, stat: Map<string, { masuk: number; dibalas: number }>
     dibalas: kini.dibalas,
     masukLalu: lalu.masuk,
     dibalasLalu: lalu.dibalas,
-    pelanggan,
+    pelanggan: chat ? chat.ai + chat.admin + chat.belum : null,
+    chat,
     prospek,
     deret: hariDeret.map((t) => ({ tanggal: t, masuk: stat.get(t)?.masuk ?? 0, dibalas: stat.get(t)?.dibalas ?? 0 })),
   };
 }
 
-const hitungPelanggan = (pasangan: { c: number; h: number }[], r: Rentang): number => {
+/**
+ * Chat pelanggan dalam rentang (ada pesan pelanggan) menurut siapa yang menjawabnya di rentang itu: AI bila ada
+ * balasan AI, admin bila hanya dijawab manusia, selain itu belum dijawab (disaring = belum dijawab karena spam /
+ * dibisukan penyaring prospek, memang sengaja tidak dijawab AI).
+ */
+const hitungChat = (baris: Aktivitas[], r: Rentang): NonNullable<AngkaPeriode["chat"]> => {
   const a = nomorHari(r.dari);
   const z = nomorHari(r.sampai);
-  const set = new Set<number>();
-  for (const p of pasangan) if (p.h >= a && p.h <= z) set.add(p.c);
-  return set.size;
+  const per = new Map<number, { pelanggan: boolean; ai: boolean; admin: boolean; saring: boolean }>();
+  for (const b of baris) {
+    if (b.h < a || b.h > z) continue;
+    const x = per.get(b.c) ?? { pelanggan: false, ai: false, admin: false, saring: b.s };
+    if (b.r === 0) x.pelanggan = true;
+    else if (b.r === 1) x.ai = true;
+    else x.admin = true;
+    per.set(b.c, x);
+  }
+  const hasil = { ai: 0, admin: 0, belum: 0, disaring: 0 };
+  for (const x of per.values()) {
+    if (!x.pelanggan) continue;
+    if (x.ai) hasil.ai += 1;
+    else if (x.admin) hasil.admin += 1;
+    else {
+      hasil.belum += 1;
+      if (x.saring) hasil.disaring += 1;
+    }
+  }
+  return hasil;
 };
 
 /** Pelanggan chat bisa dihitung bila awal rentang masih di dalam histori pesan. */
@@ -104,15 +135,15 @@ export async function angkaPeriodeTetap(numberId: number, hariIni: string): Prom
   const awal = [...Object.values(rentang).map((r) => rentangLalu(r).dari), geserHari(hariIni, -7)].sort()[0];
   // Histori chat: 30 hari terakhir sudah mencakup semua periode tetap yang masih di dalam histori.
   const awalMinat = [rentang["30"].dari, rentang.bulan.dari].sort()[0];
-  const [stat, pasangan, minat] = await Promise.all([
+  const [stat, aktivitas, minat] = await Promise.all([
     barisStat(sql, numberId, awal, hariIni),
-    hariPelanggan(sql, numberId, rentang["30"].dari, hariIni),
+    aktivitasChat(sql, numberId, rentang["30"].dari, hariIni),
     minatProspek(sql, numberId, awalMinat, hariIni),
   ]);
   return Object.fromEntries(
     PERIODE_TETAP.map((p) => [
       p,
-      rakit(rentang[p], stat, dalamRiwayat(rentang[p], hariIni) ? hitungPelanggan(pasangan, rentang[p]) : null, hitungProspek(minat, rentang[p])),
+      rakit(rentang[p], stat, dalamRiwayat(rentang[p], hariIni) ? hitungChat(aktivitas, rentang[p]) : null, hitungProspek(minat, rentang[p])),
     ]),
   ) as Record<PeriodeTetap, AngkaPeriode>;
 }
@@ -121,11 +152,11 @@ export async function angkaPeriodeTetap(numberId: number, hariIni: string): Prom
 export async function angkaRentang(numberId: number, r: Rentang, hariIni: string): Promise<AngkaPeriode> {
   const sql = await db();
   const pakaiChat = dalamRiwayat(r, hariIni);
-  const [stat, pasangan, minat] = await Promise.all([
+  const [stat, aktivitas, minat] = await Promise.all([
     // Pembanding + deret 7 hari bila rentangnya satu hari.
     barisStat(sql, numberId, [rentangLalu(r).dari, geserHari(r.sampai, -6)].sort()[0], r.sampai),
-    pakaiChat ? hariPelanggan(sql, numberId, r.dari, r.sampai) : Promise.resolve([]),
+    pakaiChat ? aktivitasChat(sql, numberId, r.dari, r.sampai) : Promise.resolve([]),
     minatProspek(sql, numberId, r.dari, r.sampai),
   ]);
-  return rakit(r, stat, pakaiChat ? hitungPelanggan(pasangan, r) : null, hitungProspek(minat, r));
+  return rakit(r, stat, pakaiChat ? hitungChat(aktivitas, r) : null, hitungProspek(minat, r));
 }

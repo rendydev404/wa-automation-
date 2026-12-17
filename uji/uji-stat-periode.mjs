@@ -57,6 +57,10 @@ await chat(n.id, "C", [[0, jam(P.geserHari(HARI, -20))]]);
 await chat(n.id, "D", [[0, jam(P.geserHari(HARI, -40))]]);
 await chat(n.id, "E", [[1, jam(HARI)]]);
 await chat(lain.id, "F", [[0, jam(HARI)]]);
+// G: pelanggan 2 hari lalu dijawab admin dari HP (peran 2); H: pelanggan hari ini, chat spam, tidak dijawab.
+await chat(n.id, "G", [[0, jam(P.geserHari(HARI, -2), 9)], [2, jam(P.geserHari(HARI, -2), 10)]]);
+await chat(n.id, "H", [[0, jam(HARI, 7)]]);
+await sql`UPDATE percakapan SET spam = 1 WHERE kunci = 'H'`;
 // Prospek (penilaian minat terakhir AI): A hot hari ini, B warm 3 hari lalu, C cold 20 hari lalu, D hot 40 hari lalu,
 // E hot tapi spam (tidak dihitung), F hot di nomor lain (tidak dihitung).
 const minat = (kunci, m, hariLalu, spam = 0) =>
@@ -99,8 +103,19 @@ await cek("angka kelima periode tetap: masuk, dibalas, pembanding, deret, pelang
   assert.equal(a["30"].deret.length, 30);
   assert.deepEqual(
     Object.fromEntries(P.PERIODE_TETAP.map((p) => [p, a[p].pelanggan])),
-    { hari: 1, kemarin: 1, "7": 2, "30": 3, bulan: 2 },
-    "A, B, C; D di luar 30 hari; pesan bot & nomor lain tidak dihitung",
+    { hari: 2, kemarin: 1, "7": 4, "30": 5, bulan: 4 },
+    "A, B, C, G, H; D di luar 30 hari; chat tanpa pesan pelanggan & nomor lain tidak dihitung",
+  );
+  assert.deepEqual(
+    Object.fromEntries(P.PERIODE_TETAP.map((p) => [p, a[p].chat])),
+    {
+      hari: { ai: 1, admin: 0, belum: 1, disaring: 1 }, // A dijawab AI; H spam belum dijawab
+      kemarin: { ai: 0, admin: 0, belum: 1, disaring: 0 }, // A kemarin 23.00 belum dijawab di hari itu
+      "7": { ai: 1, admin: 1, belum: 2, disaring: 1 }, // A AI, G admin, B & H belum
+      "30": { ai: 1, admin: 1, belum: 3, disaring: 1 }, // + C belum
+      bulan: { ai: 1, admin: 1, belum: 2, disaring: 1 },
+    },
+    "chat per siapa yang menjawab",
   );
   assert.deepEqual(
     Object.fromEntries(P.PERIODE_TETAP.map((p) => [p, a[p].prospek])),
@@ -124,9 +139,11 @@ await cek("rentang custom: validasi & angka; di luar histori chat = pelanggan nu
   assert.equal(P.periksaCustom("2026-12-01", HARI, HARI), null);
   const c = await S.angkaRentang(n.id, { dari: "2026-12-14", sampai: "2026-12-16" }, HARI);
   assert.equal(c.masuk, jumlah("2026-12-14", "2026-12-16", "masuk"));
-  assert.equal(c.pelanggan, 2, "A (kemarin) & B (3 hari lalu)");
+  assert.equal(c.pelanggan, 3, "A (kemarin), B (3 hari lalu), G (2 hari lalu)");
+  assert.deepEqual(c.chat, { ai: 0, admin: 1, belum: 2, disaring: 0 });
   const tua = await S.angkaRentang(n.id, { dari: "2026-10-01", sampai: "2026-11-30" }, HARI);
   assert.equal(tua.pelanggan, null);
+  assert.equal(tua.chat, null);
   assert.deepEqual((await S.angkaRentang(n.id, { dari: "2026-11-01", sampai: "2026-11-30" }, HARI)).prospek, { hot: 1, warm: 0, cold: 1 }, "prospek tetap terhitung di luar histori chat (D & C)");
   assert.equal(tua.masuk, jumlah("2026-10-08", "2026-11-30", "masuk"), "stats ada sejak 70 hari lalu");
   const satu = await S.angkaRentang(n.id, { dari: "2026-12-10", sampai: "2026-12-10" }, HARI);

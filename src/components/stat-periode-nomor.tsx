@@ -113,7 +113,10 @@ export function StatPeriodeNomor({
   // Custom: rentangnya sudah tertulis di samping pemilih, judul kartu cukup "Pesan masuk".
   const label = periode === "custom" ? "" : LABEL_PERIODE[periode][b].toLowerCase();
   const ekor = (id: string, en: string) => (label ? t(`${id} ${label}`, `${en} · ${label}`) : t(id, en));
-  const rasio = a && a.masuk > 0 ? Math.round((a.dibalas / a.masuk) * 100) : null;
+  const chat = a?.chat ?? null;
+  const totalChat = chat ? chat.ai + chat.admin + chat.belum : 0;
+  const dijawab = chat ? chat.ai + chat.admin : 0;
+  const rasio = chat && totalChat > 0 ? Math.round((dijawab / totalChat) * 100) : null;
   const pembanding = a ? teksPembanding(periode, a, b) : "";
 
   return (
@@ -191,14 +194,44 @@ export function StatPeriodeNomor({
           {a && <Sparkline nilai={a.deret.map((x) => x.masuk)} warna="var(--c-seri-masuk)" className="h-7 w-[calc(100%-6px)]" />}
         </KartuStat>
         <KartuStat
-          label={ekor("Dibalas AI", "AI replies")}
-          nilai={a ? angka(a.dibalas, b) : "—"}
+          label={ekor("Chat dijawab", "Chats answered")}
+          nilai={a && chat ? angka(dijawab, b) : "—"}
           ikon={<Bot className="size-4" aria-hidden />}
           keterangan={
-            !a ? undefined : rasio === null ? t("Belum ada pesan masuk", "No incoming messages yet") : t(`${rasio}% dari pesan masuk`, `${rasio}% of incoming messages`)
+            !a
+              ? undefined
+              : !chat
+                ? t(
+                    `Histori chat hanya disimpan ${HARI_RIWAYAT_CHAT} hari terakhir. AI mengirim ${angka(a.dibalas)} balasan di periode ini.`,
+                    `Chat history is kept for the last ${HARI_RIWAYAT_CHAT} days only. The AI sent ${angka(a.dibalas, b)} replies in this period.`,
+                  )
+                : totalChat === 0
+                  ? t("Belum ada chat pelanggan", "No customer chats yet")
+                  : t(
+                      `dari ${angka(totalChat)} chat pelanggan (${rasio}%)${chat.belum ? ` · ${angka(chat.belum)} belum dijawab${chat.disaring ? `, ${angka(chat.disaring)} di antaranya spam/disaring` : ""}` : ""}`,
+                      `of ${angka(totalChat, b)} customer chats (${rasio}%)${chat.belum ? ` · ${angka(chat.belum, b)} unanswered${chat.disaring ? `, ${angka(chat.disaring, b)} of them spam/filtered` : ""}` : ""}`,
+                    )
           }
         >
-          {rasio !== null && <Meter persen={rasio} label={t("Persentase pesan yang dibalas AI", "Share of messages AI replied to")} />}
+          {chat && totalChat > 0 && (
+            <div className="space-y-2">
+              <Meter persen={rasio ?? 0} label={t("Persentase chat pelanggan yang sudah dijawab", "Share of customer chats answered")} />
+              <p className="flex flex-wrap gap-1.5 text-[11.5px] font-semibold tabular-nums">
+                <span className="rounded-full bg-accent-soft px-2 py-0.5 text-accent" title={t("Dijawab AI", "Answered by AI")}>
+                  AI {angka(chat.ai, b)}
+                </span>
+                <span className="rounded-full bg-subtle px-2 py-0.5 text-muted" title={t("Hanya dijawab admin dari HP", "Answered only by an admin from the phone")}>
+                  Admin {angka(chat.admin, b)}
+                </span>
+                <span
+                  className={`rounded-full px-2 py-0.5 ${chat.belum - chat.disaring > 0 ? "bg-danger-soft text-danger" : "bg-subtle text-muted"}`}
+                  title={t("Belum dijawab AI maupun admin di periode ini", "Not answered by AI or an admin in this period")}
+                >
+                  {t("Belum", "Unanswered")} {angka(chat.belum, b)}
+                </span>
+              </p>
+            </div>
+          )}
         </KartuStat>
         <KartuStat
           label={ekor("Pelanggan chat", "Customers chatting")}
