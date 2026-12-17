@@ -43,9 +43,9 @@ async function DaftarCrm({ searchParams }: { searchParams: Promise<Record<string
   const sp = await searchParams;
   const cari = typeof sp.q === "string" ? sp.q : "";
   const keadaan: KeadaanCrm | "" = keadaanSah(sp.k) ? sp.k : "";
-  const sebelum = Number(sp.sebelum);
-  const [{ daftar, adaLagi }, jumlah, batas, hariIni] = await Promise.all([
-    daftarCrm({ keadaan, cari, sebelumId: Number.isInteger(sebelum) && sebelum > 0 ? sebelum : undefined, admin: admin.nama }),
+  const kursor = typeof sp.sebelum === "string" ? sp.sebelum.slice(0, 16) : undefined;
+  const [{ daftar, berikut }, jumlah, batas, hariIni] = await Promise.all([
+    daftarCrm({ keadaan, cari, kursor }),
     hitungCrm({ cari }),
     batasPertama(),
     pertamaHariIni(admin.id),
@@ -209,13 +209,13 @@ async function DaftarCrm({ searchParams }: { searchParams: Promise<Record<string
           <b className="font-semibold text-fg tabular-nums">{(keadaan ? jumlah[keadaan] : jumlah.semua).toLocaleString("id-ID")}</b> akun
           {cari ? ` yang cocok dengan "${cari}"` : ""}
         </p>
-        {(adaLagi || sp.sebelum) && (
+        {(berikut || sp.sebelum) && (
           <div className="flex gap-2">
             <Link prefetch={false} href={tautan({})} className="btn btn-ghost border border-line">
               Ke awal
             </Link>
-            {adaLagi && (
-              <Link prefetch={false} href={tautan({ sebelum: String(daftar[daftar.length - 1].id) })} className="btn btn-ghost border border-line">
+            {berikut && (
+              <Link prefetch={false} href={tautan({ sebelum: berikut })} className="btn btn-ghost border border-line">
                 Berikutnya
               </Link>
             )}

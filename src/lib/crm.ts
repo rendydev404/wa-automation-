@@ -44,6 +44,8 @@ interface BarisMentah {
   pribadi: string | null;
   hubungi_pada: number | null;
   hubungi_oleh: string | null;
+  /** Nomor yang dipakai urutan & kursor (mentah, sebelum teleponSah). */
+  telepon: string | null;
 }
 
 export interface BarisCrm {
@@ -124,12 +126,22 @@ const polaCari = (mentah?: string) => {
   return { cari, pola: esc(cari), polaTel: tel ? esc(tel) : "" };
 };
 
-export async function daftarCrm(opsi: { keadaan?: KeadaanCrm | ""; cari?: string; sebelumId?: number; batas?: number; admin: string }) {
+/**
+ * Kursor halaman: "<punya nomor 1|0>.<id>". Urutan = akun yang punya nomor WhatsApp dulu (bisa langsung dihubungi),
+ * lalu yang belum; di dalamnya terbaru dulu. null = halaman pertama.
+ */
+export function uraiKursorCrm(v: unknown): { punya: number; id: number } | null {
+  const m = typeof v === "string" ? /^([01])\.(\d{1,10})$/.exec(v) : null;
+  return m ? { punya: Number(m[1]), id: Number(m[2]) } : null;
+}
+
+export async function daftarCrm(opsi: { keadaan?: KeadaanCrm | ""; cari?: string; kursor?: string; batas?: number }) {
   const [sql, aturan] = await Promise.all([db(), aturanPercobaan()]);
   const kini = sekarang();
   const batas = Math.min(Math.max(opsi.batas ?? 25, 1), 100);
   const k = opsi.keadaan ?? "";
   const { cari, pola, polaTel } = polaCari(opsi.cari);
+  const kur = uraiKursorCrm(opsi.kursor);
   const baris = await sql<BarisMentah[]>`
     SELECT x.*, h.pada AS hubungi_pada, h.oleh AS hubungi_oleh
       FROM (${dasar(sql, kini, aturan)}) x
@@ -138,11 +150,16 @@ export async function daftarCrm(opsi: { keadaan?: KeadaanCrm | ""; cari?: string
          WHERE c.user_id = x.id ORDER BY c.pada DESC, c.id DESC LIMIT 1
       ) h ON true
      WHERE (${k} = '' OR x.keadaan = ${k})
-       AND (${opsi.sebelumId ?? null}::integer IS NULL OR x.id < ${opsi.sebelumId ?? null}::integer)
+       AND (${kur?.punya ?? null}::integer IS NULL OR ((x.telepon IS NOT NULL)::int, x.id) < (${kur?.punya ?? null}::integer, ${kur?.id ?? null}::integer))
        AND (${cari} = '' OR x.email LIKE ${pola} OR lower(x.nama) LIKE ${pola} OR (${polaTel} <> '' AND x.telepon LIKE ${polaTel}))
-     ORDER BY x.id DESC
+     ORDER BY (x.telepon IS NOT NULL) DESC, x.id DESC
      LIMIT ${batas + 1}`;
-  return { daftar: baris.slice(0, batas).map((b) => olah(b, opsi.admin, kini)), adaLagi: baris.length > batas };
+  const halaman = baris.slice(0, batas);
+  const akhir = halaman.at(-1);
+  return {
+    daftar: halaman.map((b) => olah(b, kini)),
+    berikut: baris.length > batas && akhir ? `${akhir.telepon === null ? 0 : 1}.${akhir.id}` : null,
+  };
 }
 
 /** Jumlah akun per keadaan (mengikuti pencarian), satu pemindaian dikelompokkan di database. */
@@ -162,7 +179,7 @@ export async function hitungCrm(opsi: { cari?: string } = {}): Promise<Record<Ke
   return hasil;
 }
 
-function olah(b: BarisMentah, admin: string, kini: number): BarisCrm {
+function olah(b: BarisMentah, kini: number): BarisCrm {
   const cs = teleponSah(b.telepon_cs);
   const pribadi = teleponSah(b.pribadi);
   const bot = teleponSah(b.wa_bot);
@@ -172,7 +189,7 @@ function olah(b: BarisMentah, admin: string, kini: number): BarisCrm {
     b.keadaan === "gagal_bayar" ? b.tagihan_paket : b.keadaan === "paket_habis" ? b.lalu_paket : (b.paket_nama ?? null);
   const sampai =
     b.keadaan === "mau_habis" || b.keadaan === "berlangganan" ? b.paket_sampai : b.keadaan === "paket_habis" ? b.lalu_sampai : b.keadaan === "trial" ? b.trial_sampai : null;
-  const pesan = pesanCrm({ keadaan: b.keadaan, nama: b.nama, paket, sampai, tagihanPada: b.tagihan_pada, daftarPada: b.created_at, nomorBot: bot }, admin, kini);
+  const pesan = pesanCrm({ keadaan: b.keadaan, nama: b.nama, paket, sampai, tagihanPada: b.tagihan_pada, daftarPada: b.created_at, nomorBot: bot }, kini);
   return {
     id: b.id,
     nama: b.nama,

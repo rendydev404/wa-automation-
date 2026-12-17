@@ -79,30 +79,37 @@ export function namaSapaan(nama: string): string {
 
 const sisaHari = (sampai: number, kini: number): number => Math.max(0, Math.ceil((sampai - kini) / 86400));
 
+/** "Paket Voucher" / "Starter" -> "paket Voucher" / "paket Starter" (tanpa "paket Paket ..."). */
+export function sebutPaket(nama: string | null, awalBesar = false): string {
+  const isi = nama?.trim().replace(/^paket\s+/i, "") ?? "";
+  const kata = awalBesar ? "Paket" : "paket";
+  return isi ? `${kata} ${isi}` : `${kata}nya`;
+}
+
 /**
- * Pesan pembuka yang disarankan per keadaan. Bahasa sopan-santai, satu ajakan jelas, tanpa tautan (staf bisa
- * menambahkannya sendiri di WhatsApp sebelum mengirim).
+ * Pesan pembuka yang disarankan per keadaan, atas nama tim (bukan nama staf pribadi): "kami dari tim ChatGerCep".
+ * Bahasa sopan-santai, satu ajakan jelas, tanpa tautan (staf bisa menambahkannya sendiri di WhatsApp sebelum mengirim).
  */
-export function pesanCrm(d: DataPesanCrm, admin: string, kini: number): string {
-  const sapa = `Halo ${namaSapaan(d.nama)}, saya ${namaSapaan(admin) === "Kak" ? "tim" : namaSapaan(admin)} dari ${MEREK} 👋`;
-  const paket = d.paket ? `paket ${d.paket}` : "paketnya";
+export function pesanCrm(d: DataPesanCrm, kini: number): string {
+  const sapa = `Halo ${namaSapaan(d.nama)}, kami dari tim ${MEREK} 👋`;
+  const paket = sebutPaket(d.paket);
   const nomor = d.nomorBot ? ` di nomor +${d.nomorBot}` : "";
   switch (d.keadaan) {
     case "gagal_bayar":
-      return `${sapa}\n\nSaya lihat pembayaran ${paket}${d.tagihanPada ? ` tanggal ${tanggal(d.tagihanPada)}` : ""} belum berhasil. Ada kendala di metode bayarnya? Kalau mau, saya bantu cek atau kirimkan cara bayar lain supaya paketnya bisa langsung aktif.`;
+      return `${sapa}\n\nKami lihat pembayaran ${paket}${d.tagihanPada ? ` tanggal ${tanggal(d.tagihanPada)}` : ""} belum berhasil. Ada kendala di metode bayarnya? Kalau mau, kami bantu cek atau kirimkan cara bayar lain supaya paketnya bisa langsung aktif.`;
     case "mau_habis": {
       const sisa = d.sampai ? sisaHari(d.sampai, kini) : null;
       const kapan = d.sampai ? ` pada ${tanggal(d.sampai)}${sisa !== null ? ` (${sisa === 0 ? "hari ini" : `${sisa} hari lagi`})` : ""}` : " sebentar lagi";
       return `${sapa}\n\nMau mengingatkan, ${paket} akan berakhir${kapan}. Supaya AI tetap membalas chat pelanggan tanpa jeda, perpanjangannya bisa dari menu Langganan di dasbor. Kalau ada pertanyaan soal paket, balas di sini saja ya.`;
     }
     case "trial_habis":
-      return `${sapa}\n\nFree trial ${MEREK}-nya sudah selesai, jadi AI${nomor} sekarang berhenti membalas chat pelanggan. Gimana hasilnya selama trial? Kalau cocok, saya bantu pilihkan paket yang pas dengan jumlah chat usahanya.`;
+      return `${sapa}\n\nFree trial ${MEREK}-nya sudah selesai, jadi AI${nomor} sekarang berhenti membalas chat pelanggan. Gimana hasilnya selama trial? Kalau cocok, kami bantu pilihkan paket yang pas dengan jumlah chat usahanya.`;
     case "belum_scan":
-      return `${sapa}\n\nTerima kasih sudah daftar sejak ${tanggal(d.daftarPada)}. Saya lihat WhatsApp-nya belum disambungkan ke ${MEREK}. Ada kendala waktu scan QR? Kalau mau, saya pandu langkahnya di sini, cukup 2 menit.`;
+      return `${sapa}\n\nTerima kasih sudah daftar sejak ${tanggal(d.daftarPada)}. Kami lihat WhatsApp-nya belum disambungkan ke ${MEREK}. Ada kendala waktu scan QR? Kalau mau, kami pandu langkahnya di sini, cukup 2 menit.`;
     case "paket_habis":
-      return `${sapa}\n\n${d.paket ? `Paket ${d.paket}` : "Paketnya"} sudah berakhir${d.sampai ? ` sejak ${tanggal(d.sampai)}` : ""}, jadi AI belum membalas chat pelanggan lagi. Boleh tahu ada yang kurang dari ${MEREK}? Kalau mau aktif lagi, saya bantu prosesnya.`;
+      return `${sapa}\n\n${sebutPaket(d.paket, true)} sudah berakhir${d.sampai ? ` sejak ${tanggal(d.sampai)}` : ""}, jadi AI belum membalas chat pelanggan lagi. Boleh tahu ada yang kurang dari ${MEREK}? Kalau mau aktif lagi, kami bantu prosesnya.`;
     case "trial":
-      return `${sapa}\n\nGimana pengalaman pakai AI ${MEREK} sejauh ini?${d.sampai ? ` Free trial-nya masih berjalan sampai ${tanggal(d.sampai)}.` : ""} Kalau ada yang mau diatur (jawaban AI, Informasi Usaha, katalog), kabari saja, saya bantu.`;
+      return `${sapa}\n\nGimana pengalaman pakai AI ${MEREK} sejauh ini?${d.sampai ? ` Free trial-nya masih berjalan sampai ${tanggal(d.sampai)}.` : ""} Kalau ada yang mau diatur (jawaban AI, Informasi Usaha, katalog), kabari saja, kami bantu.`;
     case "berlangganan":
       return `${sapa}\n\nTerima kasih sudah pakai ${paket}. Mau cek saja, AI-nya sudah membalas pelanggan sesuai harapan? Kalau ada yang perlu disesuaikan, kabari ya.`;
   }

@@ -89,7 +89,7 @@ const diblokir = await akun("blokir@uji.id", "Joko");
 await sql`UPDATE users SET status = 'diblokir' WHERE id = ${diblokir.id}`;
 const admin = await akun("admin@uji.id", "Rendy Admin", "admin");
 
-const semua = async (opsi = {}) => (await C.daftarCrm({ admin: "Rendy Admin", batas: 100, ...opsi })).daftar;
+const semua = async (opsi = {}) => (await C.daftarCrm({ batas: 100, ...opsi })).daftar;
 const per = (daftar, u) => daftar.find((b) => b.id === u.id);
 
 await cek("keadaan tiap akun mengikuti prioritas", async () => {
@@ -123,7 +123,8 @@ await cek("sumber nomor: chat CS > pribadi > di-scan; tanpa nomor = tanpa tautan
 await cek("pesan sesuai keadaan & tautan wa.me berisi pesan itu", async () => {
   const d = await semua();
   const g = per(d, gagal);
-  assert.match(g.pesan, /^Halo Fani, saya Rendy dari ChatGerCep/);
+  assert.match(g.pesan, /^Halo Fani, kami dari tim ChatGerCep/);
+  assert.doesNotMatch(g.pesan, /\bsaya\b|Rendy/, "atas nama tim, tanpa nama staf");
   assert.match(g.pesan, /pembayaran paket Pro/);
   assert.equal(g.urlWa, `https://wa.me/6285555555555?text=${encodeURIComponent(g.pesan)}`);
   assert.match(per(d, mauHabis).pesan, /paket Starter akan berakhir .*\(3 hari lagi\)/);
@@ -146,12 +147,25 @@ await cek("hitungan per tab, saring keadaan, cari nama/email/nomor 08…", async
   assert.equal((await C.hitungCrm({ cari: "lewat@" })).semua, 1);
 });
 
-await cek("kursor halaman tanpa dobel", async () => {
-  const a = await C.daftarCrm({ admin: "x", batas: 3 });
-  assert.equal(a.daftar.length, 3);
-  assert.ok(a.adaLagi);
-  const b = await C.daftarCrm({ admin: "x", batas: 3, sebelumId: a.daftar.at(-1).id });
-  assert.ok(b.daftar.every((x) => x.id < a.daftar.at(-1).id));
+await cek("urutan: yang punya nomor dulu (terbaru dulu), lalu tanpa nomor; kursor menelusuri semua tanpa dobel", async () => {
+  const semuaUrut = await semua();
+  const punya = semuaUrut.map((b) => b.telepon !== null);
+  assert.equal(punya.indexOf(false), punya.filter(Boolean).length, "semua yang punya nomor di atas");
+  for (const kel of [true, false]) {
+    const ids = semuaUrut.filter((b) => (b.telepon !== null) === kel).map((b) => b.id);
+    assert.deepEqual(ids, [...ids].sort((x, y) => y - x), "di dalam kelompok: terbaru dulu");
+  }
+  const dilihat = [];
+  let kursor;
+  for (let i = 0; i < 10; i++) {
+    const h = await C.daftarCrm({ batas: 3, kursor });
+    dilihat.push(...h.daftar.map((b) => b.id));
+    if (!h.berikut) break;
+    kursor = h.berikut;
+  }
+  assert.deepEqual(dilihat, semuaUrut.map((b) => b.id), "halaman demi halaman = urutan lengkap, tanpa dobel/terlewat");
+  assert.equal(C.uraiKursorCrm("x; DROP"), null);
+  assert.deepEqual(C.uraiKursorCrm("0.12"), { punya: 0, id: 12 });
 });
 
 await cek("catat dihubungi: tampil di baris, staf/akun tak dikenal diabaikan", async () => {
@@ -201,7 +215,10 @@ await cek("teleponSah & namaSapaan", async () => {
   assert.equal(D.teleponSah("123"), null);
   assert.equal(D.namaSapaan(""), "Kak");
   assert.equal(D.namaSapaan("a@b.c"), "Kak");
-  assert.match(D.pesanCrm({ keadaan: "trial", nama: "", paket: null, sampai: null, tagihanPada: null, daftarPada: KINI, nomorBot: null }, "", KINI), /^Halo Kak, saya tim dari/);
+  assert.match(D.pesanCrm({ keadaan: "trial", nama: "", paket: null, sampai: null, tagihanPada: null, daftarPada: KINI, nomorBot: null }, KINI), /^Halo Kak, kami dari tim/);
+  assert.equal(D.sebutPaket("Paket Voucher"), "paket Voucher", "tanpa paket Paket");
+  assert.equal(D.sebutPaket("Starter", true), "Paket Starter");
+  assert.equal(D.sebutPaket(null), "paketnya");
 });
 
 await cek("3.000 akun: halaman & hitungan cepat", async () => {
@@ -221,11 +238,12 @@ await cek("3.000 akun: halaman & hitungan cepat", async () => {
     for (let i = 0; i < 5; i++) await fn();
     return (performance.now() - t) / 5;
   };
-  const halaman = await ukur(() => C.daftarCrm({ admin: "x" }));
-  const tab = await ukur(() => C.daftarCrm({ admin: "x", keadaan: "mau_habis" }));
+  const halaman = await ukur(() => C.daftarCrm({}));
+  const tab = await ukur(() => C.daftarCrm({ keadaan: "mau_habis" }));
   const hitung = await ukur(() => C.hitungCrm());
   console.log(`      halaman ${halaman.toFixed(1)} ms · tab mau_habis ${tab.toFixed(1)} ms · hitungan ${hitung.toFixed(1)} ms`);
-  assert.ok(halaman < 60 && tab < 150 && hitung < 250, "query CRM terlalu lambat");
+  // Urutan "punya nomor dulu" butuh nomor tiap akun sebelum diurutkan: halaman pertama ~70 ms di 3.000 akun.
+  assert.ok(halaman < 200 && tab < 200 && hitung < 250, "query CRM terlalu lambat");
 });
 
 assert.deepEqual(keluar, [], "tidak boleh ada panggilan jaringan keluar");
