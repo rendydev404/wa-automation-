@@ -1,10 +1,11 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { ChevronRight, CircleAlert, CircleCheck, ExternalLink } from "lucide-react";
 import { INFO_KEADAAN, KEADAAN_CRM } from "@/lib/crm-def";
-import { petaTemplat, statusAiCrm, statusCrmWa } from "@/lib/crm-wa";
+import { type TemplatTersimpan, petaTemplat, statusAiCrm, statusCrmWa } from "@/lib/crm-wa";
 import { statusOtomatis } from "@/lib/crm-wa-otomatis";
-import { FOOTER_TEMPLAT, PERKIRAAN_TEMPLAT, TEMPLAT_CRM, potongTemplat } from "@/lib/crm-wa-def";
+import { FOOTER_TEMPLAT, INFO_FOLLOWUP, KODE_FOLLOWUP, KODE_TEMPLAT, PERKIRAAN_TEMPLAT, TEMPLAT_CRM, TEMPLAT_FOLLOWUP, type TemplatDasar, potongTemplat } from "@/lib/crm-wa-def";
 import { formatNomor, tanggal } from "@/lib/format";
 import { requireStaf } from "@/lib/session";
 import { KepalaCrm } from "../kepala-crm";
@@ -57,7 +58,7 @@ async function Isi() {
     );
 
   const [oto, ai] = await Promise.all([statusOtomatis(), statusAiCrm()]);
-  const belum = KEADAAN_CRM.filter((k) => !peta[k] || ["REJECTED", "DRAFT"].includes(peta[k].status.toUpperCase())).length;
+  const belum = KODE_TEMPLAT.filter((k) => !peta[k] || ["REJECTED", "DRAFT"].includes(peta[k].status.toUpperCase())).length;
   return (
     <>
       <section className="card p-5 sm:p-6">
@@ -101,7 +102,7 @@ async function Isi() {
       <section className="card overflow-hidden">
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line p-5 sm:px-6">
           <div className="max-w-xl min-w-0">
-            <h2 className="text-[17px] font-semibold tracking-tight">Template pesan pertama</h2>
+            <h2 className="text-[17px] font-semibold tracking-tight">Template pesan</h2>
             <p className="mt-0.5 text-[13px] text-muted">Template dipilih dari keadaan akun. Bagian <span className="rounded bg-accent-soft px-1 font-medium text-accent">berwarna</span> diisi dari data tiap akun saat dikirim. Meta harus menyetujui
               templatenya dulu, dan bisa mengubah kategorinya.
             </p>
@@ -109,67 +110,84 @@ async function Isi() {
           <TombolTemplat belum={belum} />
         </div>
         <ul className="divide-y divide-line">
-          {KEADAAN_CRM.map((k) => {
-            const t = TEMPLAT_CRM[k];
-            const ada = peta[k];
-            const st = ada ? (STATUS[ada.status.toUpperCase()] ?? { teks: ada.status, kelas: "bg-subtle text-muted" }) : { teks: "Belum diajukan", kelas: "bg-subtle text-muted" };
-            return (
-              <li key={k} className="grid gap-2 px-5 py-4 sm:px-6 lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-6">
-                <div>
-                  <p className="text-[14px] font-semibold">{INFO_KEADAAN[k].label}</p>
-                  <p className="mt-1.5 flex flex-wrap items-center gap-2 text-[12px]">
-                    <span className={`rounded-full px-2 py-0.5 font-semibold ${st.kelas}`}>{st.teks}</span>
-                    <span className="text-muted">{(ada?.kategori ?? t.kategori) === "UTILITY" ? "Utility" : "Marketing"}</span>
-                  </p>
-                </div>
-                <div className="min-w-0 text-[13px]">
-                  <p className="leading-relaxed whitespace-pre-line text-fg">
-                    {potongTemplat(t).map((p, i) =>
-                      p.label ? (
-                        <span key={i} title={p.label} className="rounded bg-accent-soft box-decoration-clone px-1 py-0.5 font-medium text-accent">
-                          {p.teks}
-                        </span>
-                      ) : (
-                        p.teks
-                      ),
-                    )}
-                  </p>
-                  <p className="mt-1.5 text-[12px] text-muted">{FOOTER_TEMPLAT}</p>
-                  {t.tombol && (
-                    <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 font-semibold text-accent">
-                        <ExternalLink className="size-3.5" aria-hidden /> {t.tombol}
-                      </span>
-                      <span className="text-[12px] text-muted">Membuka halaman bayar akun itu, tanpa login.</span>
-                    </p>
-                  )}
-                  <details className="group mt-2.5 text-[12.5px]">
-                    <summary className="flex w-fit cursor-pointer list-none items-center gap-1 font-semibold text-muted hover:text-fg [&::-webkit-details-marker]:hidden">
-                      Contoh isi yang bisa muncul
-                      <ChevronRight className="size-3.5 transition-transform group-open:rotate-90" aria-hidden />
-                    </summary>
-                    <dl className="mt-2 grid gap-x-4 gap-y-1.5 sm:grid-cols-[150px_minmax(0,1fr)]">
-                      {t.variabel.map((v) => (
-                        <div key={v.label} className="contents">
-                          <dt className="text-muted">{v.label}</dt>
-                          <dd className="mb-1.5 text-fg sm:mb-0">
-                            {v.contoh.map((c) => (
-                              <span key={c} className="block">
-                                {c}
-                              </span>
-                            ))}
-                          </dd>
-                        </div>
-                      ))}
-                    </dl>
-                  </details>
-                  {ada?.alasan && <p className="mt-2 text-[12.5px] text-danger">Alasan Meta: {ada.alasan}</p>}
-                </div>
-              </li>
-            );
-          })}
+          {KEADAAN_CRM.map((k) => (
+            <BarisTemplat key={k} judul={INFO_KEADAAN[k].label} t={TEMPLAT_CRM[k]} ada={peta[k]} />
+          ))}
+        </ul>
+        <div className="border-y border-line bg-subtle/50 px-5 py-3.5 sm:px-6">
+          <h3 className="text-[14px] font-semibold">Follow-up</h3>
+          <p className="mt-0.5 text-[12.5px] text-muted">
+            Dikirim menu{" "}
+            <Link href="/admin/followup" className="font-semibold text-accent hover:underline">
+              Follow-up WA
+            </Link>
+            . Batas, anggaran, dan jeda per hari dihitung bersama sapaan di atas.
+          </p>
+        </div>
+        <ul className="divide-y divide-line">
+          {KODE_FOLLOWUP.map((k) => (
+            <BarisTemplat key={k} judul={INFO_FOLLOWUP[k]} t={TEMPLAT_FOLLOWUP[k]} ada={peta[k]} />
+          ))}
         </ul>
       </section>
     </>
+  );
+}
+
+function BarisTemplat({ judul, t, ada }: { judul: string; t: TemplatDasar; ada: TemplatTersimpan | undefined }) {
+  const st = ada ? (STATUS[ada.status.toUpperCase()] ?? { teks: ada.status, kelas: "bg-subtle text-muted" }) : { teks: "Belum diajukan", kelas: "bg-subtle text-muted" };
+  return (
+      <li className="grid gap-2 px-5 py-4 sm:px-6 lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-6">
+        <div>
+          <p className="text-[14px] font-semibold">{judul}</p>
+          <p className="mt-1.5 flex flex-wrap items-center gap-2 text-[12px]">
+            <span className={`rounded-full px-2 py-0.5 font-semibold ${st.kelas}`}>{st.teks}</span>
+            <span className="text-muted">{(ada?.kategori ?? t.kategori) === "UTILITY" ? "Utility" : "Marketing"}</span>
+          </p>
+        </div>
+        <div className="min-w-0 text-[13px]">
+          <p className="leading-relaxed whitespace-pre-line text-fg">
+            {potongTemplat(t).map((p, i) =>
+              p.label ? (
+                <span key={i} title={p.label} className="rounded bg-accent-soft box-decoration-clone px-1 py-0.5 font-medium text-accent">
+                  {p.teks}
+                </span>
+              ) : (
+                p.teks
+              ),
+            )}
+          </p>
+          <p className="mt-1.5 text-[12px] text-muted">{FOOTER_TEMPLAT}</p>
+          {t.tombol && (
+            <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 font-semibold text-accent">
+                <ExternalLink className="size-3.5" aria-hidden /> {t.tombol}
+              </span>
+              <span className="text-[12px] text-muted">Membuka halaman bayar akun itu, tanpa login.</span>
+            </p>
+          )}
+          <details className="group mt-2.5 text-[12.5px]">
+            <summary className="flex w-fit cursor-pointer list-none items-center gap-1 font-semibold text-muted hover:text-fg [&::-webkit-details-marker]:hidden">
+              Contoh isi yang bisa muncul
+              <ChevronRight className="size-3.5 transition-transform group-open:rotate-90" aria-hidden />
+            </summary>
+            <dl className="mt-2 grid gap-x-4 gap-y-1.5 sm:grid-cols-[150px_minmax(0,1fr)]">
+              {t.variabel.map((v) => (
+                <div key={v.label} className="contents">
+                  <dt className="text-muted">{v.label}</dt>
+                  <dd className="mb-1.5 text-fg sm:mb-0">
+                    {v.contoh.map((c) => (
+                      <span key={c} className="block">
+                        {c}
+                      </span>
+                    ))}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </details>
+          {ada?.alasan && <p className="mt-2 text-[12.5px] text-danger">Alasan Meta: {ada.alasan}</p>}
+        </div>
+      </li>
   );
 }

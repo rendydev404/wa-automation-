@@ -17,11 +17,13 @@ export interface HasilCrmWa {
   pesan?: string;
   /** Akun SendWia punya lebih dari satu nomor Official: staf memilih. */
   pilihan?: { id: string; nama: string; nomor: string }[];
+  /** Template yang gagal diajukan beserta alasannya. */
+  gagal?: string[];
 }
 
 const idSah = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v > 0;
 
-async function jalan(fn: (staf: User) => Promise<Omit<HasilCrmWa, "ok">>, segarkan = true): Promise<HasilCrmWa> {
+async function jalan(fn: (staf: User) => Promise<Omit<HasilCrmWa, "ok"> & { ok?: boolean }>, segarkan = true): Promise<HasilCrmWa> {
   const staf = await requireStaf();
   if (modeMesin()) return { ok: false, pesan: "Hanya di ChatGerCep pusat." };
   if (await terlaluSering(`crm-wa:${staf.id}`, 120, 600_000)) return { ok: false, pesan: "Terlalu sering. Tunggu beberapa menit." };
@@ -103,7 +105,8 @@ export async function crmWaTemplatAction(aksi: "ajukan" | "sinkron"): Promise<Ha
     }
     const r = await ajukanTemplat();
     await catatLog(staf, "crm_wa_templat", null, `${r.diajukan} diajukan, ${r.gagal.length} gagal`);
-    if (r.gagal.length) throw new PenggunaError(`${r.diajukan} diajukan, ${r.gagal.length} gagal. ${r.gagal[0]}`);
+    // Bukan throw: yang berhasil diajukan harus langsung tampil statusnya.
+    if (r.gagal.length) return { ok: false, pesan: `${r.diajukan} template diajukan, ${r.gagal.length} ditolak:`, gagal: r.gagal };
     catatFitur(staf.id, "admin.crm_wa_templat");
     return { pesan: r.diajukan ? `${r.diajukan} template diajukan ke Meta.` : "Semua template sudah diajukan." };
   });

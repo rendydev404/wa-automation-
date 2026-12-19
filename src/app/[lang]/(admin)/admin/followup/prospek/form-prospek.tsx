@@ -16,6 +16,7 @@ export function FormProspek({
   nomor,
   nomorId,
   otomatisId,
+  resmi,
 }: {
   awal: SetelanProspek;
   nomor: PilihanNomor[];
@@ -23,6 +24,8 @@ export function FormProspek({
   nomorId: number | null;
   /** Nomor yang terpilih bila "Otomatis". */
   otomatisId: number | null;
+  /** Dikirim dari nomor resmi (diatur di tab Akun gratis); nomor CS hanya sumber chat-nya. */
+  resmi: boolean;
 }) {
   const [hasil, aksi] = useActionState(adminFollowupProspekAction, null);
   const [aktif, setAktif] = useState(awal.aktif);
@@ -33,7 +36,7 @@ export function FormProspek({
     <form action={aksi} onChange={() => setBerubah(true)} onSubmit={() => setBerubah(false)} className="space-y-5">
       <div>
         <label htmlFor="fp-nomor" className="label">
-          Nomor CS pengirim
+          {resmi ? "Nomor CS sumber chat" : "Nomor CS pengirim"}
         </label>
         <PilihOpsi
           id="fp-nomor"
@@ -49,7 +52,7 @@ export function FormProspek({
             ...nomor.map((n) => ({ id: String(n.id), label: n.label, sub: n.wa_id ? `+${n.wa_id}` : "Belum tertaut", lencana: n.cg ? "ChatGerCep" : undefined })),
           ]}
         />
-        <p className="mt-1 text-[12px] text-muted">Nomor WhatsApp yang mengirim follow-up. Sama dengan nomor di tab Akun gratis: mengubahnya di sini mengubah keduanya.</p>
+        <p className="mt-1 text-[12px] text-muted">{resmi ? "Prospek diambil dari chat nomor ini, pesannya dikirim dari WhatsApp resmi." : "Nomor WhatsApp yang mengirim follow-up."} Sama dengan nomor di tab Akun gratis: mengubahnya di sini mengubah keduanya.</p>
       </div>
       {aktif && <input type="hidden" name="aktif" value="on" />}
       <div className="flex items-start justify-between gap-4 rounded-2xl border border-line bg-subtle/50 p-4">
@@ -57,7 +60,7 @@ export function FormProspek({
           <p className="text-[14px] font-bold">Follow-up prospek otomatis</p>
           <p className="mt-0.5 text-[12.5px] text-muted">
             {aktif
-              ? "Menyala: lead hangat/panas yang chat duluan lalu diam dibujuk lagi oleh nomor CS."
+              ? "Menyala: lead hangat/panas yang chat duluan lalu diam dihubungi lagi otomatis."
               : "Mati: tidak ada pesan follow-up prospek yang dikirim."}
           </p>
         </div>
@@ -73,7 +76,7 @@ export function FormProspek({
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Isian id="fp-panas" nama="jeda_panas_jam" label="Pesan 1 untuk lead panas (jam diam)" nilai={awal.jedaPanasJam} batas={BATAS_SETELAN_PROSPEK.jedaPanasJam} catatan="Siap bayar tapi berhenti membalas." />
         <Isian id="fp-hangat" nama="jeda_hangat_jam" label="Pesan 1 untuk lead hangat (jam diam)" nilai={awal.jedaHangatJam} batas={BATAS_SETELAN_PROSPEK.jedaHangatJam} catatan="Sudah tanya harga/paket lalu diam." />
-        <Isian id="fp-t2" nama="tahap2_jam" label="Pesan 2 setelah pesan 1 (jam)" nilai={awal.tahap2Jam} batas={BATAS_SETELAN_PROSPEK.tahap2Jam} catatan="Nilai & bukti: kerugian, harga per hari." />
+        <Isian id="fp-t2" nama="tahap2_jam" label="Pesan 2 setelah pesan 1 (jam)" nilai={awal.tahap2Jam} batas={BATAS_SETELAN_PROSPEK.tahap2Jam} catatan={resmi ? "Manfaat AI untuk chat pelanggannya." : "Nilai & bukti: kerugian, harga per hari."} />
         <Isian id="fp-t3" nama="tahap3_jam" label="Pesan 3 setelah pesan 2 (jam)" nilai={awal.tahap3Jam} batas={BATAS_SETELAN_PROSPEK.tahap3Jam} catatan="Pesan pamit + jaminan uang kembali." />
         <Isian id="fp-maks" nama="maks_tahap" label="Jumlah pesan per siklus" nilai={awal.maksTahap} batas={BATAS_SETELAN_PROSPEK.maksTahap} catatan="1–3. Berhenti begitu dibalas." />
       </div>

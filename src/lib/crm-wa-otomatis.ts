@@ -21,6 +21,7 @@ import { PenggunaError } from "./pengguna";
  */
 const KUNCI = "crm_wa_otomatis";
 const KUNCI_REM = "crm_wa_otomatis_rem";
+const KUNCI_LEPAS_REM = "crm_wa_otomatis_rem_lepas";
 const PUTARAN_MS = 60_000;
 const JAM_MS = 3600_000;
 const JARAK_MS: readonly [number, number] = [60_000, 180_000];
@@ -33,6 +34,9 @@ interface Memori {
   timer: ReturnType<typeof setInterval> | null;
   jalan: boolean;
   bolehPada: number;
+  /** Jarak antar template, bersama sapaan CRM dan follow-up (giliranResmi). */
+  kirimPada: number;
+  tahanFollowup: string | null;
   /** Alasan penahanan terakhir, tampil di halaman WhatsApp resmi. */
   tahan: string | null;
   /** Akun yang pratinjaunya ditolak: dilewati sampai waktu ini (ms). */
@@ -41,7 +45,7 @@ interface Memori {
   keadaan: Map<KeadaanCrm, number>;
 }
 const g = globalThis as unknown as { __crmWaOtomatis?: Memori };
-const m: Memori = (g.__crmWaOtomatis ??= { timer: null, jalan: false, bolehPada: 0, tahan: null, lewati: new Map(), keadaan: new Map() });
+const m: Memori = (g.__crmWaOtomatis ??= { timer: null, jalan: false, bolehPada: 0, kirimPada: 0, tahan: null, tahanFollowup: null, lewati: new Map(), keadaan: new Map() });
 
 export async function setelanOtomatis(): Promise<SetelanOtomatis> {
   try {
@@ -60,8 +64,9 @@ export async function simpanOtomatis(s: SetelanOtomatis): Promise<SetelanOtomati
   if (baru.aktif && !baru.keadaan.length) throw new PenggunaError("Pilih minimal satu keadaan akun.");
   if (baru.aktif && !(await resmiTersambung())) throw new PenggunaError("Sambungkan nomor WhatsApp resmi dulu.");
   await setSetting(KUNCI, JSON.stringify({ ...baru, v: 2 }));
-  if (baru.aktif) await setSetting(KUNCI_REM, "");
+  if (baru.aktif) await lepasRemResmi();
   m.bolehPada = 0;
+  m.kirimPada = 0;
   m.tahan = null;
   m.lewati.clear();
   m.keadaan.clear();
@@ -88,16 +93,66 @@ async function hariIni(): Promise<Hari> {
 /** Hanya pesan yang diterima WhatsApp (punya id): saldo habis atau nomor terputus bukan tanda kualitas nomor turun. */
 async function periksaRem(): Promise<string | null> {
   const sql = await db();
+  const lepas = Number((await getSetting(KUNCI_LEPAS_REM)) || 0);
   const [r] = await sql<{ n: number; gagal: number; tolak: number }[]>`
     SELECT COUNT(*)::int AS n, COUNT(*) FILTER (WHERE p.status = 'gagal')::int AS gagal,
            COUNT(DISTINCT p.chat_id) FILTER (WHERE c.stop_pada >= p.pada)::int AS tolak
       FROM crm_wa_pesan p JOIN crm_wa_chat c ON c.id = p.chat_id
-     WHERE NOT p.masuk AND p.jenis = 'template' AND p.wa_id IS NOT NULL AND p.pada > ${sekarang() - 86400}`;
+     WHERE NOT p.masuk AND p.jenis = 'template' AND p.wa_id IS NOT NULL AND p.pada > ${Math.max(sekarang() - 86400, lepas)}`;
   if (r.n < REM_MIN) return null;
   if (r.gagal / r.n >= REM_GAGAL) return `${r.gagal} dari ${r.n} pesan gagal dalam 24 jam`;
   if (r.tolak / r.n >= REM_TOLAK) return `${r.tolak} dari ${r.n} penerima menolak dihubungi dalam 24 jam`;
   return null;
 }
+
+async function pasangRem(s: SetelanOtomatis, rem: string): Promise<void> {
+  await setSetting(KUNCI, JSON.stringify({ ...s, aktif: false, v: 2 }));
+  await setSetting(KUNCI_REM, JSON.stringify({ pada: sekarang(), alasan: rem }));
+  await kirimNotifAdmin({
+    jenis: "admin_crm",
+    judul: { id: "Sapaan & follow-up dari nomor resmi dihentikan", en: "Official-number messages stopped" },
+    isi: { id: `${rem}. Cek isi template dan daftar akunnya sebelum menyalakan lagi.`, en: `${rem}. Review before turning it back on.` },
+    tautan: "/admin/crm/resmi",
+  });
+}
+
+export async function remResmi(): Promise<{ pada: number; alasan: string } | null> {
+  const r = await getSetting(KUNCI_REM);
+  return r ? (JSON.parse(r) as { pada: number; alasan: string }) : null;
+}
+/** Kiriman sebelum rem dilepas tidak dihitung lagi, supaya rem tidak langsung menyala ulang. */
+export async function lepasRemResmi(): Promise<void> {
+  if (!(await getSetting(KUNCI_REM))) return;
+  await setSetting(KUNCI_REM, "");
+  await setSetting(KUNCI_LEPAS_REM, String(sekarang()));
+}
+
+/**
+ * Satu giliran kirim untuk follow-up (followup.ts) dari nomor resmi. Batas & anggaran per hari, jarak antar pesan, dan rem
+ * dihitung bersama sapaan CRM karena nomornya sama. `kirim` menerima sisa anggaran dan mengembalikan true bila satu
+ * template terkirim. Jam kirim diperiksa pemanggil (setelannya sendiri).
+ */
+export async function giliranResmi(kirim: (sisaAnggaran: number) => Promise<boolean>): Promise<boolean> {
+  if (m.jalan || Date.now() < m.kirimPada) return false;
+  m.jalan = true;
+  try {
+    m.tahanFollowup = null;
+    if (!(await resmiTersambung())) return ((m.tahanFollowup = "WhatsApp resmi belum disambungkan"), false);
+    if (await remResmi()) return false;
+    const [s, h, rem] = await Promise.all([setelanOtomatis(), hariIni(), periksaRem()]);
+    if (rem) return (await pasangRem(s, rem), false);
+    if (h.terkirim >= s.batasHari) return ((m.tahanFollowup = `Batas ${s.batasHari} pesan nomor resmi hari ini tercapai`), false);
+    if (h.biaya >= s.anggaranHari) return ((m.tahanFollowup = "Anggaran nomor resmi hari ini tercapai"), false);
+    if (!(await kirim(s.anggaranHari - h.biaya))) return false;
+    m.kirimPada = Date.now() + jarak();
+    return true;
+  } finally {
+    m.jalan = false;
+  }
+}
+export const tahanFollowupResmi = (): string | null => m.tahanFollowup;
+
+const jarak = (): number => JARAK_MS[0] + Math.random() * (JARAK_MS[1] - JARAK_MS[0]);
 
 /** Masalah di nomor / akun SendWia kita (bukan di penerimanya): semua sapaan menunggu, akun calon tidak dilewati. */
 const galatUmum = (kode: string | null | undefined): boolean => !!kode && (/^(device|account|rate|official|spend|http_5)/.test(kode) || ["jaringan", "unauthorized", "harga"].includes(kode));
@@ -111,7 +166,7 @@ const tahan = (alasan: string | null, ms = 0): false => {
 
 /** Satu putaran. true = satu template terkirim. Diekspor untuk uji (jam WIB bisa ditentukan). */
 export async function putaranOtomatis(jam = jamWib()): Promise<boolean> {
-  if (m.jalan || Date.now() < m.bolehPada) return false;
+  if (m.jalan || Date.now() < Math.max(m.bolehPada, m.kirimPada)) return false;
   m.jalan = true;
   let calon: number | null = null;
   try {
@@ -121,14 +176,7 @@ export async function putaranOtomatis(jam = jamWib()): Promise<boolean> {
     if (jam < s.jamMulai || jam >= s.jamAkhir) return tahan(`Di luar jam kirim (${s.jamMulai}.00–${s.jamAkhir}.00 WIB)`);
     const [h, rem] = await Promise.all([hariIni(), periksaRem()]);
     if (rem) {
-      await setSetting(KUNCI, JSON.stringify({ ...s, aktif: false, v: 2 }));
-      await setSetting(KUNCI_REM, JSON.stringify({ pada: sekarang(), alasan: rem }));
-      await kirimNotifAdmin({
-        jenis: "admin_crm",
-        judul: { id: "Sapaan otomatis CRM dihentikan", en: "CRM auto-greeting stopped" },
-        isi: { id: `${rem}. Cek isi template dan daftar akunnya sebelum menyalakan lagi.`, en: `${rem}. Review before turning it back on.` },
-        tautan: "/admin/crm/resmi",
-      });
+      await pasangRem(s, rem);
       return tahan(null);
     }
     if (h.terkirim >= s.batasHari) return tahan(`Batas ${s.batasHari} pesan hari ini tercapai`);
@@ -168,7 +216,8 @@ export async function putaranOtomatis(jam = jamWib()): Promise<boolean> {
     }
     if (h.biaya + p.harga > s.anggaranHari) return tahan("Anggaran hari ini tercapai");
     await kirimTemplat(null, c.id, p.harga, crypto.randomUUID(), p.isi);
-    return (tahan(null, JARAK_MS[0] + Math.random() * (JARAK_MS[1] - JARAK_MS[0])), true);
+    m.kirimPada = Date.now() + jarak();
+    return (tahan(null), true);
   } catch (e) {
     const kode = (e as { kode?: string }).kode;
     const pesan = e instanceof PenggunaError ? e.message : "Gagal mengirim";
@@ -202,8 +251,8 @@ export interface StatusOtomatis {
   tahan: string | null;
 }
 export async function statusOtomatis(): Promise<StatusOtomatis> {
-  const [setelan, hari, menunggu, rem] = await Promise.all([setelanOtomatis(), hariIni(), hitungCalon(), getSetting(KUNCI_REM)]);
-  return { setelan, hari, menunggu, rem: rem ? (JSON.parse(rem) as { pada: number; alasan: string }) : null, tahan: setelan.aktif ? m.tahan : null };
+  const [setelan, hari, menunggu, rem] = await Promise.all([setelanOtomatis(), hariIni(), hitungCalon(), remResmi()]);
+  return { setelan, hari, menunggu, rem, tahan: setelan.aktif ? m.tahan : null };
 }
 
 /** Sapaan terakhir untuk akun-akun di satu halaman Daftar akun (satu query, tanpa N+1). */

@@ -106,7 +106,7 @@ export const layananTagihan = (d: DataPesanCrm): string => `${sebutPaket(d.paket
 export function masalahTagihan(d: DataPesanCrm): string {
   const k = d.tagihan?.kanal;
   const lewat = kanalSah(k) ? ` lewat ${labelKanal(k, "id", d.tagihan?.gateway)}` : "";
-  if (d.tagihan?.status === "kedaluwarsa") return `batas waktu bayar${lewat} sudah habis`;
+  if (d.tagihan?.status === "kedaluwarsa") return `sesi pembayaran${lewat} sudah berakhir`;
   return d.tagihan?.status === "gagal" ? `transaksi${lewat} gagal diproses` : "transaksinya belum selesai";
 }
 

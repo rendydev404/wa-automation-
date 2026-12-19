@@ -17,6 +17,7 @@ export function PratinjauProspek({
   berjalan,
   tahapBerikut,
   draf,
+  resmi,
 }: {
   kunci: string;
   terkirim: string[];
@@ -24,6 +25,8 @@ export function PratinjauProspek({
   /** 1–3: pesan yang akan dikirim berikutnya. */
   tahapBerikut: number;
   draf: string | null;
+  /** Lewat nomor resmi: isinya template, jadi tidak ada draf untuk diubah. */
+  resmi: boolean;
 }) {
   const [teks, setTeks] = useState(draf ?? "");
   const [tersimpan, setTersimpan] = useState(draf);
@@ -80,6 +83,10 @@ export function PratinjauProspek({
                 {teks.trim().length} / {BATAS_PESAN[1]} karakter. Hindari janji, promo, atau batas waktu yang tidak benar.
               </p>
             </div>
+          ) : resmi ? (
+            <p className="text-[12.5px] text-muted">
+              Pesan {tahapBerikut} ({nama}) memakai template, diisi otomatis saat dikirim.
+            </p>
           ) : tersimpan ? (
             <Gelembung label={`Pesan ${tahapBerikut} · ${nama} · akan dikirim`} teks={tersimpan} />
           ) : (
@@ -109,11 +116,11 @@ export function PratinjauProspek({
               </>
             ) : (
               <>
-                <button type="button" data-analitik="Follow-up prospek: tulis ulang (AI)" className="btn btn-ghost border border-line" disabled={tunggu} onClick={tulisUlang}>
+                {!resmi && <button type="button" data-analitik="Follow-up prospek: tulis ulang (AI)" className="btn btn-ghost border border-line" disabled={tunggu} onClick={tulisUlang}>
                   {tunggu ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <RefreshCw className="size-4" aria-hidden />}
                   {tersimpan ? "Tulis ulang (AI)" : "Buat pratinjau"}
-                </button>
-                {tersimpan && (
+                </button>}
+                {!resmi && tersimpan && (
                   <button type="button" data-analitik="Follow-up prospek: edit pesan" className="btn btn-ghost border border-line" disabled={tunggu} onClick={() => setSunting(true)}>
                     <Pencil className="size-4" aria-hidden /> Edit
                   </button>

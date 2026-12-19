@@ -7,9 +7,18 @@ import { formatNomor } from "@/lib/format";
 
 const Pesan = ({ h }: { h: HasilCrmWa | null }) =>
   h?.pesan ? (
-    <p role="status" className={`text-[12.5px] ${h.pilihan ? "text-warning" : h.ok ? "text-success" : "text-danger"}`}>
-      {h.pesan}
-    </p>
+    <div role="status" className={`text-[12.5px] ${h.pilihan ? "text-warning" : h.ok ? "text-success" : "text-danger"}`}>
+      <p>{h.pesan}</p>
+      {h.gagal && (
+        <ul className="mt-1 space-y-1">
+          {h.gagal.map((g) => (
+            <li key={g} className="break-words">
+              {g}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   ) : null;
 
 export function FormSambung() {
@@ -96,7 +105,7 @@ export function TombolTemplat({ belum }: { belum: number }) {
     mulai(async () => setHasil(await crmWaTemplatAction(a)));
   };
   return (
-    <div className="space-y-2 sm:text-right">
+    <div className="max-w-xl space-y-2 sm:ml-auto">
       <div className="flex flex-wrap gap-2 sm:justify-end">
         <button type="button" disabled={sedang} onClick={() => jalan("sinkron")} className="btn btn-ghost">
           <RefreshCw className={`size-4 ${sedang && aksi === "sinkron" ? "animate-spin" : ""}`} aria-hidden /> Perbarui status

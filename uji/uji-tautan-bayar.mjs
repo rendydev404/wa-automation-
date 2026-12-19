@@ -130,17 +130,17 @@ await cek("belum dibayar: baru 1 jam = belum ditagih; sesudahnya template menyeb
   assert.equal((await C.hitungCrm()).belum_bayar, 1);
 });
 
-await cek("template: 8 diajukan, yang soal pembayaran bertombol URL; kiriman membawa kode akun itu", async () => {
+await cek("template: semua diajukan, yang soal pembayaran bertombol URL; kiriman membawa kode akun itu", async () => {
   await W.sambungkan("swk_live_benar1234");
-  assert.equal((await W.ajukanTemplat()).diajukan, 8);
+  assert.equal((await W.ajukanTemplat()).diajukan, 12);
   const kirim = st.permintaan.filter((x) => x.metode === "POST" && x.jalur === "/api/v2/templates").map((x) => x.j);
   const tombol = Object.fromEntries(kirim.map((x) => [x.meta_name, x.buttons?.[0]]));
   for (const k of ["belum_bayar", "gagal_bayar", "mau_habis", "paket_habis"]) {
-    const t = tombol[`cg_crm_${k}_v2`];
+    const t = tombol[D.TEMPLAT_CRM[k].metaNama];
     assert.deepEqual([t.type, t.url], ["URL", "https://chatgercep.com/b/{{1}}"], k);
     assert.ok(t.text.length <= 25 && t.example, k);
   }
-  for (const k of ["trial_habis", "belum_scan", "trial", "berlangganan"]) assert.equal(tombol[`cg_crm_${k}_v2`], undefined, k);
+  for (const k of ["trial_habis", "belum_scan", "trial", "berlangganan"]) assert.equal(tombol[D.TEMPLAT_CRM[k].metaNama], undefined, k);
   for (const t of st.templat) t.status = "APPROVED";
   await W.sinkronTemplat();
 });

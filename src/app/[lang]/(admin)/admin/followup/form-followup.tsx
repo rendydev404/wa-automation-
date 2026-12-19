@@ -14,9 +14,10 @@ export interface PilihanNomor {
 }
 
 /** Pengaturan follow-up: saklar utama, nomor CS, batas & jam kirim. */
-export function FormFollowup({ awal, nomor, otomatisId }: { awal: SetelanFollowup; nomor: PilihanNomor[]; otomatisId: number | null }) {
+export function FormFollowup({ awal, nomor, otomatisId, resmi }: { awal: SetelanFollowup; nomor: PilihanNomor[]; otomatisId: number | null; resmi: string | null }) {
   const [hasil, aksi] = useActionState(adminFollowupAction, null);
   const [aktif, setAktif] = useState(awal.aktif);
+  const [lewat, setLewat] = useState(awal.lewat);
   const otomatis = nomor.find((n) => n.id === otomatisId);
   return (
     <form action={aksi} className="space-y-5">
@@ -26,16 +27,42 @@ export function FormFollowup({ awal, nomor, otomatisId }: { awal: SetelanFollowu
           <p className="text-[14px] font-bold">Follow-up otomatis</p>
           <p className="mt-0.5 text-[12.5px] text-muted">
             {aktif
-              ? "Menyala: akun gratis yang kuotanya habis disapa nomor CS sesuai aturan di bawah."
+              ? "Menyala: akun gratis yang kuotanya habis disapa otomatis sesuai aturan di bawah."
               : "Mati: tidak ada pesan follow-up yang dikirim. Antrean tetap tersimpan."}
           </p>
         </div>
         <Saklar aktif={aktif} onUbah={setAktif} label="Follow-up otomatis" />
       </div>
 
+      <fieldset>
+        <legend className="label">Dikirim dari</legend>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {(
+            [
+              ["resmi", "WhatsApp resmi (SendWia)", resmi ?? "Belum disambungkan. Atur di CRM, tab WhatsApp resmi."],
+              ["cs", "Nomor CS langsung", "Gratis, tapi nomor CS berisiko dibatasi WhatsApp."],
+            ] as const
+          ).map(([nilai, judul, ket]) => (
+            <label
+              key={nilai}
+              className={`flex cursor-pointer gap-3 rounded-xl border px-3.5 py-3 has-focus-visible:ring-2 has-focus-visible:ring-accent ${lewat === nilai ? "border-accent bg-accent-soft" : "border-line hover:bg-subtle"}`}
+            >
+              <input type="radio" name="lewat" value={nilai} checked={lewat === nilai} onChange={() => setLewat(nilai)} className="mt-0.5 size-4 accent-[var(--c-accent)]" />
+              <span className="min-w-0">
+                <span className="block text-[13.5px] font-semibold">{judul}</span>
+                <span className="block text-[12px] text-muted">{ket}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+        <p className="mt-1.5 text-[12px] text-muted">
+          {lewat === "resmi" ? "Berlaku juga untuk tab Prospek. Tiap pesan memotong saldo SendWia, dan isinya memakai template yang disetujui Meta." : "Berlaku juga untuk tab Prospek. Isi pesan ditulis AI per orang."}
+        </p>
+      </fieldset>
+
       <div>
         <label htmlFor="fu-nomor" className="label">
-          Nomor CS pengirim
+          {lewat === "resmi" ? "Nomor CS sumber chat" : "Nomor CS pengirim"}
         </label>
         <PilihOpsi
           id="fu-nomor"
@@ -47,7 +74,7 @@ export function FormFollowup({ awal, nomor, otomatisId }: { awal: SetelanFollowu
             ...nomor.map((n) => ({ id: String(n.id), label: n.label, sub: n.wa_id ? `+${n.wa_id}` : "Belum tertaut", lencana: n.cg ? "ChatGerCep" : undefined })),
           ]}
         />
-        <p className="mt-1 text-[12px] text-muted">Follow-up hanya dikirim ke orang yang sudah pernah chat nomor ini.</p>
+        <p className="mt-1 text-[12px] text-muted">Follow-up hanya dikirim ke orang yang sudah pernah chat nomor ini.{lewat === "resmi" && " Balasannya diarahkan kembali ke nomor ini."}</p>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -58,7 +85,7 @@ export function FormFollowup({ awal, nomor, otomatisId }: { awal: SetelanFollowu
         <Isian id="fu-ingat" nama="pengingat_hari" label="Pengingat setelah (hari)" nilai={awal.pengingatHari} batas={BATAS_SETELAN.pengingatHari} catatan="Sekali saja bila sapaan tidak dibalas. 0 = tanpa pengingat." />
       </div>
       <p className="rounded-xl bg-subtle px-3.5 py-2.5 text-[12px] text-muted">
-        Antarpesan selalu diberi jeda acak 3–10 menit, dan satu akun paling banyak menerima 2 pesan seumur akunnya.
+        Antarpesan selalu diberi jeda acak {lewat === "resmi" ? "1–3" : "3–10"} menit, dan satu akun paling banyak menerima 2 pesan seumur akunnya.
       </p>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <SubmitButton>Simpan</SubmitButton>

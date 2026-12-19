@@ -95,7 +95,7 @@ await cek("template: variabel tidak di awal/akhir, jumlah contoh & nilai cocok, 
     assert.equal(D.potongTemplat(t).filter((p) => p.label).length, n, k);
     assert.ok(t.isi.length <= 1024 && /^[a-z0-9_]+$/.test(t.metaNama), k);
     assert.ok(!D.isiTemplat(t, nilai).includes("{{"), k);
-    assert.equal(D.keadaanDariMeta(t.metaNama), k);
+    assert.equal(D.kodeDariMeta(t.metaNama), k);
   }
   assert.ok(D.FOOTER_TEMPLAT.length <= 60);
 });
@@ -120,9 +120,9 @@ await cek("template dinamis: layanan, masalah & keadaan mengikuti data akun di d
   const habis = await isi(u);
   if ((await C.satuCrm(u.id)).keadaan === "trial_habis") assert.match(habis, /karena kuota balasan AI gratisnya sudah terpakai semua, jadi AI di nomor \+6281200000099 berhenti/);
   await tagih(u, "Starter", 99000, "kedaluwarsa", "qris");
-  assert.match(await isi(u), /Pembayaran paket Starter Rp99\.000 tanggal .* belum berhasil karena batas waktu bayar lewat QRIS sudah habis\./);
+  assert.match(await isi(u), /Pesanan paket Starter Rp99\.000 tanggal .* belum selesai karena sesi pembayaran lewat QRIS sudah berakhir\./);
   await tagih(u, "Bisnis", 249000, "gagal", "mandiri", "ipaymu");
-  assert.match(await isi(u), /Pembayaran paket Bisnis Rp249\.000 .* karena transaksi lewat Mandiri Virtual Account gagal diproses\./);
+  assert.match(await isi(u), /Pesanan paket Bisnis Rp249\.000 .* karena transaksi lewat Mandiri Virtual Account gagal diproses\./);
   await tagih(u, "Bisnis", 249000, "gagal", null);
   assert.match(await isi(u), /karena transaksi gagal diproses\./);
   await tagih(u, "Bisnis", 249000, "lunas", "qris");
@@ -156,19 +156,25 @@ await cek("sambungkan: key salah ditolak, Unofficial & Pembayaran Mandiri tidak 
   assert.deepEqual([s.terhubung, s.saldo, s.key], [true, 75000, "••••1234"]);
 });
 
-await cek("template: belum diajukan -> ajukan 8 -> menunggu -> disetujui; ajukan lagi tidak dobel; ditolak diajukan ulang", async () => {
+await cek("template: belum diajukan -> ajukan 12 -> menunggu -> disetujui; ajukan lagi tidak dobel; ditolak diajukan ulang", async () => {
   assert.match((await W.pratinjauTemplat(budi.id)).alasan, /belum diajukan/);
   // Sisa template versi lama di setelan tidak dipakai untuk mengirim isi versi baru.
   const { setSetting } = await lib("src/lib/db.ts");
   await setSetting("crm_wa_templat", JSON.stringify({ trial: { id: 9, status: "APPROVED", kategori: null, alasan: null } }));
   assert.deepEqual(await W.petaTemplat(), {});
-  assert.deepEqual(await W.ajukanTemplat(), { diajukan: 8, gagal: [] });
+  st.tolakTemplat = "gagal_bayar";
+  const sebagian = await W.ajukanTemplat();
+  assert.equal(sebagian.diajukan, 11);
+  assert.match(sebagian.gagal.join(), /^CRM gagal bayar v3: SendWia: Template tidak disimpan/);
+  assert.deepEqual([(await W.petaTemplat()).belum_bayar.status, (await W.petaTemplat()).gagal_bayar], ["PENDING", undefined], "yang lolos tetap tersimpan");
+  st.tolakTemplat = null;
+  assert.deepEqual(await W.ajukanTemplat(), { diajukan: 1, gagal: [] });
   assert.deepEqual(await W.ajukanTemplat(), { diajukan: 0, gagal: [] });
   const p = await W.pratinjauTemplat(budi.id);
   assert.deepEqual([p.boleh, p.alasan], [false, "Template masih menunggu persetujuan Meta."]);
   st.templat[0].status = "REJECTED";
   assert.equal((await W.ajukanTemplat()).diajukan, 1);
-  assert.equal(st.templat.length, 8);
+  assert.equal(st.templat.length, 12);
   for (const t of st.templat) t.status = "APPROVED";
   assert.equal((await W.sinkronTemplat()).trial.status, "APPROVED");
 });
@@ -427,7 +433,7 @@ await cek("cara B: staf sedang memegang chat = tidak disela tautan", async () =>
 
 // ---------- Sapaan otomatis ----------
 const mem = globalThis.__crmWaOtomatis;
-const putar = async (jam = 10) => ((mem.bolehPada = 0), O.putaranOtomatis(jam));
+const putar = async (jam = 10) => ((mem.bolehPada = mem.kirimPada = 0), O.putaranOtomatis(jam));
 const jumlahTemplat = () => st.kiriman.filter((k) => k.type === "template").length;
 const setel = (d) => O.simpanOtomatis({ ...D.SETELAN_OTOMATIS_AWAL, aktif: true, keadaan: ["trial", "belum_scan", "gagal_bayar"], ...d });
 await cek("otomatis: bawaan mati; setelan diperiksa", async () => {

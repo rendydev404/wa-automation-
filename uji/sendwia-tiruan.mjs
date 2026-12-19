@@ -18,6 +18,8 @@ export async function mulaiSendwia() {
     galatKirim: null,
     /** Alasan preflight, mis. { code: "device_disconnected", message } (jawaban asli SendWia 2026-12-18). */
     tolakPeriksa: null,
+    /** Template dengan meta_name yang memuat teks ini ditolak filter konten SendWia (jawaban asli 2026-12-19). */
+    tolakTemplat: null,
     /** Dijalankan sebelum jawaban kirim dikembalikan (webhook yang mendahului jawaban). */
     sebelumJawab: null,
   };
@@ -50,6 +52,8 @@ export async function mulaiSendwia() {
     if (p === "/media") return jawab(200, { data: { url: "https://media.sendwia.com/unggahan.jpg", id: 1 } });
     if (p === "/templates" && req.method === "GET") return jawab(200, { data: { object: "list", data: st.templat } });
     if (p === "/templates") {
+      if (st.tolakTemplat && j.meta_name.includes(st.tolakTemplat))
+        return galat(403, "content_blocked", "Template tidak disimpan: isinya melanggar Syarat & Ketentuan SendWia poin 4 (Kebijakan Penggunaan Wajar), yang melarang promosi judi, penipuan, phishing, serta penagihan utang/pinjaman.");
       const t = { id: 40 + st.templat.length, gateway: "official", name: j.name, meta_name: j.meta_name, status: "PENDING", category: j.category, rejection_reason: null };
       st.templat.push(t);
       return jawab(200, { data: t });

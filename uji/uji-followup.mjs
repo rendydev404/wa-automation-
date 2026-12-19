@@ -223,7 +223,7 @@ await cek("mati (bawaan): pemindaian tidak mengantrekan siapa pun", async () => 
 });
 
 await cek("menyala: hanya akun gratis yang kuotanya habis DAN sudah pernah chat CS diantrekan (sekali, disapa setelah tundaJam)", async () => {
-  await fu.simpanPengaturanFollowup({ aktif: true, nomorId: CS.id, batasHarian: 20, jamMulai: 0, jamSelesai: 24, tundaJam: 24, pengingatHari: 3 });
+  await fu.simpanPengaturanFollowup({ aktif: true, nomorId: CS.id, lewat: "cs", batasHarian: 20, jamMulai: 0, jamSelesai: 24, tundaJam: 24, pengingatHari: 3 });
   await tunggu(async () => (await sql`SELECT COUNT(*)::int AS n FROM followup`)[0].n === 5, 5000, "5 akun diantrekan");
   await tidur(300);
   const ids = (await sql`SELECT user_id FROM followup ORDER BY user_id`).map((r) => r.user_id);

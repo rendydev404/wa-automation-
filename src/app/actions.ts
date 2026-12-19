@@ -2026,6 +2026,7 @@ export async function adminFollowupAction(_lalu: Hasil | null, form: FormData): 
   const setelan = {
     aktif: form.get("aktif") === "on",
     nomorId,
+    lewat: form.get("lewat") === "cs" ? ("cs" as const) : ("resmi" as const),
     batasHarian: angkaForm("batas_harian"),
     jamMulai: angkaForm("jam_mulai"),
     jamSelesai: angkaForm("jam_selesai"),
@@ -2037,7 +2038,7 @@ export async function adminFollowupAction(_lalu: Hasil | null, form: FormData): 
     async () => {
       const { simpanPengaturanFollowup } = await import("@/lib/followup");
       const s = await simpanPengaturanFollowup(setelan);
-      await catatLog(admin, "followup_setelan", null, `${s.aktif ? "aktif" : "mati"}, ${s.batasHarian}/hari, jam ${s.jamMulai}-${s.jamSelesai}, tunda ${s.tundaJam} jam, pengingat ${s.pengingatHari} hari`);
+      await catatLog(admin, "followup_setelan", null, `${s.aktif ? "aktif" : "mati"}, lewat ${s.lewat === "resmi" ? "nomor resmi" : "nomor CS"}, ${s.batasHarian}/hari, jam ${s.jamMulai}-${s.jamSelesai}, tunda ${s.tundaJam} jam, pengingat ${s.pengingatHari} hari`);
       return s.aktif ? "Tersimpan. Follow-up aktif: akun yang kuotanya habis sedang dipindai." : "Tersimpan. Follow-up mati: tidak ada pesan yang dikirim.";
     },
     "/admin/followup",

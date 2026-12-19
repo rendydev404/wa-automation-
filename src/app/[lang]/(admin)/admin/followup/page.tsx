@@ -4,8 +4,8 @@ import Link from "next/link";
 import LinkNiat from "@/components/link-niat";
 import { CheckCheck, MessageCircleWarning, ShieldCheck } from "lucide-react";
 import { formatNomor, waktuSingkatWib } from "@/lib/format";
-import { daftarFollowup, statusMesinFollowup } from "@/lib/followup";
-import { type BarisFollowup, LABEL_ACK, LABEL_STATUS, type StatusFollowup } from "@/lib/followup-def";
+import { daftarFollowup, pengaturanFollowup, statusMesinFollowup } from "@/lib/followup";
+import { type BarisFollowup, LABEL_ACK, LABEL_STATUS, type SetelanFollowup, type StatusFollowup } from "@/lib/followup-def";
 import { MEREK } from "@/lib/merek";
 import { semuaNomor } from "@/lib/numbers";
 import { requireStaf } from "@/lib/session";
@@ -29,6 +29,14 @@ const NADA: Record<StatusFollowup, string> = {
   gagal: "bg-danger-soft text-danger",
 };
 
+const ATURAN_RESMI = [
+  "Hanya ke orang yang sudah pernah chat nomor CS. Yang sudah disapa dari menu CRM tidak disapa lagi.",
+  "Paling banyak 2 pesan per akun: sapaan sesuai keadaan akunnya, lalu satu pengingat berisi paket yang pas dan tombol bayar.",
+  "AI membaca chat-nya dulu. Yang sudah menolak, komplain, atau sudah membeli dilewati.",
+  "Batas pesan dan anggaran per hari dihitung bersama sapaan CRM. Satu nomor paling banyak menerima satu pesan per 20 jam.",
+  "Balasan \"stop / jangan hubungi\" dicatat permanen. Banyak yang gagal atau menolak = berhenti sendiri + notifikasi admin.",
+];
+
 const ATURAN = [
   "Hanya ke orang yang sudah pernah chat nomor CS (nomor scan, nomor \"teruskan ke\", isian admin, atau kode akun dari tombol Chat CS).",
   "Paling banyak 2 pesan per akun: sapaan, lalu satu pengingat bila tidak dibalas. Setelah itu berhenti selamanya.",
@@ -42,7 +50,8 @@ async function Mesin() {
   const [m, semua, cg] = await Promise.all([statusMesinFollowup(), semuaNomor(), nomorSinkronCg()]);
   const cgSet = new Set(cg);
   const pilihan = semua.filter((n) => n.wa_id || cgSet.has(n.id)).map((n) => ({ id: n.id, label: n.label, wa_id: n.wa_id, cg: cgSet.has(n.id) }));
-  const jalan = m.setelan.aktif && !m.rem && !!m.nomor?.terhubung;
+  const resmi = m.setelan.lewat === "resmi";
+  const jalan = m.setelan.aktif && !m.rem && !m.tahan && (resmi ? !!m.resmi && !!m.nomor : !!m.nomor?.terhubung);
   return (
     <div className="space-y-6">
       {m.rem && (
@@ -51,14 +60,14 @@ async function Mesin() {
             <MessageCircleWarning className="mt-0.5 size-5 shrink-0 text-danger" aria-hidden />
             <div className="text-[13px]">
               <p className="font-bold text-fg">Rem otomatis aktif sejak {waktuSingkatWib(m.rem.pada)}</p>
-              <p className="text-muted">{m.rem.alasan} Periksa nomor CS (masih bisa mengirim? ada peringatan dari WhatsApp?) sebelum melanjutkan.</p>
+              <p className="text-muted">{m.rem.alasan}{resmi ? ". Cek isi template dan Inbox CRM sebelum melanjutkan." : " Periksa nomor CS (masih bisa mengirim? ada peringatan dari WhatsApp?) sebelum melanjutkan."}</p>
             </div>
           </div>
           <LepasRem />
         </div>
       )}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Kotak judul="Status" isi={jalan ? "Berjalan" : m.rem ? "Direm" : m.setelan.aktif ? "Tertahan" : "Mati"} catatan={m.nomor ? `${m.nomor.label} · ${m.nomor.terhubung ? "terhubung" : "TIDAK terhubung"}` : "Nomor CS belum diatur"} />
+        <Kotak judul="Status" isi={jalan ? "Berjalan" : m.rem ? "Direm" : m.setelan.aktif ? "Tertahan" : "Mati"} catatan={m.tahan ?? (!m.nomor ? "Nomor CS belum diatur" : resmi ? (m.resmi ? `Nomor resmi ${formatNomor(m.resmi.nomor)}` : "WhatsApp resmi belum disambungkan") : `${m.nomor.label} · ${m.nomor.terhubung ? "terhubung" : "TIDAK terhubung"}`)} />
         <Kotak judul="Terkirim hari ini" isi={`${m.kirimHariIni} / ${m.setelan.batasHarian}`} catatan={`Jam kirim ${m.setelan.jamMulai}.00–${m.setelan.jamSelesai}.00 WIB`} />
         <Kotak judul="Dalam antrean" isi={String(m.hitung.antre ?? 0)} catatan={`${m.hitung.terkirim ?? 0} menunggu balasan`} />
         <Kotak judul="Dibalas" isi={String(m.hitung.dibalas ?? 0)} catatan={`${m.hitung.stop ?? 0} minta berhenti`} />
@@ -66,7 +75,7 @@ async function Mesin() {
       <section className="card p-5 sm:p-6">
         <h2 className="text-[15px] font-bold">Pengaturan</h2>
         <div className="mt-4">
-          <FormFollowup awal={m.setelan} nomor={pilihan} otomatisId={m.setelan.nomorId ? null : (cg[0] ?? null)} />
+          <FormFollowup awal={m.setelan} nomor={pilihan} otomatisId={m.setelan.nomorId ? null : (cg[0] ?? null)} resmi={m.resmi ? `${m.resmi.nama} · ${formatNomor(m.resmi.nomor)}` : null} />
         </div>
       </section>
     </div>
@@ -99,7 +108,8 @@ async function Riwayat({ searchParams }: { searchParams: Promise<Record<string, 
   const sp = await searchParams;
   const mentah = typeof sp.status === "string" ? sp.status : "";
   const status = (URUTAN as string[]).includes(mentah) ? (mentah as StatusFollowup) : null;
-  const baris: BarisFollowup[] = await daftarFollowup({ status, batas: 100 });
+  const [baris, setelan]: [BarisFollowup[], SetelanFollowup] = await Promise.all([daftarFollowup({ status, batas: 100 }), pengaturanFollowup()]);
+  const resmi = setelan.lewat === "resmi";
   const kini = sekarang();
   const kosong = `Belum ada follow-up${status ? ` berstatus "${LABEL_STATUS[status]}"` : ""}.`;
   return (
@@ -107,7 +117,7 @@ async function Riwayat({ searchParams }: { searchParams: Promise<Record<string, 
       <div className="space-y-3 border-b border-line p-4 sm:p-5">
         <div>
           <h2 className="text-[15px] font-bold">Riwayat follow-up</h2>
-          <p className="text-[13px] text-muted">100 terbaru. Buka &ldquo;Pesan&rdquo; untuk melihat, mengedit, atau menulis ulang pesan sebelum terkirim. Centang abu = sampai HP, biru = dibaca.</p>
+          <p className="text-[13px] text-muted">100 terbaru. {resmi ? "Buka “Pesan” untuk melihat isi yang terkirim." : "Buka “Pesan” untuk melihat, mengedit, atau menulis ulang pesan sebelum terkirim."} Centang abu = sampai HP, biru = dibaca.</p>
         </div>
         {/* HP: satu baris yang bisa digeser, tidak menumpuk jadi beberapa baris. */}
         <nav aria-label="Saring status" className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 sm:pb-0">
@@ -164,7 +174,7 @@ async function Riwayat({ searchParams }: { searchParams: Promise<Record<string, 
                   )}
                 </dl>
                 {b.alasan && <p className="text-[12px] text-muted">{b.alasan}</p>}
-                <KotakPesan b={b} />
+                <KotakPesan b={b} resmi={resmi} />
               </li>
             ))}
           </ul>
@@ -217,7 +227,7 @@ async function Riwayat({ searchParams }: { searchParams: Promise<Record<string, 
                     </tr>
                     <tr className="!border-t-0">
                       <td colSpan={6} className="px-5 pb-3">
-                        <KotakPesan b={b} />
+                        <KotakPesan b={b} resmi={resmi} />
                       </td>
                     </tr>
                   </Fragment>
@@ -231,9 +241,30 @@ async function Riwayat({ searchParams }: { searchParams: Promise<Record<string, 
   );
 }
 
+async function Aturan() {
+  await requireStaf();
+  const { lewat } = await pengaturanFollowup();
+  return (
+    <section className="card p-5 sm:p-6">
+      <h2 className="flex items-center gap-2 text-[15px] font-bold">
+        <ShieldCheck className="size-4 text-accent" aria-hidden /> Aturan kirim
+      </h2>
+      <ul className="mt-3.5 space-y-2.5 text-[12.5px] text-muted">
+        {(lewat === "resmi" ? ATURAN_RESMI : ATURAN).map((a) => (
+          <li key={a} className="flex gap-2">
+            <CheckCheck className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
+            <span>{a}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** Lipatan "Pesan": draf / teks terkirim + edit & tulis ulang. Terbuka sendiri bila ada draf yang akan dikirim. */
-function KotakPesan({ b }: { b: BarisFollowup }) {
-  const ubah = ubahPesan(b);
+function KotakPesan({ b, resmi }: { b: BarisFollowup; resmi: boolean }) {
+  if (resmi && !b.terkirim1) return null; // isinya template: tidak ada draf yang bisa diubah
+  const ubah = resmi ? null : ubahPesan(b);
   const draf = ubah === 1 ? b.pesan1 : ubah === 2 ? b.pesan2 : null;
   return (
     <details className="rounded-xl border border-line bg-subtle/40 px-3.5 py-2" open={ubah !== null && !!draf}>
@@ -242,7 +273,7 @@ function KotakPesan({ b }: { b: BarisFollowup }) {
         {ubah && !draf && <span className="ml-1 font-normal text-muted">· draf belum disiapkan</span>}
       </summary>
       <div className="pt-2 pb-1">
-        <PratinjauPesan userId={b.user_id} pesan1={b.pesan1} pesan2={b.pesan2} ubah={ubah} />
+        <PratinjauPesan userId={b.user_id} pesan1={b.pesan1} pesan2={resmi && !b.terkirim2 ? null : b.pesan2} ubah={ubah} />
       </div>
     </details>
   );
@@ -271,7 +302,7 @@ export default function HalamanFollowup(props: PageProps<"/[lang]/admin/followup
         <p className="text-[11.5px] font-semibold tracking-[0.08em] text-accent uppercase">Panel admin</p>
         <h1 className="mt-1.5 text-2xl font-bold tracking-tight sm:text-[28px]">Follow-up WhatsApp</h1>
         <p className="mt-1 max-w-2xl text-muted">
-          Nomor CS {MEREK} menyapa pemilik akun gratis yang kuota balasan AI-nya habis, dengan aturan ketat supaya nomor CS tidak diblokir WhatsApp.
+          {MEREK} menyapa otomatis pemilik akun gratis yang kuota balasan AI-nya habis, lalu mengingatkan sekali bila tidak dibalas.
         </p>
       </div>
       <TabFollowup aktif="akun" />
@@ -279,19 +310,9 @@ export default function HalamanFollowup(props: PageProps<"/[lang]/admin/followup
         <Suspense fallback={<div aria-hidden className="card h-[560px] animate-denyut" />}>
           <Mesin />
         </Suspense>
-        <section className="card p-5 sm:p-6">
-          <h2 className="flex items-center gap-2 text-[15px] font-bold">
-            <ShieldCheck className="size-4 text-accent" aria-hidden /> Aturan anti-blokir
-          </h2>
-          <ul className="mt-3.5 space-y-2.5 text-[12.5px] text-muted">
-            {ATURAN.map((a) => (
-              <li key={a} className="flex gap-2">
-                <CheckCheck className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
-                <span>{a}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <Suspense fallback={<div aria-hidden className="card h-72 animate-denyut" />}>
+          <Aturan />
+        </Suspense>
       </div>
       <Suspense fallback={<div aria-hidden className="card h-[420px] animate-denyut" />}>
         <Riwayat searchParams={props.searchParams} />

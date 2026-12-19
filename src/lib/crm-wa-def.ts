@@ -19,7 +19,8 @@ import {
   sebutPaket,
   tanggalSisa,
 } from "./crm-def";
-import { tanggal } from "./format";
+import { tanggal, uang } from "./format";
+import { MASA_ID } from "./jaminan-def";
 import { MEREK } from "./merek";
 
 /** Di luar 24 jam sejak pesan masuk terakhir, WhatsApp resmi hanya menerima template. */
@@ -41,7 +42,8 @@ export interface VariabelCrm {
   contoh: [string, ...string[]];
 }
 
-export interface TemplatCrm {
+/** Bentuk template yang diajukan ke Meta, untuk sapaan CRM maupun follow-up. */
+export interface TemplatDasar {
   /** Nama di Meta. Isi berubah = naikkan versinya (template lama di Meta tidak ikut berubah). */
   metaNama: string;
   nama: string;
@@ -49,21 +51,22 @@ export interface TemplatCrm {
   /** Variabel {{var1}}.. tidak boleh di awal/akhir isi, tidak boleh bersebelahan (aturan Meta). */
   isi: string;
   variabel: VariabelCrm[];
-  nilai: (d: DataPesanCrm, kini: number) => string[];
   /** Tombol yang membuka tautan bayar akun itu (tautan-bayar-def.ts); null = tanpa tombol. */
   tombol: string | null;
 }
-
+export interface TemplatCrm extends TemplatDasar {
+  nilai: (d: DataPesanCrm, kini: number) => string[];
+}
 
 /** Variabel template Meta: satu baris, tanpa tab, tanpa 4+ spasi berurutan, tidak kosong. */
-const rapi = (s: string, cadangan = "-"): string => s.replace(/\s+/g, " ").trim().slice(0, 120) || cadangan;
+export const rapi = (s: string, cadangan = "-"): string => s.replace(/\s+/g, " ").trim().slice(0, 120) || cadangan;
 const sapa = (d: DataPesanCrm): string => rapi(namaSapaan(d.nama), "Kak");
 const tgl = (t: number | null): string => (t ? tanggal(t) : "beberapa hari lalu");
 const diNomor = (d: DataPesanCrm): string => (d.nomorBot ? `nomor +${d.nomorBot}` : "WhatsApp Anda");
 
-const buat = (k: KeadaanCrm, nama: string, kategori: TemplatCrm["kategori"], isi: string, variabel: VariabelCrm[], nilai: TemplatCrm["nilai"], tombol: string | null = null): TemplatCrm => ({
-  metaNama: `cg_crm_${k}_v2`,
-  nama: `CRM ${nama} v2`,
+const buat = (k: KeadaanCrm, nama: string, kategori: TemplatCrm["kategori"], isi: string, variabel: VariabelCrm[], nilai: TemplatCrm["nilai"], tombol: string | null = null, versi = 2): TemplatCrm => ({
+  metaNama: `cg_crm_${k}_v${versi}`,
+  nama: `CRM ${nama} v${versi}`,
   kategori,
   isi,
   variabel,
@@ -96,15 +99,16 @@ export const TEMPLAT_CRM: Record<KeadaanCrm, TemplatCrm> = {
   ),
   gagal_bayar: buat(
     "gagal_bayar", "gagal bayar", "UTILITY",
-    `${AWAL}\n\nPembayaran {{var2}} tanggal {{var3}} belum berhasil karena {{var4}}. Tekan tombol di bawah untuk bayar lagi, bisa pilih metode lain. Begitu lunas, paketnya langsung aktif otomatis di akun Anda. Kalau ada kendala, balas pesan ini.`,
+    `${AWAL}\n\nPesanan {{var2}} tanggal {{var3}} belum selesai karena {{var4}}. Kalau masih mau, lanjutkan lewat tombol di bawah dan bisa pilih metode lain. Paketnya langsung aktif otomatis di akun Anda. Kalau tidak jadi, abaikan saja pesan ini. Ada kendala? Balas di sini, kami bantu.`,
     [
       V_NAMA,
       { label: "Layanan & harga", contoh: ["paket Starter Rp99.000", "paket Bisnis Rp249.000"] },
       { label: "Tanggal tagihan", contoh: ["18 Des 2026"] },
-      { label: "Masalah", contoh: ["batas waktu bayar lewat QRIS sudah habis", "transaksi lewat GoPay gagal diproses", "batas waktu bayar lewat BCA Virtual Account sudah habis"] },
+      { label: "Masalah", contoh: ["sesi pembayaran lewat QRIS sudah berakhir", "transaksi lewat GoPay gagal diproses", "sesi pembayaran lewat BCA Virtual Account sudah berakhir"] },
     ],
     (d) => [sapa(d), layananTagihan(d), tgl(d.tagihanPada), masalahTagihan(d)],
-    "Bayar sekarang",
+    "Lanjutkan pesanan",
+    3, // v2 ditolak filter SendWia sebagai penagihan utang (2026-12-19): ini pesanan yang belum jadi, bukan utang.
   ),
   mau_habis: buat(
     "mau_habis", "paket mau habis", "UTILITY",
@@ -146,10 +150,65 @@ export const TEMPLAT_CRM: Record<KeadaanCrm, TemplatCrm> = {
   ),
 };
 
-export const contohTemplat = (t: TemplatCrm): string[] => t.variabel.map((v) => v.contoh[0]);
+/**
+ * Template follow-up (menu Follow-up WA) yang dikirim nomor resmi. prospek_1..3 = orang yang tanya ke nomor CS lalu diam;
+ * akun_2 = pengingat akun gratis yang tidak membalas sapaan (sapaannya sendiri memakai TEMPLAT_CRM menurut keadaannya).
+ * Topik diringkas AI dari chat orang itu (followup-prospek.ts); paket & harga dari database.
+ */
+export const KODE_FOLLOWUP = ["prospek_1", "prospek_2", "prospek_3", "akun_2"] as const;
+export type KodeFollowup = (typeof KODE_FOLLOWUP)[number];
+
+const V_TOPIK: VariabelCrm = { label: "Topik chat-nya", contoh: ["AI untuk membalas chat toko skincare", "paket untuk 2 nomor WhatsApp", "cara menyambungkan AI ke WhatsApp"] };
+const V_TAWARAN: VariabelCrm = { label: "Paket yang pas", contoh: ["paket Starter Rp99.000 untuk 30 hari", "paket Bisnis Rp249.000 untuk 30 hari"] };
+const fu = (k: KodeFollowup, nama: string, isi: string, variabel: VariabelCrm[], tombol: string | null = null): TemplatDasar => ({
+  metaNama: `cg_fu_${k}_v1`,
+  nama: `Follow-up ${nama} v1`,
+  kategori: "MARKETING",
+  isi: `${AWAL}\n\n${isi}`,
+  variabel,
+  tombol,
+});
+
+export const TEMPLAT_FOLLOWUP: Record<KodeFollowup, TemplatDasar> = {
+  prospek_1: fu(
+    "prospek_1", "prospek 1",
+    "Anda sempat bertanya ke CS kami soal {{var2}}. Pilihannya mulai dari {{var3}}. Balas pesan ini kalau mau dibantu pilih yang pas atau masih ada yang ingin ditanyakan.",
+    [V_NAMA, V_TOPIK, { label: "Paket termurah", contoh: ["paket Starter Rp99.000 untuk 30 hari"] }],
+  ),
+  prospek_2: fu(
+    "prospek_2", "prospek 2",
+    "Melanjutkan pertanyaan Anda soal {{var2}}. Chat pelanggan yang telat dibalas bisa pindah ke toko lain. AI kami menjawab 24 jam memakai Informasi Usaha Anda sendiri, jadi Anda tinggal meneruskan pesanannya. Mau dibantu siapkan? Balas pesan ini.",
+    [V_NAMA, V_TOPIK],
+  ),
+  prospek_3: fu(
+    "prospek_3", "prospek 3",
+    `Ini pesan terakhir kami soal {{var2}}, jadi kami tidak akan mengganggu lagi. Kalau nanti siap mencoba, pembayaran pertama lewat GoPay, ShopeePay, atau QRIS dilindungi jaminan uang kembali ${MASA_ID}. Balas pesan ini kapan saja, kami bantu.`,
+    [V_NAMA, V_TOPIK],
+  ),
+  akun_2: fu(
+    "akun_2", "pengingat akun gratis",
+    "AI di {{var2}} masih berhenti membalas chat pelanggan karena {{var3}}. Dari pemakaian Anda, yang paling pas {{var4}}. Tekan tombol di bawah untuk mengaktifkan, atau balas pesan ini kalau masih ada yang ingin ditanyakan.",
+    [V_NAMA, V_NOMOR, { label: "Masalah", contoh: ["kuota balasan AI gratisnya sudah terpakai semua", "masa trial berakhir pada 18 Des 2026"] }, V_TAWARAN],
+    "Aktifkan paket",
+  ),
+};
+export const INFO_FOLLOWUP: Record<KodeFollowup, string> = {
+  prospek_1: "Prospek, pesan 1",
+  prospek_2: "Prospek, pesan 2",
+  prospek_3: "Prospek, pesan 3 (pamit)",
+  akun_2: "Akun gratis, pengingat",
+};
+/** "paket Starter Rp99.000 untuk 30 hari". */
+export const sebutTawaran = (p: { nama: string; harga: number; durasi_hari: number }): string => `${sebutPaket(p.nama)} ${uang(p.harga)} untuk ${p.durasi_hari} hari`;
+
+export type KodeTemplat = KeadaanCrm | KodeFollowup;
+export const KODE_TEMPLAT: readonly KodeTemplat[] = [...KEADAAN_CRM, ...KODE_FOLLOWUP];
+export const TEMPLAT_SEMUA: Record<KodeTemplat, TemplatDasar> = { ...TEMPLAT_CRM, ...TEMPLAT_FOLLOWUP };
+
+export const contohTemplat = (t: TemplatDasar): string[] => t.variabel.map((v) => v.contoh[0]);
 
 /** Isi template dipotong menjadi teks tetap dan variabel, untuk menandai bagian yang berubah per akun. */
-export const potongTemplat = (t: TemplatCrm): { teks: string; label: string | null }[] =>
+export const potongTemplat = (t: TemplatDasar): { teks: string; label: string | null }[] =>
   t.isi.split(/(\{\{var\d+\}\})/).filter(Boolean).map((p) => {
     const v = t.variabel[Number(/^\{\{var(\d+)\}\}$/.exec(p)?.[1] ?? 0) - 1];
     return v ? { teks: v.contoh[0], label: v.label } : { teks: p, label: null };
@@ -158,7 +217,7 @@ export const potongTemplat = (t: TemplatCrm): { teks: string; label: string | nu
 export const FOOTER_TEMPLAT = "Balas STOP untuk berhenti";
 
 /** Isi template dengan variabel terisi: persis yang diterima pelanggan (tanpa footer). */
-export const isiTemplat = (t: TemplatCrm, nilai: string[]): string => t.isi.replace(/\{\{var(\d+)\}\}/g, (_, n: string) => nilai[Number(n) - 1] ?? "");
+export const isiTemplat = (t: TemplatDasar, nilai: string[]): string => t.isi.replace(/\{\{var(\d+)\}\}/g, (_, n: string) => nilai[Number(n) - 1] ?? "");
 
 /** Nilai -> komponen body format Meta yang diminta SendWia. */
 export const komponenTemplat = (nilai: string[], kodeTombol?: string | null) => [
@@ -166,7 +225,7 @@ export const komponenTemplat = (nilai: string[], kodeTombol?: string | null) => 
   ...(kodeTombol ? [{ type: "button", sub_type: "url", index: "0", parameters: [{ type: "text", text: kodeTombol }] }] : []),
 ];
 
-export const keadaanDariMeta = (metaNama: unknown): KeadaanCrm | null => KEADAAN_CRM.find((k) => TEMPLAT_CRM[k].metaNama === metaNama) ?? null;
+export const kodeDariMeta = (metaNama: unknown): KodeTemplat | null => KODE_TEMPLAT.find((k) => TEMPLAT_SEMUA[k].metaNama === metaNama) ?? null;
 
 export type StatusPesanCrm = "terima" | "mengirim" | "terkirim" | "sampai" | "dibaca" | "gagal";
 const URUT: Record<string, number> = { mengirim: 0, terkirim: 1, sampai: 2, dibaca: 3 };

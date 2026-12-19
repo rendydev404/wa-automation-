@@ -244,7 +244,68 @@ const bayarKe = (order) => (dunia.get(order).status = "settlement");
 const keluarAkun = () => cdp("Network.clearBrowserCookies");
 const orderAkun = async (id) => (await (await sql2)`SELECT order_id FROM transaksi WHERE user_id = ${id} ORDER BY dibuat DESC, id DESC LIMIT 1`)[0].order_id;
 
+/** Pengajuan template yang sebagian ditolak filter SendWia. */
+async function pengajuanTemplat() {
+  st.tolakTemplat = "gagal_bayar";
+  await ukuran(1440, false);
+  await buka("/admin/crm/resmi");
+  await klikTeks("Ajukan 12 template");
+  await tungguTeks("ditolak:");
+  await tidur(800);
+  await foto("16-sebagian-ditolak-desktop", { pilih: kartu("Template pesan") });
+  await ukuran(390, true);
+  await foto("16-sebagian-ditolak-hp", { pilih: kartu("Template pesan") });
+  st.tolakTemplat = null;
+  await ukuran(1440, false);
+  await klikTeks("Ajukan 1 template");
+  await tungguTeks("1 template diajukan ke Meta");
+  await tidur(800);
+  await foto("17-semua-diajukan-desktop", { pilih: kartu("Template pesan") });
+}
+/** Menu Follow-up WA yang dikirim nomor resmi. */
+async function halamanFollowup() {
+  const q = await sql2;
+  const nama = starter.nama, harga = `Rp${starter.harga.toLocaleString("id-ID")}`;
+  const buka1 = (n, topik) => `Halo ${n}, kami dari tim ChatGerCep.\n\nAnda sempat bertanya ke CS kami soal ${topik}. Pilihannya mulai dari paket ${nama} ${harga} untuk 30 hari. Balas pesan ini kalau mau dibantu pilih yang pas atau masih ada yang ingin ditanyakan.`;
+  const prospek = (n, tel, minat, status, tahap, jadwal, o = {}) => q`
+    INSERT INTO followup_prospek(kunci, number_id, status, tujuan, nama, minat, tahap, jadwal, siklus, dibuat, diperbarui, topik, pesan1, terkirim1, ack1, dibalas, alasan)
+    VALUES (${"ss-" + tel}, ${cs.id}, ${status}, ${tel}, ${n}, ${minat}, ${tahap}, ${t + jadwal}, ${t - 90000}, ${t}, ${t - (o.lalu ?? 60)}, ${o.topik ?? null}, ${tahap ? buka1(n, o.topik) : null}, ${tahap ? t - 7200 : null}, ${o.ack ?? 0}, ${o.dibalas ? t - 1800 : null}, ${o.alasan ?? null})`;
+  await prospek("Sinta", "6281355550001", 2, "dibalas", 1, 0, { topik: "paket untuk 2 nomor WhatsApp", ack: 4, dibalas: true, lalu: 10 });
+  await prospek("Bagas", "6281355550002", 1, "jalan", 1, 72000, { topik: "AI untuk membalas chat bengkel motor", ack: 3, lalu: 20 });
+  await prospek("Putri", "6281355550003", 1, "jalan", 0, 3000, { alasan: 'Template "Follow-up prospek 1 v1" belum disetujui Meta', lalu: 30 });
+  await prospek("Anton", "6281355550004", 1, "batal", 0, 0, { alasan: "Dilewati AI: sudah bilang tidak jadi", lalu: 40 });
+  await q`INSERT INTO followup(user_id, status, tahap, kunci, tujuan, nama, jadwal, dibuat, diperbarui, pesan1, terkirim1, ack1)
+          VALUES (${dikenal.id}, 'terkirim', 1, 'ss-dewi', '6281288880001', 'Dewi', ${t + 2 * H}, ${t - H}, ${t}, ${"Halo Dewi, kami dari tim ChatGerCep.\n\nFree trial Anda sudah selesai karena kuota balasan AI gratisnya sudah terpakai semua, jadi AI di nomor +6281288880001 berhenti membalas chat pelanggan. Gimana hasilnya selama trial? Balas pesan ini, kami bantu pilihkan paket yang pas dengan jumlah chat usaha Anda."}, ${t - H}, 4)`;
+  for (const [l, hp, a] of [D, H_]) {
+    await ukuran(l, hp);
+    for (const [n, jalur] of [["18-followup-akun", "/admin/followup"], ["19-followup-prospek", "/admin/followup/prospek"]]) {
+      await buka(jalur);
+      await evaluasi(`document.querySelectorAll("main details").forEach((d) => (d.open = true))`);
+      await foto(`${n}-${a}`, { penuh: true });
+      const x = await meluap();
+      if (x > 0) console.log(`  !! ${n}-${a} meluap ${x}px`);
+    }
+  }
+  await ukuran(1440, false);
+  await buka("/admin/followup");
+  await evaluasi(`document.querySelector("input[name=lewat][value=cs]").click()`);
+  await foto("20-pilih-nomor-cs-desktop", { pilih: kartu("Pengaturan") });
+}
+const sambungkan = async () => {
+  await masuk("admin@contoh.test");
+  await ukuran(1440, false);
+  await buka("/admin/crm/resmi");
+  await isiKolom("api-key-sendwia", "swk_live_benar1234");
+  await klikTeks("Sambungkan", "document.getElementById('api-key-sendwia').form");
+  await tungguTeks("Template pesan");
+};
+
 try {
+  if (process.env.HANYA_TEMPLAT) {
+    await sambungkan();
+    await pengajuanTemplat();
+    await halamanFollowup();
+  } else {
   await ukuran(1440, false);
   await masuk("dewi.catering@contoh.test");
   await dua("01-bayar-nomor-terisi", `/langganan/bayar/${starter.id}`, { penuh: true });
@@ -284,18 +345,13 @@ try {
   await dua("09-tautan-tidak-berlaku", "/b/a1-1-fff-abcdefghijklmnop");
 
   // Panel admin.
-  await masuk("admin@contoh.test");
-  await ukuran(1440, false);
-  await buka("/admin/crm/resmi");
-  await isiKolom("api-key-sendwia", "swk_live_benar1234");
-  await klikTeks("Sambungkan", "document.getElementById('api-key-sendwia').form");
-  await tungguTeks("Template pesan pertama");
+  await sambungkan();
   for (const [l, hp, a] of [D, H_]) {
     await ukuran(l, hp);
     await buka("/admin/crm/resmi");
-    await foto(`10-template-${a}`, { pilih: kartu("Template pesan pertama") });
+    await foto(`10-template-${a}`, { pilih: kartu("Template pesan") });
     await evaluasi(`document.querySelectorAll("section.card details").forEach((d) => (d.open = true))`);
-    await foto(`11-template-contoh-terbuka-${a}`, { pilih: kartu("Template pesan pertama") });
+    await foto(`11-template-contoh-terbuka-${a}`, { pilih: kartu("Template pesan") });
     await foto(`12-sapaan-otomatis-${a}`, { pilih: kartu("Sapaan otomatis") });
     await buka("/admin/crm");
     await foto(`13-daftar-akun-${a}`, { penuh: true });
@@ -307,6 +363,9 @@ try {
     await foto(`15-aktivitas-akun-${a}`, { penuh: true });
     const x = await meluap();
     if (x > 0) console.log(`  !! aktivitas-${a} meluap ${x}px`);
+  }
+  await pengajuanTemplat();
+  await halamanFollowup();
   }
   console.log("galat konsol:", galatKonsol.length ? galatKonsol : "tidak ada");
 } finally {

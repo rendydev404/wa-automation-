@@ -3,7 +3,7 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 import { batasPertama, satuCrm } from "./crm";
 import { kodeBayar } from "./tautan-bayar";
 import { ALAMAT_BAYAR, KODE_TANPA_PAKET } from "./tautan-bayar-def";
-import { type KeadaanCrm, JEDA_HUBUNGI_HARI, KEADAAN_CRM, awalHariWib, chatPertama, statusTombol, teleponSah } from "./crm-def";
+import { JEDA_HUBUNGI_HARI, awalHariWib, chatPertama, statusTombol, teleponSah } from "./crm-def";
 import {
   type ChatCrm,
   type DataInbox,
@@ -18,7 +18,13 @@ import {
   contohTemplat,
   isiTemplat,
   jendelaBuka,
-  keadaanDariMeta,
+  type KodeFollowup,
+  type KodeTemplat,
+  KODE_TEMPLAT,
+  TEMPLAT_FOLLOWUP,
+  TEMPLAT_SEMUA,
+  kodeDariMeta,
+  rapi,
   komponenTemplat,
   pesanPindah,
   statusDariSendwia,
@@ -32,7 +38,7 @@ import { GalatSendwia, jelaskan, sendwia, tandaSahSendwia } from "./sendwia";
 import { siapkanNomorCrm, nomorById } from "./numbers";
 import { POLA_STOP, POLA_STOP_PENDEK } from "./followup-def";
 import { type Foto, MAKS_FOTO_BYTE, MIME_FOTO } from "./types";
-import { type Audio, type JalurLuar, MAKS_SUARA, WaError, digitWa, kabariDariLuar, pasangJalurLuar } from "./wa";
+import { type Audio, type JalurLuar, MAKS_SUARA, WaError, ackDariLuar, digitWa, kabariDariLuar, pasangJalurLuar } from "./wa";
 
 /**
  * WhatsApp resmi untuk CRM internal lewat SendWia: satu nomor Official milik ChatGerCep, terpisah dari nomor pelanggan dan
@@ -79,7 +85,7 @@ export interface TemplatTersimpan {
   /** Nama di Meta: template versi lama tidak dipakai mengirim isi versi baru. */
   meta?: string | null;
 }
-type PetaTemplat = Partial<Record<KeadaanCrm, TemplatTersimpan>>;
+type PetaTemplat = Partial<Record<KodeTemplat, TemplatTersimpan>>;
 
 interface Memori {
   /** Naik tiap ada perubahan chat/pesan: polling Inbox tidak menyentuh database selama versinya sama. */
@@ -265,7 +271,7 @@ export async function statusCrmWa(): Promise<StatusCrmWa | null> {
 export async function petaTemplat(): Promise<PetaTemplat> {
   try {
     const peta = JSON.parse((await getSetting(KUNCI_TEMPLAT)) || "{}") as PetaTemplat;
-    for (const k of KEADAAN_CRM) if (peta[k] && peta[k].meta !== TEMPLAT_CRM[k].metaNama) delete peta[k];
+    for (const k of KODE_TEMPLAT) if (peta[k] && peta[k].meta !== TEMPLAT_SEMUA[k].metaNama) delete peta[k];
     return peta;
   } catch {
     return {};
@@ -286,8 +292,8 @@ export async function sinkronTemplat(): Promise<PetaTemplat> {
   const r = await sendwia<{ data?: { data?: TemplatSendwia[] } }>(k.apiKey, "GET", `/templates?gateway=official&status=all&from=${encodeURIComponent(k.akun)}`);
   const peta: PetaTemplat = {};
   for (const t of r.data?.data ?? []) {
-    const kd = keadaanDariMeta(t.meta_name);
-    if (kd && Number.isInteger(t.id)) peta[kd] = simpanBentuk(t, TEMPLAT_CRM[kd].metaNama);
+    const kd = kodeDariMeta(t.meta_name);
+    if (kd && Number.isInteger(t.id)) peta[kd] = simpanBentuk(t, TEMPLAT_SEMUA[kd].metaNama);
   }
   await setSetting(KUNCI_TEMPLAT, JSON.stringify(peta));
   return peta;
@@ -299,8 +305,8 @@ export async function ajukanTemplat(): Promise<{ diajukan: number; gagal: string
   const peta = await sinkronTemplat();
   let diajukan = 0;
   const gagal: string[] = [];
-  for (const kd of KEADAAN_CRM) {
-    const t = TEMPLAT_CRM[kd];
+  for (const kd of KODE_TEMPLAT) {
+    const t = TEMPLAT_SEMUA[kd];
     const ada = peta[kd];
     if (ada && !["REJECTED", "DRAFT"].includes(ada.status.toUpperCase())) continue;
     try {
@@ -383,7 +389,7 @@ const kunciSah = (v: string): boolean => /^[A-Za-z0-9-]{16,64}$/.test(v);
  * pakai: coba ulang dengan token yang sama tidak menjadi dua pesan. admin null = dikirim sistem (crm-wa-otomatis.ts, yang
  * memakai batas harian & anggarannya sendiri, bukan batas chat pertama per staf).
  */
-export async function kirimTemplat(admin: { id: number } | null, userId: number, harga: number, kunci: string, isiDilihat: string): Promise<{ chatId: number }> {
+export async function kirimTemplat(admin: { id: number } | null, userId: number, harga: number, kunci: string, isiDilihat: string): Promise<{ chatId: number; waId: string | null; telepon: string; isi: string }> {
   if (!kunciSah(kunci) || !Number.isInteger(harga) || harga < 0 || harga > MAKS_BIAYA_TEMPLAT) throw new PenggunaError("Data tidak valid.");
   const k = await wajibKred();
   const { b, telepon, komponen, tombol, isi, templat } = await siapkanTemplat(userId);
@@ -421,14 +427,103 @@ export async function kirimTemplat(admin: { id: number } | null, userId: number,
       VALUES (${c.id}, false, ${kunci}, 'template', ${`${isi}${tombol ? `\n\n[${tombol}]` : ""}\n\n${FOOTER_TEMPLAT}`}, 'mengirim', ${!admin}, ${admin?.id ?? null}, ${hb.id}, ${kini}) RETURNING id`;
     return { ulang: false as const, chatId: c.id, pesanId: p.id };
   });
-  if (catat.ulang) return { chatId: catat.chatId };
+  if (catat.ulang) return { chatId: catat.chatId, waId: null, telepon, isi };
   const waId = await kirimDanCatat(k, catat.pesanId, kunci, { from: k.akun, to: telepon, type: "template", template_id: templat.id, components: komponen, max_charge_idr: harga });
   if (m.nomor && waId) {
     const { catatKirimanAwal } = await import("./bridge");
     catatKirimanAwal({ numberId: m.nomor.id, sesi: m.nomor.sesi, telepon, nama: b.nama || null, teks: isi, waId });
   }
-  return { chatId: catat.chatId };
+  return { chatId: catat.chatId, waId, telepon, isi };
 }
+
+/** Belum bisa dikirim sekarang (template, saldo, nomor, jeda): dicoba lagi nanti. */
+export class TundaKirim extends Error {}
+/** Tidak akan pernah terkirim ke orang ini. stop = ia meminta tidak dihubungi. */
+export class TolakKirim extends Error {
+  stop: boolean;
+  constructor(pesan: string, stop = false) {
+    super(pesan);
+    this.stop = stop;
+  }
+}
+/** Satu nomor telepon tidak menerima dua template dalam rentang ini, dari menu mana pun (CRM / Follow-up). */
+const JEDA_TEMPLAT_DTK = 20 * 3600;
+
+/**
+ * Template follow-up (menu Follow-up WA) ke satu nomor. Pemilihan orang, jadwal, dan tahapnya diatur followup*.ts; di sini
+ * hanya pengaman yang berlaku untuk nomor resmi. Dicatat di Inbox & crm_hubungi, jadi sapaan CRM tidak menyusul.
+ */
+export async function kirimTemplatFollowup(d: { kode: KodeFollowup; telepon: string | null; userId: number | null; nama: string | null; nilai: string[]; paketId?: number | null; sisaAnggaran: number }): Promise<{ id: string; teks: string; telepon: string }> {
+  const k = await kred();
+  if (!k) throw new TundaKirim("WhatsApp resmi belum disambungkan");
+  const telepon = teleponSah(d.telepon);
+  if (!telepon) throw new TolakKirim("Nomor WhatsApp-nya tidak diketahui");
+  if (telepon === m.nomor?.wa) throw new TolakKirim("Nomor ini nomor WhatsApp resmi kita sendiri");
+  const t = TEMPLAT_FOLLOWUP[d.kode];
+  const templat = (await petaTemplat())[d.kode];
+  if (templat?.status.toUpperCase() !== "APPROVED") throw new TundaKirim(templat ? `Template "${t.nama}" belum disetujui Meta` : `Template "${t.nama}" belum diajukan`);
+  const nilai = d.nilai.map((v) => rapi(v));
+  const isi = isiTemplat(t, nilai);
+  const components = komponenTemplat(nilai, t.tombol && (d.userId && d.paketId ? kodeBayar(d.userId, d.paketId) : KODE_TANPA_PAKET));
+  const badan = { from: k.akun, to: telepon, type: "template", template_id: templat.id, components };
+
+  const { data: p = {} } = await sendwia<{ data?: Preflight }>(k.apiKey, "POST", "/messages/preflight", badan).catch((e) => {
+    throw new TundaKirim(e instanceof Error ? e.message : "SendWia tidak menjawab");
+  });
+  if (p.sendable !== true) {
+    const { code = "", message } = p.reasons?.[0] ?? {};
+    const alasan = jelaskan(code, message);
+    if (code === "recipient_unsubscribed") throw new TolakKirim(alasan, true);
+    // Masalah penerimanya = berhenti; masalah nomor, saldo, atau template kita = tunggu.
+    throw code.startsWith("recipient") ? new TolakKirim(alasan) : new TundaKirim(alasan);
+  }
+  const harga = p.price?.total != null ? Math.ceil(Number(p.price.total)) : NaN;
+  if (!(harga >= 0) || harga > MAKS_BIAYA_TEMPLAT) throw new TundaKirim("Harga pesan tidak wajar atau tidak diketahui");
+  if (harga > d.sisaAnggaran) throw new TundaKirim("Anggaran WhatsApp resmi hari ini tercapai");
+
+  const kini = sekarang();
+  const kunci = randomBytes(16).toString("hex");
+  const pesanId = await transaksi(async (tx) => {
+    const [c] = await tx<{ id: number; berhenti: boolean; stop_pada: number | null }[]>`
+      INSERT INTO crm_wa_chat(telepon, user_id, nama, terakhir_pada) VALUES (${telepon}, ${d.userId}, ${d.nama}, 0)
+      ON CONFLICT (telepon) DO UPDATE SET user_id = COALESCE(crm_wa_chat.user_id, EXCLUDED.user_id), nama = COALESCE(crm_wa_chat.nama, EXCLUDED.nama)
+      RETURNING id, berhenti, stop_pada`;
+    if (c.berhenti || c.stop_pada) throw new TolakKirim("Ia meminta tidak dihubungi lagi", true);
+    const [baru] = await tx`SELECT 1 FROM crm_wa_pesan WHERE chat_id = ${c.id} AND jenis = 'template' AND status <> 'gagal' AND pada > ${kini - JEDA_TEMPLAT_DTK} LIMIT 1`;
+    if (baru) throw new TundaKirim("Nomor ini baru saja dikirimi pesan dari nomor resmi");
+    await tx`UPDATE crm_wa_chat SET terakhir_pada = ${kini}, terakhir_teks = ${isi.slice(0, 200)}, terakhir_masuk = false WHERE id = ${c.id}`;
+    const [h] = d.userId ? await tx<{ id: number }[]>`INSERT INTO crm_hubungi(user_id, keadaan, pada) VALUES (${d.userId}, 'followup', ${kini}) RETURNING id` : [];
+    const [x] = await tx<{ id: number }[]>`
+      INSERT INTO crm_wa_pesan(chat_id, masuk, kunci, jenis, teks, status, otomatis, hubungi_id, pada)
+      VALUES (${c.id}, false, ${kunci}, 'template', ${`${isi}${t.tombol ? `\n\n[${t.tombol}]` : ""}\n\n${FOOTER_TEMPLAT}`}, 'mengirim', true, ${h?.id ?? null}, ${kini}) RETURNING id`;
+    return x.id;
+  });
+  const waId = await kirimDanCatat(k, pesanId, kunci, { ...badan, max_charge_idr: harga }).catch((e) => {
+    // Belum pasti terkirim: tidak diulang supaya orang yang sama tidak menerima dua pesan.
+    if (e instanceof Error && e.message.startsWith("Belum pasti")) throw new TolakKirim(e.message);
+    throw e;
+  });
+  if (m.nomor && waId) {
+    const { catatKirimanAwal } = await import("./bridge");
+    catatKirimanAwal({ numberId: m.nomor.id, sesi: m.nomor.sesi, telepon, nama: d.nama, teks: isi, waId });
+  }
+  return { id: waId ?? `crm:${pesanId}`, teks: isi, telepon };
+}
+
+/** Status kiriman ala Baileys (0 gagal, 2 terkirim, 3 sampai, 4 dibaca) untuk pemantau follow-up. */
+const ACK: Record<StatusPesanCrm, number> = { terima: 0, mengirim: 1, terkirim: 2, sampai: 3, dibaca: 4, gagal: 0 };
+/** Status yang sudah tiba sebelum pemantau mengenal id ini (webhook mendahului jawaban kirim). */
+export async function siarkanStatus(waId: string): Promise<void> {
+  const sql = await db();
+  const [p] = await sql<{ status: StatusPesanCrm }[]>`SELECT status FROM crm_wa_pesan WHERE wa_id = ${waId}`;
+  if (p && m.nomor) ackDariLuar(m.nomor.sesi, waId, ACK[p.status]);
+}
+
+/** Nomor resmi untuk halaman & penjadwal follow-up (dari memori). */
+export const nomorResmiCrm = async (): Promise<{ nama: string; nomor: string } | null> => {
+  const k = await kred();
+  return k ? { nama: k.nama, nomor: k.nomor } : null;
+};
 
 async function kirimDanCatat(k: Kred, pesanId: number, kunci: string, badan: Record<string, unknown>): Promise<string | null> {
   const sql = await db();
@@ -712,6 +807,8 @@ async function pesanMasuk(d: Record<string, unknown>): Promise<void> {
   });
   if (!hasil) return;
   berubah();
+  // Balasan atas follow-up: rangkaiannya berhenti sekarang juga, sebelum penjadwal sempat mengirim pesan berikutnya.
+  await import("./followup").then((f) => f.balasanResmi(tel, tolak)).catch((e) => console.error("[crm-wa] follow-up tidak terhenti:", e instanceof Error ? e.message : e));
   if (m.nomor && !berhenti) {
     const alamat = `${tel}@s.whatsapp.net`;
     const mime = teks(d.media_mime, 100).split(";")[0].trim();
@@ -719,6 +816,7 @@ async function pesanMasuk(d: Record<string, unknown>): Promise<void> {
     // Di latar & berurutan: SendWia mendapat 200 begitu pesannya tersimpan, tanpa menunggu jembatan.
     m.rantai = (m.rantai ?? Promise.resolve())
       .then(async () => {
+        if (tolak && (await modePindah())) return; // yang menolak tidak dikirimi ajakan pindah ke nomor CS
         if (await pindahkanKeCs(hasil.id, alamat, isi, pada)) return;
         await kabariDariLuar({
           jenis: "pesan",
@@ -813,6 +911,7 @@ async function statusPesan(d: Record<string, unknown>, status: StatusPesanCrm | 
   if (!statusNaik(p.status, status)) return;
   await sql`UPDATE crm_wa_pesan SET status = ${status}, galat = ${galat} WHERE id = ${p.id} AND status = ${p.status}`;
   berubah();
+  if (m.nomor) ackDariLuar(m.nomor.sesi, waId, ACK[status]);
 }
 
 /** Chat yang diketik staf di HP atau dasbor SendWia: dicatat supaya riwayat di CRM lengkap. */

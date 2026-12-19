@@ -1,7 +1,10 @@
 import "server-only";
-import { createHmac } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import { type Sql, db, getSetting, sekarang, setSetting } from "./db";
-import { batasTagihan, layananTagihan, masalahTagihan, metodeTagihan } from "./crm-def";
+import { satuCrm } from "./crm";
+import { batasTagihan, layananTagihan, masalahTagihan, masalahTrial, metodeTagihan, namaSapaan } from "./crm-def";
+import { ULANG_KEADAAN_HARI, sebutTawaran } from "./crm-wa-def";
+import { giliranResmi, lepasRemResmi, remResmi, tahanFollowupResmi } from "./crm-wa-otomatis";
 import { urlBayar } from "./tautan-bayar";
 import { buangTandaSistem, catatPakai, tanyaAi } from "./ai";
 import { formatWa, kirimSapaan, pasangKaitCs } from "./bridge";
@@ -41,6 +44,7 @@ import {
   pesanMasukProspek,
   putaranProspek,
   terimaAckProspek,
+  topikChat,
 } from "./followup-prospek";
 import { muatPantauan as muatPantauanUsaha, nomorFollowupUsaha, pesanMasukUsaha, putaranUsaha, remBahayaUsaha, terimaAckUsaha } from "./followup-usaha";
 
@@ -132,6 +136,11 @@ const st: Keadaan = (g.__waFollowup ??= {
 });
 st.lewatDraf ??= new Map(); // keadaan dari versi modul sebelumnya (muat ulang saat pengembangan)
 
+/** Pengiriman lewat nomor resmi: sisa anggaran (Rp) hari ini. */
+interface JalurResmi {
+  sisaAnggaran: number;
+}
+
 const asal = (): string => (process.env.APP_URL || "https://chatgercep.com").replace(/\/+$/, "");
 
 // ---------- Pengaturan ----------
@@ -150,6 +159,7 @@ function uraiSetelan(mentah: string | null): SetelanFollowup {
   return {
     aktif: v.aktif === true,
     nomorId: typeof v.nomorId === "number" && Number.isInteger(v.nomorId) && v.nomorId > 0 ? v.nomorId : null,
+    lewat: v.lewat === "cs" ? "cs" : "resmi",
     batasHarian: dalamRentang(v.batasHarian, BATAS_SETELAN.batasHarian, a.batasHarian),
     jamMulai: dalamRentang(v.jamMulai, BATAS_SETELAN.jamMulai, a.jamMulai),
     jamSelesai: dalamRentang(v.jamSelesai, BATAS_SETELAN.jamSelesai, a.jamSelesai),
@@ -181,6 +191,7 @@ export async function simpanPengaturanFollowup(s: SetelanFollowup): Promise<Sete
 }
 
 async function remAktif(): Promise<{ pada: number; alasan: string } | null> {
+  if ((await pengaturanFollowup()).lewat === "resmi") return remResmi();
   try {
     const v = JSON.parse((await getSetting(KUNCI_REM)) || "null");
     return v && typeof v.pada === "number" ? v : null;
@@ -190,6 +201,7 @@ async function remAktif(): Promise<{ pada: number; alasan: string } | null> {
 }
 
 export async function lepasRemFollowup(): Promise<void> {
+  await lepasRemResmi();
   await setSetting(KUNCI_REM, "");
   // Kiriman sebelum rem dilepas tidak dihitung lagi, supaya rem tidak langsung menyala ulang.
   await setSetting(KUNCI_LEPAS_REM, String(sekarang()));
@@ -574,7 +586,7 @@ async function tunda(userId: number, detik: number, alasan: string): Promise<voi
  * Satu baris yang jatuh tempo. true = satu pesan terkirim (putaran berhenti, jeda acak berlaku). Semua pemeriksaan
  * diulang tepat sebelum mengirim: akun bisa saja sudah berlangganan, chat duluan, atau meminta berhenti.
  */
-async function prosesSatu(b: BarisJalan, s: SetelanFollowup, cs: Nomor): Promise<boolean> {
+async function prosesSatu(b: BarisJalan, s: SetelanFollowup, cs: Nomor, resmi: JalurResmi | null = null): Promise<boolean> {
   const t = sekarang();
   const u = await akun(b.user_id);
   const akhir: StatusFollowup = b.status === "antre" ? "batal" : "selesai";
@@ -610,6 +622,7 @@ async function prosesSatu(b: BarisJalan, s: SetelanFollowup, cs: Nomor): Promise
   }
 
   const jenis = b.status === "antre" ? "sapaan" : "pengingat";
+  if (resmi) return prosesResmi(b, s, cs, u, chat, jenis, resmi);
   // Draf yang sudah disiapkan (dan mungkin diedit admin) di halaman pratinjau: itulah yang dikirim, persis.
   const sebelumnya = b.pesan1 ?? st.aktif.get(chat.kunci)?.teks ?? null;
   const draf = jenis === "sapaan" ? b.pesan1 : b.pesan2;
@@ -641,26 +654,83 @@ async function prosesSatu(b: BarisJalan, s: SetelanFollowup, cs: Nomor): Promise
     return false;
   }
 
+  await catatKirim(u.id, jenis, s, { id, teks, kunci: chat.kunci, telepon: chat.telepon, nama: chat.nama });
+  console.info(`[followup] ${jenis} terkirim ke akun ${u.id} lewat nomor CS ${cs.id}`);
+  return true;
+}
+
+async function catatKirim(userId: number, jenis: "sapaan" | "pengingat", s: SetelanFollowup, d: { id: string; teks: string; kunci: string; telepon: string | null; nama: string | null }): Promise<void> {
+  const { id, teks } = d;
   const sql = await db();
   const kini = sekarang();
   if (jenis === "sapaan") {
     const lanjut = s.pengingatHari > 0;
     await sql`
-      UPDATE followup SET status = ${lanjut ? "terkirim" : "selesai"}, tahap = 1, kunci = ${chat.kunci}, tujuan = ${chat.telepon},
-             nama = ${chat.nama}, pesan1_id = ${id}, pesan1 = ${teks}, terkirim1 = ${kini}, ack1 = 1, alasan = null, diperbarui = ${kini},
+      UPDATE followup SET status = ${lanjut ? "terkirim" : "selesai"}, tahap = 1, kunci = ${d.kunci}, tujuan = ${d.telepon},
+             nama = ${d.nama}, pesan1_id = ${id}, pesan1 = ${teks}, terkirim1 = ${kini}, ack1 = 1, alasan = null, diperbarui = ${kini},
              jadwal = ${kini + s.pengingatHari * 86400}
-       WHERE user_id = ${u.id}`;
-    st.ack.set(id, { userId: u.id, slot: 1, ack: 1 });
-    st.aktif.set(chat.kunci, { userId: u.id, status: lanjut ? "terkirim" : "selesai", teks, dicatat: false });
+       WHERE user_id = ${userId}`;
+    st.ack.set(id, { userId, slot: 1, ack: 1 });
+    st.aktif.set(d.kunci, { userId, status: lanjut ? "terkirim" : "selesai", teks, dicatat: false });
   } else {
     await sql`
       UPDATE followup SET status = 'selesai', tahap = 2, pesan2_id = ${id}, pesan2 = ${teks}, terkirim2 = ${kini}, ack2 = 1, alasan = null, diperbarui = ${kini}
-       WHERE user_id = ${u.id}`;
-    st.ack.set(id, { userId: u.id, slot: 2, ack: 1 });
-    st.aktif.set(chat.kunci, { userId: u.id, status: "selesai", teks, dicatat: false });
+       WHERE user_id = ${userId}`;
+    st.ack.set(id, { userId, slot: 2, ack: 1 });
+    st.aktif.set(d.kunci, { userId, status: "selesai", teks, dicatat: false });
   }
-  console.info(`[followup] ${jenis} terkirim ke akun ${u.id} lewat nomor CS ${cs.id}`);
-  return true;
+}
+
+/**
+ * Satu baris lewat nomor resmi (SendWia). Sapaan = template CRM menurut keadaan akunnya sekarang (crm-wa-def.ts), jadi yang
+ * gagal bayar mendapat tautan bayarnya; pengingat = template akun_2 dengan paket yang paling pas + tautan bayar. Akun yang
+ * sudah disapa dari menu CRM tidak disapa lagi. AI hanya menilai apakah chat ini pantas di-follow-up.
+ */
+async function prosesResmi(b: BarisJalan, s: SetelanFollowup, cs: Nomor, u: Akun, chat: ChatCs, jenis: "sapaan" | "pengingat", resmi: JalurResmi): Promise<boolean> {
+  const akhir: StatusFollowup = jenis === "sapaan" ? "batal" : "selesai";
+  const sql = await db();
+  if (jenis === "sapaan") {
+    const [h] = await sql`SELECT 1 FROM crm_hubungi WHERE user_id = ${u.id} AND pada > ${sekarang() - ULANG_KEADAAN_HARI * 86400} LIMIT 1`;
+    if (h) return henti(u.id, "batal", "Sudah dihubungi dari menu CRM");
+  }
+  try {
+    const W = await import("./crm-wa");
+    let k: { id: string; teks: string; telepon: string };
+    if (jenis === "sapaan") {
+      const p = await W.pratinjauTemplat(u.id);
+      if (!p.boleh || p.harga === null) throw new W.TundaKirim(p.alasan ?? "Belum bisa dikirim");
+      if (p.harga > resmi.sisaAnggaran) throw new W.TundaKirim("Anggaran WhatsApp resmi hari ini tercapai");
+      // AI menilai terakhir (satu panggilan per akun), setelah pasti pesannya memang bisa dikirim.
+      const nilai = await topikChat(cs, chat);
+      if ("lewati" in nilai) return henti(u.id, akhir, `Dilewati AI: ${nilai.lewati}`);
+      const r = await W.kirimTemplat(null, u.id, p.harga, randomUUID(), p.isi);
+      k = { id: r.waId ?? `crm:${r.chatId}`, teks: r.isi, telepon: r.telepon };
+    } else {
+      const [akunCrm, pakai, daftar] = await Promise.all([satuCrm(u.id), pemakaianAkun(u.id), daftarPaket()]);
+      const rek = rekomendasiPaket(daftar, pakai);
+      if (!akunCrm || !rek) return henti(u.id, akhir, "Tidak ada paket yang bisa ditawarkan");
+      k = await W.kirimTemplatFollowup({
+        kode: "akun_2",
+        telepon: akunCrm.telepon ?? chat.telepon,
+        userId: u.id,
+        nama: u.nama || chat.nama,
+        nilai: [namaSapaan(u.nama || chat.nama || ""), akunCrm.nomorBot ? `nomor +${akunCrm.nomorBot}` : "WhatsApp Anda", masalahTrial(akunCrm), sebutTawaran(rek.paket)],
+        paketId: rek.paket.id,
+        sisaAnggaran: resmi.sisaAnggaran,
+      });
+    }
+    await catatKirim(u.id, jenis, s, { id: k.id, teks: k.teks, kunci: chat.kunci, telepon: k.telepon, nama: chat.nama });
+    await W.siarkanStatus(k.id);
+    console.info(`[followup] ${jenis} terkirim ke akun ${u.id} lewat nomor WhatsApp resmi`);
+    return true;
+  } catch (e) {
+    const { TolakKirim, TundaKirim } = await import("./crm-wa");
+    const pesan = (e instanceof Error ? e.message : String(e)).slice(0, 200);
+    if (e instanceof TolakKirim) return henti(u.id, e.stop ? "stop" : akhir, pesan);
+    if (!(e instanceof TundaKirim) && sekarang() - b.dibuat > COBA_KIRIM_DTK) return henti(u.id, "gagal", pesan);
+    await tunda(u.id, 3600, pesan);
+    return false;
+  }
 }
 
 async function chatByKunci(kunci: string): Promise<ChatCs | undefined> {
@@ -753,6 +823,7 @@ async function putaran(): Promise<void> {
     if (!s.aktif && !sp.aktif) return;
     const cs = await nomorCsDipakai(s);
     if (!cs) return;
+    if (s.lewat === "resmi") return await putaranResmi(s, sp.aktif, cs);
     if (s.aktif) await siapkanDraf(cs).catch((e) => console.warn("[followup] draf gagal disiapkan:", e instanceof Error ? e.message : e));
     const jam = jamWibSekarang();
     const boleh =
@@ -769,11 +840,7 @@ async function putaran(): Promise<void> {
       st.bolehPada = Date.now() + jedaAcakMs();
     };
     if (boleh && s.aktif) {
-      const sql = await db();
-      const baris = await sql<BarisJalan[]>`
-        SELECT user_id, status, tahap, dibuat, terkirim1, ack1, kunci, pesan1, pesan2 FROM followup
-         WHERE status IN ('antre', 'terkirim') AND jadwal <= ${sekarang()}
-         ORDER BY jadwal, user_id LIMIT 10`;
+      const baris = await jatuhTempo();
       if (baris.length) {
         if (await periksaRem()) return;
         for (const b of baris) {
@@ -787,6 +854,51 @@ async function putaran(): Promise<void> {
     console.error("[followup] putaran gagal:", e instanceof Error ? e.message : e);
   } finally {
     st.jalan = false;
+  }
+}
+
+async function jatuhTempo(): Promise<BarisJalan[]> {
+  const sql = await db();
+  return sql<BarisJalan[]>`
+    SELECT user_id, status, tahap, dibuat, terkirim1, ack1, kunci, pesan1, pesan2 FROM followup
+     WHERE status IN ('antre', 'terkirim') AND jadwal <= ${sekarang()}
+     ORDER BY jadwal, user_id LIMIT 10`;
+}
+
+/**
+ * Putaran lewat nomor resmi: orang & jadwalnya sama, tetapi nomor CS tidak mengirim apa pun (boleh sedang terputus). Jam
+ * kirim & batas harian dari setelan follow-up; batas, anggaran, jarak, dan rem nomor resmi dari giliranResmi.
+ */
+async function putaranResmi(s: SetelanFollowup, prospek: boolean, cs: Nomor): Promise<void> {
+  if (prospek) await putaranProspek(cs, false, { sisaAnggaran: 0 }); // pemindaian jalan juga di luar jam kirim
+  const jam = jamWibSekarang();
+  if (jam < s.jamMulai || jam >= s.jamSelesai || (await kirimanHariIni()) >= s.batasHarian) return;
+  const terkirim = await giliranResmi(async (sisaAnggaran) => {
+    if (s.aktif) for (const b of await jatuhTempo()) if (await prosesSatu(b, s, cs, { sisaAnggaran })) return true;
+    return prospek && (await putaranProspek(cs, true, { sisaAnggaran }));
+  });
+  if (terkirim) st.kirimHari += 1;
+}
+
+/**
+ * Pesan masuk di nomor resmi (crm-wa.ts): follow-up ke nomor itu berhenti. Konteksnya tetap disimpan di memori, jadi saat ia
+ * pindah ke nomor CS lewat tautan, AI di sana tahu follow-up mana yang sedang dibalas.
+ */
+export async function balasanResmi(telepon: string, tolak: boolean): Promise<void> {
+  const sql = await db();
+  const t = sekarang();
+  const status = tolak ? "stop" : "dibalas";
+  const alasan = tolak ? "Meminta tidak dihubungi lagi" : null;
+  const a = await sql<{ kunci: string | null }[]>`
+    UPDATE followup SET status = ${status}, alasan = ${alasan}, dibalas = COALESCE(dibalas, ${t}), diperbarui = ${t}
+     WHERE tujuan = ${telepon} AND tahap > 0 AND status IN ('terkirim', 'selesai') RETURNING kunci`;
+  const p = await sql<{ kunci: string }[]>`
+    UPDATE followup_prospek SET status = ${status}, alasan = ${alasan}, dibalas = COALESCE(dibalas, ${t}), diperbarui = ${t}
+     WHERE tujuan = ${telepon} AND NOT usaha AND tahap > 0 AND status IN ('jalan', 'selesai') RETURNING kunci`;
+  if (!tolak) return;
+  for (const { kunci } of [...a, ...p]) {
+    if (!kunci) continue;
+    await sql`INSERT INTO followup_stop (kunci, dibuat) VALUES (${kunci}, ${t}) ON CONFLICT (kunci) DO NOTHING`;
   }
 }
 
@@ -1050,14 +1162,17 @@ export function mulaiFollowup(): void {
 
 export async function statusMesinFollowup(): Promise<StatusMesinFollowup> {
   const [setelan, rem, sql] = await Promise.all([pengaturanFollowup(), remAktif(), db()]);
-  const [n, hitung, hariIni] = await Promise.all([
+  const [n, resmi, hitung, hariIni] = await Promise.all([
     nomorCsDipakai(setelan),
+    setelan.lewat === "resmi" ? import("./crm-wa").then((m) => m.nomorResmiCrm()) : null,
     sql<{ status: StatusFollowup; n: number }[]>`SELECT status, COUNT(*)::int AS n FROM followup GROUP BY status`,
     kirimanHariIni(),
   ]);
   return {
     setelan,
     nomor: n ? { id: n.id, label: n.label, wa_id: n.wa_id, terhubung: infoSesi(n.sesi).status === "WORKING" } : null,
+    resmi,
+    tahan: setelan.lewat === "resmi" ? tahanFollowupResmi() : null,
     rem,
     kirimHariIni: hariIni,
     hitung: Object.fromEntries(hitung.map((h) => [h.status, h.n])),

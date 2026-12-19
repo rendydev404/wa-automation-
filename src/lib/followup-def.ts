@@ -5,6 +5,8 @@ export interface SetelanFollowup {
   aktif: boolean;
   /** Nomor CS ChatGerCep yang mengirim follow-up (numbers.id); null = nomor pertama yang memakai data ChatGerCep otomatis. */
   nomorId: number | null;
+  /** Pengirim: "resmi" = nomor WhatsApp resmi (SendWia, template Meta), "cs" = nomor CS itu sendiri (scan QR). */
+  lewat: "resmi" | "cs";
   /** Paling banyak pesan follow-up (sapaan + pengingat) per hari WIB. */
   batasHarian: number;
   /** Jam kirim WIB: mulai (termasuk) dan selesai (tidak termasuk). */
@@ -19,6 +21,7 @@ export interface SetelanFollowup {
 export const SETELAN_FOLLOWUP_AWAL: SetelanFollowup = {
   aktif: false,
   nomorId: null,
+  lewat: "resmi",
   batasHarian: 20,
   jamMulai: 9,
   jamSelesai: 20,
@@ -81,6 +84,10 @@ export interface StatusMesinFollowup {
   setelan: SetelanFollowup;
   /** Nomor CS yang dipakai (setelan atau otomatis). */
   nomor: { id: number; label: string; wa_id: string | null; terhubung: boolean } | null;
+  /** Nomor resmi pengirim (setelan lewat = "resmi"); null = belum disambungkan / tidak dipakai. */
+  resmi: { nama: string; nomor: string } | null;
+  /** Kenapa nomor resmi sedang menahan kiriman; null = tidak tertahan. */
+  tahan: string | null;
   rem: { pada: number; alasan: string } | null;
   kirimHariIni: number;
   hitung: Partial<Record<StatusFollowup, number>>;

@@ -1393,6 +1393,15 @@ const KOLOM_PASTI: readonly { tabel: string; kolom?: string; indeks?: string; sq
       CREATE INDEX IF NOT EXISTS users_telepon_idx ON users (telepon) WHERE telepon IS NOT NULL;
     `,
   },
+  // Follow-up prospek lewat nomor resmi: topik chat-nya (diringkas AI sekali) mengisi variabel template ketiga pesannya.
+  {
+    tabel: "followup_prospek",
+    kolom: "topik",
+    sql: `
+      ALTER TABLE followup_prospek ADD COLUMN IF NOT EXISTS topik text;
+      CREATE INDEX IF NOT EXISTS followup_prospek_tujuan_idx ON followup_prospek (tujuan) WHERE NOT usaha AND tujuan IS NOT NULL;
+    `,
+  },
   // Jejak aktivitas penting per akun yang belum tercatat di tabel lain (src/lib/jejak-akun.ts), bahan follow-up CRM.
   {
     tabel: "jejak_akun",

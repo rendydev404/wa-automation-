@@ -223,7 +223,7 @@ await sql`INSERT INTO langganan(user_id, nama_paket, mulai, sampai, kuota_nomor,
 const { n: CS, s: sCS } = await nomorTerhubung("CS ChatGerCep", CS_WA, pemilikCs);
 await tambahDokumen({ numberId: CS.id, judul: "CS", sumber: "teks", teks: "Kamu CS ChatGerCep. Paket Starter Rp67.000/bulan, Bisnis Rp246.000/bulan, Pro Rp602.000/bulan. Jaminan uang kembali 1x24 jam." });
 // Follow-up akun mati, tetapi jam kirim, batas harian, dan nomor CS-nya dipakai bersama.
-await fu.simpanPengaturanFollowup({ aktif: false, nomorId: CS.id, batasHarian: 60, jamMulai: 0, jamSelesai: 24, tundaJam: 24, pengingatHari: 3 });
+await fu.simpanPengaturanFollowup({ aktif: false, nomorId: CS.id, lewat: "cs", batasHarian: 60, jamMulai: 0, jamSelesai: 24, tundaJam: 24, pengingatHari: 3 });
 fu.mulaiFollowup();
 clearInterval(fst().timer);
 clearInterval(fst().timerPindai);
