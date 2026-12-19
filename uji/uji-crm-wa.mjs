@@ -179,6 +179,47 @@ await cek("template: belum diajukan -> ajukan 12 -> menunggu -> disetujui; ajuka
   assert.equal((await W.sinkronTemplat()).trial.status, "APPROVED");
 });
 
+await cek("status template ditarik dari Meta: daftar SendWia yang terlambat tidak menahan pengiriman", async () => {
+  const detail = () => st.permintaan.filter((r) => r.metode === "GET" && /\/templates\/\d+$/.test(r.jalur)).length;
+  const t = st.templat.find((x) => x.meta_name === D.TEMPLAT_CRM.trial.metaNama);
+  const lain = st.templat.find((x) => x.meta_name === D.TEMPLAT_CRM.paket_habis.metaNama);
+  const mundur = async () => {
+    t.status = "PENDING";
+    await W.sinkronTemplat();
+    globalThis.__crmWa.cekTemplatPada = 0;
+  };
+  let n = detail();
+  await W.sinkronTemplat();
+  assert.equal(detail(), n, "semua disetujui: tidak ada permintaan tambahan");
+
+  // Tombol Perbarui status.
+  Object.assign(t, { status: "PENDING", statusMeta: "APPROVED" });
+  n = detail();
+  assert.equal((await W.sinkronTemplat()).trial.status, "APPROVED");
+  assert.equal(detail(), n + 1, "hanya yang menunggu yang ditanyakan");
+
+  // Berkala, dengan jeda.
+  await mundur();
+  assert.equal((await W.petaTemplat()).trial.status, "PENDING");
+  Object.assign(t, { statusMeta: "REJECTED", rejection_reason: "Isi promosi" });
+  assert.equal(await W.segarkanTemplatMenunggu(), true);
+  assert.deepEqual([(await W.petaTemplat()).trial.status, (await W.petaTemplat()).trial.alasan], ["REJECTED", "Isi promosi"]);
+  assert.equal((await W.petaTemplat()).paket_habis.id, lain.id, "template lain tidak hilang");
+  n = detail();
+  assert.equal(await W.segarkanTemplatMenunggu(), false);
+  assert.equal(detail(), n, "belum 10 menit: tidak bertanya lagi");
+
+  // SendWia gagal menjawab: status lama tetap.
+  t.rejection_reason = null;
+  await mundur();
+  st.galatDetail = true;
+  assert.equal(await W.segarkanTemplatMenunggu(), false);
+  assert.equal((await W.sinkronTemplat()).trial.status, "PENDING");
+  st.galatDetail = false;
+  t.status = "APPROVED";
+  assert.equal((await W.sinkronTemplat()).trial.status, "APPROVED");
+});
+
 let chatBudi;
 await cek("kirim: pratinjau = yang terkirim, harga jadi pagar biaya, tercatat dihubungi", async () => {
   const p = await W.pratinjauTemplat(budi.id);
@@ -501,8 +542,14 @@ await cek("otomatis: batas & anggaran harian, template belum disetujui, saldo ha
   await setel({});
   const t = st.templat.find((x) => x.meta_name === D.TEMPLAT_CRM.trial.metaNama);
   t.status = "PENDING";
+  await W.sinkronTemplat();
   await tertahan(/menunggu persetujuan Meta/);
-  t.status = "APPROVED";
+  assert.ok(mem.keadaan.has("trial"), "keadaan ini ditahan sejam");
+  // Disetujui Meta: pengecekan berkala melepas penahanannya tanpa menunggu sejam.
+  t.statusMeta = "APPROVED";
+  globalThis.__crmWa.cekTemplatPada = 0;
+  await O.cekTemplat();
+  assert.deepEqual([(await W.petaTemplat()).trial.status, mem.keadaan.size], ["APPROVED", 0]);
   await setel({});
   st.galatKirim = { status: 402, code: "insufficient_balance", message: "x" };
   await tertahan(/Saldo SendWia habis/);

@@ -20,6 +20,8 @@ export async function mulaiSendwia() {
     tolakPeriksa: null,
     /** Template dengan meta_name yang memuat teks ini ditolak filter konten SendWia (jawaban asli 2026-12-19). */
     tolakTemplat: null,
+    /** true = GET /templates/{id} gagal. */
+    galatDetail: false,
     /** Dijalankan sebelum jawaban kirim dikembalikan (webhook yang mendahului jawaban). */
     sebelumJawab: null,
   };
@@ -56,6 +58,17 @@ export async function mulaiSendwia() {
         return galat(403, "content_blocked", "Template tidak disimpan: isinya melanggar Syarat & Ketentuan SendWia poin 4 (Kebijakan Penggunaan Wajar), yang melarang promosi judi, penipuan, phishing, serta penagihan utang/pinjaman.");
       const t = { id: 40 + st.templat.length, gateway: "official", name: j.name, meta_name: j.meta_name, status: "PENDING", category: j.category, rejection_reason: null };
       st.templat.push(t);
+      return jawab(200, { data: t });
+    }
+    const satu = /^\/templates\/(\d+)$/.exec(p);
+    if (satu && req.method === "GET") {
+      const t = st.templat.find((x) => x.id === Number(satu[1]));
+      if (st.galatDetail || !t) return galat(404, "template_not_found", "x");
+      // statusMeta = keputusan Meta yang belum sampai ke catatan SendWia.
+      if (u.searchParams.get("refresh") === "true" && t.statusMeta) {
+        t.status = t.statusMeta;
+        delete t.statusMeta;
+      }
       return jawab(200, { data: t });
     }
     const ulang = /^\/templates\/(\d+)\/submit$/.exec(p);

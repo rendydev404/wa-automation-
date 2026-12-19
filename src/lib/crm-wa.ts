@@ -98,6 +98,8 @@ interface Memori {
   nomor?: { id: number; sesi: string; wa: string; nama: string; sejak: number } | null;
   konteks?: Map<number, { pada: number; teks: string | null }>;
   rantai?: Promise<void>;
+  /** Cek status template berikutnya (ms). */
+  cekTemplatPada?: number;
 }
 const g = globalThis as unknown as { __crmWa?: Memori };
 const m: Memori = (g.__crmWa ??= { versi: 0, awal: randomBytes(4).toString("hex"), saldo: null, statusDini: new Map() });
@@ -295,8 +297,43 @@ export async function sinkronTemplat(): Promise<PetaTemplat> {
     const kd = kodeDariMeta(t.meta_name);
     if (kd && Number.isInteger(t.id)) peta[kd] = simpanBentuk(t, TEMPLAT_SEMUA[kd].metaNama);
   }
+  Object.assign(peta, await statusDariMeta(k, peta));
   await setSetting(KUNCI_TEMPLAT, JSON.stringify(peta));
   return peta;
+}
+
+/**
+ * Daftar template berisi status yang tersimpan di SendWia; refresh=true menariknya dari Meta. Hanya yang masih menunggu
+ * yang ditanyakan. Yang gagal ditanyakan tidak ikut dikembalikan, jadi status lamanya tetap.
+ */
+async function statusDariMeta(k: Kred, peta: PetaTemplat): Promise<PetaTemplat> {
+  const hasil: PetaTemplat = {};
+  await Promise.all(
+    KODE_TEMPLAT.map(async (kd) => {
+      const lama = peta[kd];
+      if (!lama || ["APPROVED", "REJECTED", "DRAFT"].includes(lama.status.toUpperCase())) return;
+      const r = await sendwia<{ data?: TemplatSendwia }>(k.apiKey, "GET", `/templates/${lama.id}?refresh=true`).catch(() => null);
+      if (r?.data?.status) hasil[kd] = { ...lama, status: r.data.status, kategori: r.data.category ?? lama.kategori, alasan: r.data.rejection_reason ?? null };
+    }),
+  );
+  return hasil;
+}
+
+const JEDA_CEK_TEMPLAT_MS = 10 * 60_000;
+/** Dipanggil berkala: template yang baru disetujui langsung bisa dipakai tanpa menekan Perbarui status. true = ada yang berubah. */
+export async function segarkanTemplatMenunggu(): Promise<boolean> {
+  if (Date.now() < (m.cekTemplatPada ?? 0)) return false;
+  m.cekTemplatPada = Date.now() + JEDA_CEK_TEMPLAT_MS;
+  const k = await kred();
+  if (!k) return false;
+  const baru = await statusDariMeta(k, await petaTemplat());
+  // Dibaca ulang: pengajuan bisa berjalan selagi Meta ditanya, dan hasilnya tidak boleh tertimpa.
+  const peta = await petaTemplat();
+  const berganti = KODE_TEMPLAT.filter((kd) => baru[kd] && peta[kd]?.id === baru[kd].id && peta[kd].status !== baru[kd].status);
+  if (!berganti.length) return false;
+  for (const kd of berganti) peta[kd] = baru[kd];
+  await setSetting(KUNCI_TEMPLAT, JSON.stringify(peta));
+  return true;
 }
 
 /** Ajukan template yang belum ada ke Meta, dan ajukan ulang yang ditolak/draf. Satu gagal tidak menghentikan yang lain. */

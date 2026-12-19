@@ -1,7 +1,7 @@
 import "server-only";
 import { calonOtomatis, hitungCalon, satuCrm } from "./crm";
 import { type KeadaanCrm, awalHariWib } from "./crm-def";
-import { kirimTemplat, pratinjauTemplat, resmiTersambung } from "./crm-wa";
+import { kirimTemplat, pratinjauTemplat, resmiTersambung, segarkanTemplatMenunggu } from "./crm-wa";
 import { type SapaanAkun, type SetelanOtomatis, type StatusPesanCrm, uraiOtomatis } from "./crm-wa-def";
 import { db, getSetting, sekarang, setSetting } from "./db";
 import { kirimNotifAdmin } from "./notifikasi";
@@ -269,8 +269,20 @@ export async function sapaanAkun(ids: number[]): Promise<Map<number, SapaanAkun>
   return new Map(b.map((x) => [x.userId, { ...x, status: x.status as StatusPesanCrm | null }]));
 }
 
+/** Status template berubah di Meta: keadaan yang tadinya ditahan karena templatenya belum siap boleh dicoba lagi. */
+export async function cekTemplat(): Promise<void> {
+  try {
+    if (await segarkanTemplatMenunggu()) m.keadaan.clear();
+  } catch (e) {
+    console.error("[crm-wa-otomatis] cek template:", e instanceof Error ? e.message : e);
+  }
+}
+
 export function mulaiOtomatis(): void {
   if (m.timer) return;
-  m.timer = setInterval(() => void putaranOtomatis(), PUTARAN_MS);
+  m.timer = setInterval(() => {
+    void cekTemplat();
+    void putaranOtomatis();
+  }, PUTARAN_MS);
   m.timer.unref?.();
 }
