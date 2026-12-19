@@ -186,8 +186,8 @@ interface Keadaan {
   dimulai: boolean;
   timerJaga?: ReturnType<typeof setInterval> | null;
   timerDiag?: ReturnType<typeof setInterval> | null;
-  /** Jalur WhatsApp resmi (wa-resmi.ts) yang mendaftar sendiri; nomor miliknya tidak pernah memakai soket Baileys. */
-  luar?: JalurLuar | null;
+  /** Jalur WhatsApp resmi (wa-resmi.ts, crm-wa.ts) yang mendaftar sendiri; nomor miliknya tidak pernah memakai soket Baileys. */
+  luar?: Map<string, JalurLuar>;
   /** Khusus pengujian: ubah jeda mulai bergiliran & coba-ulang DB setelah diuji. */
   jedaMulaiMs?: number;
   jedaDbMs?: number;
@@ -231,10 +231,15 @@ export interface TemplatKirim {
   variabel: Record<string, string>;
 }
 
-export function pasangJalurLuar(j: JalurLuar): void {
-  st.luar = j;
+/** `kode` membedakan penyedia: "meta" (wa-resmi.ts) dan "sendwia" (nomor WhatsApp resmi CRM, crm-wa.ts). */
+export function pasangJalurLuar(j: JalurLuar, kode = "meta"): void {
+  if (!(st.luar instanceof Map)) st.luar = new Map();
+  st.luar.set(kode, j);
 }
-const luar = (nama: string): JalurLuar | null => (st.luar?.punya(nama) ? st.luar : null);
+const luar = (nama: string): JalurLuar | null => {
+  if (st.luar instanceof Map) for (const j of st.luar.values()) if (j.punya(nama)) return j;
+  return null;
+};
 const TIDAK_DIDUKUNG = (apa: string): WaError =>
   new WaError(`${apa} tidak tersedia di jalur WhatsApp resmi (Cloud API).`, `${apa} is not available on the official WhatsApp (Cloud API) channel.`);
 

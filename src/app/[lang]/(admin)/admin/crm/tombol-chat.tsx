@@ -8,9 +8,10 @@ import type { StatusTombol } from "@/lib/crm-def";
 /**
  * Tombol Chat CRM: tautan wa.me biasa (tab baru dibuka langsung oleh klik, jadi tidak diblokir peramban) dan, di
  * belakangnya, mencatat staf yang menghubungi. Pesannya hanya terisi; staf yang menekan kirim di WhatsApp.
+ * `tenang` = sapaan otomatis menyala, jadi chat manual bukan jalan utama.
  * Terkunci (tanpa tautan) saat akun baru dihubungi (jeda) atau kuota chat pertama hari ini habis (batas).
  */
-export function TombolChat({ id, keadaan, url, status, bukaLagi }: { id: number; keadaan: string; url: string | null; status: StatusTombol; bukaLagi?: string }) {
+export function TombolChat({ id, keadaan, url, status, bukaLagi, tenang = false }: { id: number; keadaan: string; url: string | null; status: StatusTombol; bukaLagi?: string; tenang?: boolean }) {
   const [, mulai] = useTransition();
   const [baru, setBaru] = useState(false);
   const kelas = "inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg px-3 text-[12.5px] font-semibold transition-colors";
@@ -39,9 +40,9 @@ export function TombolChat({ id, keadaan, url, status, bukaLagi }: { id: number;
           await adminCrmHubungiAction(id, keadaan);
         });
       }}
-      className={`${kelas} bg-[#25D366] text-white hover:bg-[#1ebe5b]`}
+      className={`${kelas} ${tenang ? "border border-line bg-surface text-muted hover:bg-subtle hover:text-fg" : "bg-[#25D366] text-white hover:bg-[#1ebe5b]"}`}
     >
-      <MessageCircle className="size-4" aria-hidden /> Chat
+      <MessageCircle className="size-4" aria-hidden /> {tenang ? "Chat manual" : "Chat"}
     </a>
   );
 }

@@ -28,6 +28,7 @@ export type JenisNotif =
   | "admin_bayar"
   | "admin_afiliasi"
   | "admin_followup"
+  | "admin_crm"
   | "developer_api"
   | "admin_developer_api"
   | "fitur_baru";

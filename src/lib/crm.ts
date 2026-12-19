@@ -1,5 +1,6 @@
 import "server-only";
-import { type KeadaanCrm, type SumberTelepon, BATAS_PERTAMA_AWAL, BATAS_PERTAMA_MAKS, KEADAAN_CRM, awalHariWib, pesanCrm, teleponSah, urlChatWa } from "./crm-def";
+import { type KeadaanCrm, type SumberTelepon, BATAS_PERTAMA_AWAL, BATAS_PERTAMA_MAKS, JEDA_HUBUNGI_HARI, KEADAAN_CRM, awalHariWib, pesanCrm, teleponSah, urlChatWa } from "./crm-def";
+import { ULANG_KEADAAN_HARI } from "./crm-wa-def";
 import { db, getSetting, sekarang, setSetting } from "./db";
 import { type AturanPercobaan, aturanPercobaan, awalBulanWib } from "./langganan";
 import { PenggunaError } from "./pengguna";
@@ -64,6 +65,8 @@ export interface BarisCrm {
   /** Nomor yang di-scan; terhubung = ada sesi WORKING saat ini, null = belum pernah scan. */
   nomorBot: string | null;
   terhubung: boolean | null;
+  /** Tagihan yang gagal (detik epoch), hanya relevan untuk gagal_bayar. */
+  tagihanPada: number | null;
   pesan: string;
   urlWa: string | null;
   hubungiPada: number | null;
@@ -162,6 +165,57 @@ export async function daftarCrm(opsi: { keadaan?: KeadaanCrm | ""; cari?: string
   };
 }
 
+/** Satu akun (keadaan & nomornya dihitung ulang dari database): dasar kirim lewat WhatsApp resmi. null = bukan pengguna aktif. */
+export async function satuCrm(id: number): Promise<BarisCrm | null> {
+  const [sql, aturan] = await Promise.all([db(), aturanPercobaan()]);
+  const kini = sekarang();
+  const [b] = await sql<BarisMentah[]>`
+    SELECT x.*, h.pada AS hubungi_pada, h.oleh AS hubungi_oleh
+      FROM (${dasar(sql, kini, aturan)} AND u.id = ${id}) x
+      LEFT JOIN LATERAL (
+        SELECT c.pada, a.nama AS oleh FROM crm_hubungi c LEFT JOIN users a ON a.id = c.admin_id
+         WHERE c.user_id = x.id ORDER BY c.pada DESC, c.id DESC LIMIT 1
+      ) h ON true`;
+  return b ? olah(b, kini) : null;
+}
+
+/**
+ * Akun yang layak disapa otomatis lewat WhatsApp resmi (crm-wa-otomatis.ts): punya nomor, belum dihubungi siapa pun dalam
+ * JEDA_HUBUNGI_HARI, belum pernah disapa untuk keadaan yang sama dalam ULANG_KEADAAN_HARI, tidak sedang chat dengan CS atau
+ * baru di-follow-up GercepBot, tidak pernah menolak dihubungi, dan bukan akun pemilik nomor CS itu sendiri.
+ */
+function calon(sql: Sql, kini: number, a: AturanPercobaan, keadaan: readonly KeadaanCrm[]) {
+  const sejak = kini - JEDA_HUBUNGI_HARI * HARI;
+  return sql`
+    (${dasar(sql, kini, a)}) x
+      JOIN users ux ON ux.id = x.id
+     WHERE x.telepon IS NOT NULL AND x.keadaan = ANY(${sql.array([...keadaan])})
+       AND NOT EXISTS (SELECT 1 FROM crm_hubungi c WHERE c.user_id = x.id
+                        AND (c.pada > ${sejak} OR (c.keadaan = x.keadaan AND c.pada > ${kini - ULANG_KEADAAN_HARI * HARI})))
+       AND NOT EXISTS (SELECT 1 FROM followup f WHERE f.user_id = x.id AND (f.status = 'stop' OR GREATEST(f.terkirim1, f.terkirim2, f.dibalas) > ${sejak}))
+       AND NOT EXISTS (SELECT 1 FROM percakapan p WHERE p.kunci = ux.cs_kunci AND p.terakhir_pada > ${sejak})
+       AND x.id NOT IN (SELECT c.user_id FROM numbers r JOIN numbers c ON c.id = r.otak_dari WHERE r.otak_dari IS NOT NULL AND c.user_id IS NOT NULL)
+       AND NOT EXISTS (SELECT 1 FROM crm_wa_chat w WHERE w.user_id = x.id AND (w.berhenti OR w.stop_pada IS NOT NULL OR w.terakhir_pada > ${sejak}))`;
+}
+
+/** Calon berikutnya: yang paling mendesak dulu (urutan KEADAAN_CRM), lalu akun terbaru. `lewati` = id yang sedang ditahan. */
+export async function calonOtomatis(keadaan: readonly KeadaanCrm[], lewati: number[] = [], batas = 1): Promise<{ id: number; keadaan: KeadaanCrm }[]> {
+  if (!keadaan.length) return [];
+  const [sql, aturan] = await Promise.all([db(), aturanPercobaan()]);
+  const b = await sql<{ id: number; keadaan: KeadaanCrm }[]>`
+    SELECT x.id, x.keadaan FROM ${calon(sql, sekarang(), aturan, keadaan)} AND x.id <> ALL(${lewati}::int[])
+     ORDER BY array_position(${sql.array([...KEADAAN_CRM])}, x.keadaan), x.id DESC LIMIT ${batas}`;
+  return [...b];
+}
+
+/** Berapa akun yang menunggu disapa, per keadaan (semua keadaan, supaya staf melihat angkanya sebelum mencentang). */
+export async function hitungCalon(): Promise<Partial<Record<KeadaanCrm, number>>> {
+  const [sql, aturan] = await Promise.all([db(), aturanPercobaan()]);
+  const b = await sql<{ keadaan: KeadaanCrm; n: number }[]>`
+    SELECT x.keadaan, COUNT(*)::int AS n FROM ${calon(sql, sekarang(), aturan, KEADAAN_CRM)} GROUP BY x.keadaan`;
+  return Object.fromEntries(b.map((x) => [x.keadaan, x.n]));
+}
+
 /** Jumlah akun per keadaan (mengikuti pencarian), satu pemindaian dikelompokkan di database. */
 export async function hitungCrm(opsi: { cari?: string } = {}): Promise<Record<KeadaanCrm | "semua", number>> {
   const [sql, aturan] = await Promise.all([db(), aturanPercobaan()]);
@@ -203,6 +257,7 @@ function olah(b: BarisMentah, kini: number): BarisCrm {
     sumber,
     nomorBot: bot,
     terhubung: bot ? (b.sesi ?? []).some((s) => infoSesi(s).status === "WORKING") : null,
+    tagihanPada: b.tagihan_pada,
     pesan,
     urlWa: telepon ? urlChatWa(telepon, pesan) : null,
     hubungiPada: b.hubungi_pada,

@@ -857,7 +857,7 @@ export async function pindai(): Promise<number> {
 
 // ---------- Pesan masuk di nomor CS (dipanggil jembatan) ----------
 
-async function konteksAkun(userId: number): Promise<string | null> {
+export async function konteksAkun(userId: number): Promise<string | null> {
   const u = await akun(userId);
   if (!u) return null;
   const [hak, sisa, pakai] = await Promise.all([hakAkun(u), sisaKuotaAi(u.id), pemakaianAkun(u.id)]);

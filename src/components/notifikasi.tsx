@@ -33,6 +33,7 @@ const IKON: Record<string, { ikon: typeof Bell; warna: string }> = {
   admin_daftar: { ikon: UserPlus, warna: "bg-accent-soft text-accent" },
   admin_bayar: { ikon: Wallet, warna: "bg-success-soft text-success" },
   admin_afiliasi: { ikon: HandCoins, warna: "bg-warning-soft text-warning" },
+  admin_crm: { ikon: MessageCircleWarning, warna: "bg-accent-soft text-accent" },
   admin_followup: { ikon: MessageCircleWarning, warna: "bg-danger-soft text-danger" },
   developer_api: { ikon: Code2, warna: "bg-accent-soft text-accent" },
   admin_developer_api: { ikon: Code2, warna: "bg-accent-soft text-accent" },

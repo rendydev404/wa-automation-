@@ -49,6 +49,11 @@ export async function register() {
       // Follow-up WhatsApp nomor CS ke akun gratis yang kuotanya habis (mati sampai admin menyalakannya).
       const { mulaiFollowup } = await import("@/lib/followup");
       mulaiFollowup();
+      // Nomor WhatsApp resmi CRM (SendWia): balasannya dijawab AI; penyapa otomatis mati sampai admin menyalakannya.
+      const { mulaiCrmWa } = await import("@/lib/crm-wa");
+      void mulaiCrmWa().catch((e) => console.error("[crm-wa] gagal memuat nomor resmi:", e instanceof Error ? e.message : e));
+      const { mulaiOtomatis } = await import("@/lib/crm-wa-otomatis");
+      mulaiOtomatis();
       // Notifikasi in-app: pengingat paket akan/sudah berakhir & pembersihan notifikasi lama, tiap jam.
       const { mulaiPengingat } = await import("@/lib/notifikasi");
       mulaiPengingat();

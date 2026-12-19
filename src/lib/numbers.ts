@@ -26,6 +26,7 @@ export interface Nomor {
   funnel: boolean; // staf mengizinkan Funnel Lead di nomor ini (berlaku selama paket akun aktif, funnel.ts)
   funnel_sampai: number | null; // izin Funnel Lead berakhir otomatis pada detik ini; null = tanpa batas
   funnel_nama: string[] | null; // nama 4 tahap funnel; null = bawaan (funnel-def.ts TAHAP_BAWAAN)
+  otak_dari: number | null; // AI nomor ini memakai pengetahuan & katalog nomor lain (nomor WhatsApp resmi CRM, crm-wa.ts)
   created_at: number;
   last_connected_at: number | null;
 }
@@ -58,7 +59,7 @@ async function muat(): Promise<Cache> {
   const sql = await db();
   const semua = await sql<Nomor[]>`
     SELECT n.id, n.user_id, COALESCE(u.status = 'aktif', true) AS pemilik_aktif, n.sesi, n.wa_id, n.label, n.nama_wa, n.bot_aktif, n.instruksi,
-           n.tunggu_detik, n.tunggu_baca_detik, n.jeda_detik, n.belajar, n.saring_spam, n.saring_prospek, n.abaikan_kontak, n.jalur, n.katalog_pintar, n.katalog_pintar_sampai, n.funnel, n.funnel_sampai, n.funnel_nama, n.created_at, n.last_connected_at
+           n.tunggu_detik, n.tunggu_baca_detik, n.jeda_detik, n.belajar, n.saring_spam, n.saring_prospek, n.abaikan_kontak, n.jalur, n.katalog_pintar, n.katalog_pintar_sampai, n.funnel, n.funnel_sampai, n.funnel_nama, n.otak_dari, n.created_at, n.last_connected_at
       FROM numbers n LEFT JOIN users u ON u.id = n.user_id
      ORDER BY n.id`;
   return { semua: [...semua], perId: new Map(semua.map((n) => [n.id, n])), perSesi: new Map(semua.map((n) => [n.sesi, n])) };
@@ -251,6 +252,28 @@ export async function aktifkanBotSiap(userId: number, tx?: Tx): Promise<boolean>
      RETURNING n.id`;
   if (diubah.length && !tx) basi();
   return diubah.length > 0;
+}
+
+/** Nomor yang pengetahuannya dipakai AI di nomor ini: dirinya sendiri, kecuali otak_dari diisi. */
+export async function nomorOtak(n: Nomor): Promise<Nomor> {
+  return (n.otak_dari ? await nomorById(n.otak_dari) : undefined) ?? n;
+}
+
+/**
+ * Nomor WhatsApp resmi CRM (tanpa pemilik, hanya panel admin): dibuat sekali, lalu dipakai ulang tiap sambung ulang supaya
+ * riwayat chat & keadaan AI-nya tetap. jeda 30 menit = AI diam setelah staf membalas dari Inbox CRM.
+ */
+export async function siapkanNomorCrm(id: number | null, waId: string, otakDari: number | null): Promise<Nomor> {
+  let n = id ? await nomorById(id) : undefined;
+  n ??= (await semuaNomor()).find((x) => x.user_id === null && x.wa_id === waId);
+  n ??= await tambahNomor("WhatsApp resmi CRM", null);
+  const sql = await db();
+  await sql`UPDATE numbers SET wa_id = NULL WHERE wa_id = ${waId} AND id <> ${n.id}`;
+  await sql`
+    UPDATE numbers SET jalur = 'resmi', wa_id = ${waId}, otak_dari = ${otakDari}, jeda_detik = GREATEST(jeda_detik, 1800), belajar = false, last_connected_at = ${sekarang()}
+     WHERE id = ${n.id}`;
+  basi();
+  return (await nomorById(n.id))!;
 }
 
 /** Pindah jalur WhatsApp nomor ini ('baileys' = QR, 'resmi' = Cloud API Meta). Hanya lewat wa-resmi.ts. */

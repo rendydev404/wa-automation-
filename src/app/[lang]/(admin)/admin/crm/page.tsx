@@ -5,9 +5,14 @@ import LinkNiat from "@/components/link-niat";
 import { ChevronRight, ShieldCheck, TriangleAlert, Wifi, WifiOff } from "lucide-react";
 import { formatNomor, tanggal, waktuSingkatWib } from "@/lib/format";
 import { type KeadaanCrm, INFO_KEADAAN, JEDA_HUBUNGI_HARI, KEADAAN_CRM, LABEL_SUMBER, chatPertama, keadaanSah, statusTombol } from "@/lib/crm-def";
+import { resmiTersambung } from "@/lib/crm-wa";
+import { TEMPLAT_CRM, isiTemplat } from "@/lib/crm-wa-def";
+import { sapaanAkun, setelanOtomatis } from "@/lib/crm-wa-otomatis";
 import { batasPertama, daftarCrm, hitungCrm, pertamaHariIni } from "@/lib/crm";
 import { sekarang } from "@/lib/db";
 import { requireStaf } from "@/lib/session";
+import { KepalaCrm } from "./kepala-crm";
+import { StatusSapaan } from "./status-sapaan";
 import { FormBatas, TombolChat } from "./tombol-chat";
 
 export const metadata: Metadata = { title: "CRM" };
@@ -23,14 +28,10 @@ const WARNA: Record<(typeof INFO_KEADAAN)[KeadaanCrm]["nada"], string> = {
 export default function HalamanCrm(props: PageProps<"/[lang]/admin/crm">) {
   return (
     <div className="space-y-6 lg:space-y-8">
-      <div>
-        <p className="text-[11.5px] font-semibold tracking-[0.08em] text-accent uppercase">Panel admin</p>
-        <h1 className="mt-1.5 text-2xl font-bold tracking-tight sm:text-[28px]">CRM</h1>
-        <p className="mt-1 max-w-2xl text-muted">
-          Daftar pemilik akun menurut keadaannya. Tombol <b className="font-semibold text-fg">Chat</b> membuka WhatsApp dengan pesan yang sudah disesuaikan; periksa lalu kirim sendiri dari
-          WhatsApp. Sistem tidak mengirim apa pun otomatis.
-        </p>
-      </div>
+      <KepalaCrm aktif="akun">
+        Daftar pemilik akun menurut keadaannya. Sapaan otomatis lewat nomor WhatsApp resmi diatur di tab WhatsApp resmi. Tombol <b className="font-semibold text-fg">Chat</b> membuka WhatsApp
+        Anda sendiri untuk menghubungi manual.
+      </KepalaCrm>
       <Suspense fallback={<div aria-hidden className="card h-[560px] animate-denyut" />}>
         <DaftarCrm searchParams={props.searchParams} />
       </Suspense>
@@ -44,12 +45,16 @@ async function DaftarCrm({ searchParams }: { searchParams: Promise<Record<string
   const cari = typeof sp.q === "string" ? sp.q : "";
   const keadaan: KeadaanCrm | "" = keadaanSah(sp.k) ? sp.k : "";
   const kursor = typeof sp.sebelum === "string" ? sp.sebelum.slice(0, 16) : undefined;
-  const [{ daftar, berikut }, jumlah, batas, hariIni] = await Promise.all([
+  const [{ daftar, berikut }, jumlah, batas, hariIni, resmi, oto] = await Promise.all([
     daftarCrm({ keadaan, cari, kursor }),
     hitungCrm({ cari }),
     batasPertama(),
     pertamaHariIni(admin.id),
+    resmiTersambung(),
+    setelanOtomatis(),
   ]);
+  const sapaan = await sapaanAkun(daftar.map((u) => u.id));
+  const otomatis = resmi && oto.aktif;
   const kini = sekarang();
   const sisa = Math.max(0, batas - hariIni);
   const persen = batas > 0 ? Math.min(100, Math.round((hariIni / batas) * 100)) : 100;
@@ -120,6 +125,12 @@ async function DaftarCrm({ searchParams }: { searchParams: Promise<Record<string
       <ul data-analitik-privat className="divide-y divide-line">
         {daftar.map((u) => {
           const info = INFO_KEADAAN[u.keadaan];
+          const sapa = sapaan.get(u.id);
+          const tombol = statusTombol(u, kini, sisa);
+          // Yang ditampilkan = yang benar-benar dikirim: template untuk keadaan yang disapa otomatis, selain itu pesan wa.me.
+          const pakaiTemplat = otomatis && oto.keadaan.includes(u.keadaan);
+          const t = TEMPLAT_CRM[u.keadaan];
+          const pesan = pakaiTemplat ? isiTemplat(t, t.nilai(u)) : u.pesan;
           return (
             <li key={u.id} className="grid gap-3 px-4 py-4 sm:px-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.9fr)_minmax(0,1.6fr)_auto] lg:items-start lg:gap-5">
               {/* Akun + keadaan */}
@@ -175,26 +186,28 @@ async function DaftarCrm({ searchParams }: { searchParams: Promise<Record<string
               {/* Pratinjau pesan */}
               <details className="group min-w-0 rounded-xl border border-line bg-subtle/40 px-3 py-2 text-[12.5px] lg:ml-0 ml-[52px]">
                 <summary className="flex cursor-pointer list-none items-start gap-2 [&::-webkit-details-marker]:hidden">
-                  <span className="min-w-0 flex-1 text-muted group-open:hidden line-clamp-2">{u.pesan.replace(/\n+/g, " ")}</span>
-                  <span className="min-w-0 flex-1 font-semibold text-fg hidden group-open:block">Pesan yang akan terisi</span>
+                  <span className="min-w-0 flex-1 text-muted group-open:hidden line-clamp-2">{pesan.replace(/\n+/g, " ")}</span>
+                  <span className="min-w-0 flex-1 font-semibold text-fg hidden group-open:block">{pakaiTemplat ? "Template sapaan otomatis" : "Pesan yang akan terisi"}</span>
                   <ChevronRight className="mt-0.5 size-3.5 shrink-0 text-faint transition-transform group-open:rotate-90" aria-hidden />
                 </summary>
-                <p className="mt-2 whitespace-pre-line text-fg">{u.pesan}</p>
+                <p className="mt-2 whitespace-pre-line text-fg">{pesan}</p>
               </details>
 
               {/* Aksi */}
               <div className="flex items-center gap-2 pl-[52px] lg:w-[150px] lg:flex-col lg:items-stretch lg:pl-0">
-                <div className="w-36 shrink-0 lg:w-auto">
-                  <TombolChat
+                <div className="w-36 shrink-0 space-y-1.5 lg:w-auto">
+                  <StatusSapaan s={sapa} menunggu={otomatis && oto.keadaan.includes(u.keadaan) && statusTombol(u, kini, 1) === "boleh"} kini={kini} />
+                  {(!sapa || tombol === "boleh") && <TombolChat
+                    tenang={otomatis}
                     id={u.id}
                     keadaan={u.keadaan}
                     url={u.urlWa}
-                    status={statusTombol(u, kini, sisa)}
+                    status={tombol}
                     bukaLagi={u.hubungiPada ? tanggal(u.hubungiPada + JEDA_HUBUNGI_HARI * 86400) : undefined}
-                  />
+                  />}
                 </div>
                 <span className="min-w-0 flex-1 text-[11px] leading-tight text-faint lg:flex-none lg:text-center">
-                  {u.hubungiPada ? `Dihubungi ${waktuSingkatWib(u.hubungiPada)}${u.hubungiOleh ? ` · ${u.hubungiOleh.split(/\s+/)[0]}` : ""}` : "Belum dihubungi"}
+                  {u.hubungiPada ? `Dihubungi ${waktuSingkatWib(u.hubungiPada)} · ${u.hubungiOleh?.split(/\s+/)[0] || "otomatis"}` : "Belum dihubungi"}
                 </span>
               </div>
             </li>

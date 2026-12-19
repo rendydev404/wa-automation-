@@ -77,6 +77,8 @@ export const POLA_HALAMAN = [
   "/admin/ai",
   "/admin/aturan",
   "/admin/crm",
+  "/admin/crm/inbox",
+  "/admin/crm/resmi",
   "/admin/followup",
   "/admin/followup/prospek",
   "/admin/followup/jalur",

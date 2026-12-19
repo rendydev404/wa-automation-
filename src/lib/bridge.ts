@@ -10,7 +10,7 @@ import { type KirimProduk, bahanKirim, captionMateri, captionProduk, daftarProdu
 import { ambilSapaan, catatMateriTerkirim, catatSapaanTerkirim, katalogPintarNomor } from "./katalog-pintar";
 import { catatTahap, funnelNomor } from "./funnel";
 import { laporProspek } from "./telegram";
-import { type Nomor, catatStat, catatTerhubung, nomorBySesi } from "./numbers";
+import { type Nomor, catatStat, catatTerhubung, nomorBySesi, nomorOtak } from "./numbers";
 import { kontakDiabaikan, kontakSaatTerhubung } from "./kontak";
 import { catatPesan, chatDipercaya, posisiPercakapan, riwayatUntukAi, tandaiBeli, tandaiMinat, tandaiProspek, tandaiSpam } from "./percakapan";
 import { buangSalamUlang } from "./gaya";
@@ -216,6 +216,7 @@ interface Keadaan {
   tungguMs?: number;
   /** Follow-up CS ChatGerCep (followup.ts) memasang dirinya di sini; null = fitur tidak dimuat. */
   kaitCs?: KaitCs | null;
+  kaitResmi?: KaitResmi | null;
   /** Chat tertunda dari database (sisa sebelum restart) sudah dimuat ke antrean; pemeriksanya berjalan berkala. */
   tertundaDimuat?: boolean;
   detakTertunda?: ReturnType<typeof setInterval>;
@@ -240,6 +241,17 @@ export interface KaitCs {
   pesanMasuk: (d: { numberId: number; kunci: string; teks: string; telepon: string | null }) => Promise<string | null>;
 }
 
+/**
+ * Kait nomor WhatsApp resmi CRM (crm-wa.ts): nomor yang menyapa pemilik akun dengan template, lalu balasannya dijawab AI
+ * seperti nomor biasa.
+ */
+export interface KaitResmi {
+  /** Dari memori, tanpa I/O; null = belum tersambung. */
+  nomor: () => { id: number; wa: string } | null;
+  /** Siapa lawan bicaranya (akun, paket) untuk AI. */
+  konteks: (telepon: string) => Promise<string | null>;
+}
+
 const g = globalThis as unknown as { __waBridge?: Keadaan };
 const st: Keadaan = (g.__waBridge ??= { terlihat: new Map(), terkirim: new Set(), antre: new Map(), tulis: Promise.resolve(), hitung: 0 });
 
@@ -250,6 +262,26 @@ const st: Keadaan = (g.__waBridge ??= { terlihat: new Map(), terkirim: new Set()
  */
 export function tandaiKirimanSistem(id: string): void {
   ingat(st.terkirim, id, 500);
+}
+
+export function pasangKaitResmi(k: KaitResmi): void {
+  st.kaitResmi = k;
+}
+
+/**
+ * Template yang dikirim sistem di luar jembatan (crm-wa.ts): dicatat sebagai pesan kita di histori, supaya AI tahu apa
+ * yang sedang dibalas pelanggan. Tidak dihitung sebagai balasan AI di statistik.
+ */
+export function catatKirimanAwal(d: { numberId: number; sesi: string; telepon: string; nama: string | null; teks: string; waId: string }): void {
+  const alamat = `${d.telepon}@s.whatsapp.net`;
+  const kunci = kunciChat(d.sesi, alamat);
+  ingat(st.terkirim, d.waId, 500);
+  const a = st.antre.get(kunci);
+  if (a) {
+    a.balasanAkhir = d.teks;
+    a.kirimAkhirMs = Date.now();
+  }
+  tulisLatar(() => catatPesan({ numberId: d.numberId, kunci, peran: 1, teks: d.teks, waktu: sekarang(), telepon: d.telepon, nama: d.nama, alamat }));
 }
 
 export function pasangKaitCs(k: KaitCs): void {
@@ -436,7 +468,7 @@ async function kirimSapaanPertama(
     statistik(a.numberId, "dibalas");
     tulisLatar(() => catatPesan({ numberId: a.numberId, kunci, peran: 1, teks: s.teks, waktu: sekarang() }));
     tulisLatar(() => catatSapaanTerkirim(a.numberId));
-    if (s.materi.length) await kirimKatalog(a, kunci, { semua: false, produk: [], materi: s.materi }, s.teks);
+    if (s.materi.length) await kirimKatalog(a, kunci, { semua: false, produk: [], materi: s.materi }, s.teks, a.numberId);
     catat(a, `Sapaan pembuka otomatis dari pemilik SUDAH terkirim ke pelanggan ini (lihat riwayat). Jangan menyapa ulang atau mengulang isinya; lanjutkan dari pilihan/jawaban pelanggan. Bila pelanggan membalas dengan angka, itu nomor item dari daftar pilihan di sapaan tersebut.`);
     console.info(`[bridge] sapaan pertama Katalog Pintar terkirim sesi=${a.sesi}`);
   } catch (e) {
@@ -454,9 +486,9 @@ function jadwalkan(kunci: string, a: Antrean, ms: number): void {
  * (untuk "semua"), lalu foto satu per satu dengan nama & harga, berjeda seperti orang mengirim. Hanya produk yang ada
  * di katalog nomor ini, tersedia, dan punya foto. Tercatat di histori sebagai balasan AI supaya giliran berikutnya tahu.
  */
-async function kirimKatalog(a: Antrean, kunci: string, tag: KirimProduk, jawaban: string): Promise<void> {
+async function kirimKatalog(a: Antrean, kunci: string, tag: KirimProduk, jawaban: string, katalogId: number): Promise<void> {
   try {
-    const b = await bahanKirim(a.numberId, tag);
+    const b = await bahanKirim(katalogId, tag);
     const terkirim: string[] = [];
     const daftar = b.daftarTeks && perluDaftar(jawaban, b.daftar) ? teksKatalog(b.daftar) : "";
     if (daftar) {
@@ -641,13 +673,15 @@ async function proses(kunci: string): Promise<void> {
       await beritahuKuotaHabis(a, kunci);
     }
     // Aturan pakai: tanpa product knowledge, AI tidak menjawab (pesan tetap tercatat; pemilik membalas sendiri).
-    const tanpaKnowledge = !!nomor && nomor.bot_aktif && nomor.pemilik_aktif && !habis && !(await adaKnowledge(nomor.id).catch(() => true));
+    // Nomor yang memakai pengetahuan nomor lain (WhatsApp resmi CRM = otak nomor CS): Informasi Usaha, instruksi & katalog dari sana.
+    const otak = nomor ? await nomorOtak(nomor) : undefined;
+    const tanpaKnowledge = !!nomor && nomor.bot_aktif && nomor.pemilik_aktif && !habis && !(await adaKnowledge(otak!.id).catch(() => true));
     if (tanpaKnowledge && nomor && Date.now() - (tanpaKnowledgeDicatat.get(nomor.id) ?? 0) > 3600_000) {
       tanpaKnowledgeDicatat.set(nomor.id, Date.now());
       console.warn(`[bridge] nomor ${nomor.id} belum punya product knowledge: AI tidak membalas`);
     }
     // Mesin self-host dalam mode terbatas (lisensi habis/ditangguhkan): AI diam, koneksi WA tetap. Pusat: selalu true.
-    if (!nomor || !nomor.bot_aktif || !nomor.pemilik_aktif || habis || tanpaKnowledge || !botBoleh()) {
+    if (!nomor || !otak || !nomor.bot_aktif || !nomor.pemilik_aktif || habis || tanpaKnowledge || !botBoleh()) {
       a.teks.length = 0;
       a.foto.length = 0;
       a.siap = null;
@@ -703,16 +737,16 @@ async function proses(kunci: string): Promise<void> {
         // Begitu juga nomor pengguna yang follow-up-nya aktif (followup-usaha.ts memakai minat & "sudah beli").
         // Katalog Pintar juga selalu dinilai: tingkat minat dipakai laporan prospek ke Telegram (telegram.ts).
         // Funnel Lead juga (funnel.ts): tahap ikut dinilai lewat tag <tahap> di jawaban yang sama.
-        const pintarP = katalogPintarNomor(nomor.id).catch(() => false);
+        const pintarP = katalogPintarNomor(otak.id).catch(() => false);
         const [ai, saringSpam, katalog, penilaian, pintar, funnel] = await Promise.all([
-          aiUntukAkun(nomor.user_id),
+          aiUntukAkun(otak.user_id),
           nomor.saring_spam && fiturBoleh("spam") ? st.tulis.then(() => chatDipercaya(kunci)).then((p) => !p, () => false) : false,
-          Promise.all([katalogBoleh(nomor.user_id), pintarP]).then(([ok, pintar]) => (ok ? daftarProduk(nomor.id, { materi: pintar }) : []), () => []),
+          Promise.all([katalogBoleh(otak.user_id), pintarP]).then(([ok, pintar]) => (ok ? daftarProduk(otak.id, { materi: pintar }) : []), () => []),
           pakaiNilai && pesan.trim() ? nilaiPesan(nomor.id, pesan) : null,
           pintarP,
           funnelNomor(nomor.id).catch(() => null),
         ]);
-        const mintaNilai = pakaiNilai || pintar || !!funnel || !!st.kaitCs?.nomorCs().ids.has(nomor.id) || !!st.kaitCs?.nomorFollowup?.().has(nomor.id);
+        const mintaNilai = pakaiNilai || pintar || !!funnel || !!st.kaitCs?.nomorCs().ids.has(otak.id) || !!st.kaitCs?.nomorFollowup?.().has(nomor.id);
         const lengkap = tanpaIngatan(ai.penyedia);
         const riwayat = st.tulis.then(() => riwayatUntukAi(kunci, { sesiBaru: sesi !== sesiLalu, tertunda, lengkap }));
         // Posisi obrolan (awal / sedang berjalan / kembali setelah lama): AI tidak membuka dengan salam di tengah obrolan.
@@ -722,7 +756,7 @@ async function proses(kunci: string): Promise<void> {
         const gagalFoto = pemuatFoto.length - gambar.length;
         const isiPesan = gagalFoto ? `${pesan}\n[${gagalFoto} foto gagal dimuat sehingga tidak bisa kamu lihat; minta pelanggan mengirim ulang bila perlu]` : pesan;
         const posisi = await posisiP;
-        const { sistem } = await susunSistem(nomor, kueri, { catatan, riwayat, adaFoto: gambar.length > 0, riwayatLengkap: lengkap, saringSpam, katalog, nilaiPesan: mintaNilai, funnel, posisi });
+        const { sistem } = await susunSistem(otak, kueri, { catatan, riwayat, adaFoto: gambar.length > 0, riwayatLengkap: lengkap, saringSpam, katalog, nilaiPesan: mintaNilai, funnel, posisi });
         // Sumber fakta untuk pemeriksa: pesan sistem + pesan pelanggan + seluruh chat sesi ini (Hermes hanya diberi
         // yang belum ia lihat, jadi sisanya dibaca terpisah supaya angka yang pernah disebut di chat tetap sah).
         const sumber = [sistem, isiPesan, ...(lengkap ? [] : await riwayatUntukAi(kunci, { sesiBaru: false, tertunda, lengkap: true }))].join("\n");
@@ -873,7 +907,7 @@ async function proses(kunci: string): Promise<void> {
       a.kueriLalu = `${a.kueriLalu}\n${jawaban.slice(0, 240)}`;
       statistik(a.numberId, "dibalas");
       tulisLatar(() => catatPesan({ numberId: a.numberId, kunci, peran: 1, teks: jawaban, waktu: sekarang() }));
-      if (produk) await kirimKatalog(a, kunci, produk, jawaban);
+      if (produk) await kirimKatalog(a, kunci, produk, jawaban, otak.id);
     } catch (e) {
       galat(a, e);
     }
@@ -1289,6 +1323,12 @@ export async function tanganiEvent(ev: EventWa): Promise<void> {
     console.info(`[bridge] pesan dari nomor CS ${MEREK} sesi=${sesi}: dicatat tanpa dibalas AI`);
     return;
   }
+  // Template dari nomor WhatsApp resmi CRM ke nomor pelanggan yang dipasangi bot: sama, dua AI tidak boleh saling membalas.
+  const resmi = st.kaitResmi?.nomor();
+  if (resmi && telepon === resmi.wa && nomor.id !== resmi.id) {
+    console.info(`[bridge] pesan dari nomor WhatsApp resmi ${MEREK} sesi=${sesi}: dicatat tanpa dibalas AI`);
+    return;
+  }
   // Kontak yang tersimpan di HP pemilik (fitur "Jangan balas kontak tersimpan"): dicatat, tidak dibalas AI, kecuali
   // kontak yang dipilih pemilik sebagai pengecualian. Cek dari peta di memori (kontak.ts), tanpa query per pesan.
   if (nomor.abaikan_kontak && nomor.jalur !== "resmi" && (await kontakDiabaikan(nomor.id, telepon, ev.chat))) {
@@ -1321,6 +1361,11 @@ export async function tanganiEvent(ev: EventWa): Promise<void> {
       return null;
     });
     if (c) catat(a, c);
+  }
+  // Nomor WhatsApp resmi CRM: AI diberi tahu akun mana yang sedang membalas.
+  if (resmi?.id === nomor.id && telepon) {
+    const c = await st.kaitResmi!.konteks(telepon).catch(() => null);
+    if (c && !a.catatan.includes(c)) catat(a, c);
   }
   // Chat dari iklan Click-to-WhatsApp: sumbernya dicatat sekali (tampil di notifikasi prospek).
   if (ev.iklan) {
