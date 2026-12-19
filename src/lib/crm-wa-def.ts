@@ -64,9 +64,9 @@ const sapa = (d: DataPesanCrm): string => rapi(namaSapaan(d.nama), "Kak");
 const tgl = (t: number | null): string => (t ? tanggal(t) : "beberapa hari lalu");
 const diNomor = (d: DataPesanCrm): string => (d.nomorBot ? `nomor +${d.nomorBot}` : "WhatsApp Anda");
 
-const buat = (k: KeadaanCrm, nama: string, kategori: TemplatCrm["kategori"], isi: string, variabel: VariabelCrm[], nilai: TemplatCrm["nilai"], tombol: string | null = null, versi = 2): TemplatCrm => ({
-  metaNama: `cg_crm_${k}_v${versi}`,
-  nama: `CRM ${nama} v${versi}`,
+const buat = (k: KeadaanCrm, nama: string, kategori: TemplatCrm["kategori"], isi: string, variabel: VariabelCrm[], nilai: TemplatCrm["nilai"], tombol: string | null = null, slug = `${k}_v2`): TemplatCrm => ({
+  metaNama: `cg_crm_${slug}`,
+  nama: `CRM ${nama} ${slug.slice(slug.lastIndexOf("_") + 1)}`,
   kategori,
   isi,
   variabel,
@@ -98,7 +98,7 @@ export const TEMPLAT_CRM: Record<KeadaanCrm, TemplatCrm> = {
     "Lanjut bayar",
   ),
   gagal_bayar: buat(
-    "gagal_bayar", "gagal bayar", "UTILITY",
+    "gagal_bayar", "pesanan belum selesai", "UTILITY",
     `${AWAL}\n\nPesanan {{var2}} tanggal {{var3}} belum selesai karena {{var4}}. Kalau masih mau, lanjutkan lewat tombol di bawah dan bisa pilih metode lain. Paketnya langsung aktif otomatis di akun Anda. Kalau tidak jadi, abaikan saja pesan ini. Ada kendala? Balas di sini, kami bantu.`,
     [
       V_NAMA,
@@ -108,7 +108,9 @@ export const TEMPLAT_CRM: Record<KeadaanCrm, TemplatCrm> = {
     ],
     (d) => [sapa(d), layananTagihan(d), tgl(d.tagihanPada), masalahTagihan(d)],
     "Lanjutkan pesanan",
-    3, // v2 ditolak filter SendWia sebagai penagihan utang (2026-12-19): ini pesanan yang belum jadi, bukan utang.
+    // Nama ikut dinilai filter SendWia: v2 & v3 bernama "gagal bayar" (istilah kredit macet) ditolak sebagai penagihan utang
+    // (2026-12-19), padahal ini pesanan yang belum jadi.
+    "pesanan_belum_selesai_v1",
   ),
   mau_habis: buat(
     "mau_habis", "paket mau habis", "UTILITY",

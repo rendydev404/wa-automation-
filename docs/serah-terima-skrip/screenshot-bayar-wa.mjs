@@ -246,7 +246,7 @@ const orderAkun = async (id) => (await (await sql2)`SELECT order_id FROM transak
 
 /** Pengajuan template yang sebagian ditolak filter SendWia. */
 async function pengajuanTemplat() {
-  st.tolakTemplat = "gagal_bayar";
+  st.tolakTemplat = "pesanan_belum_selesai";
   await ukuran(1440, false);
   await buka("/admin/crm/resmi");
   await klikTeks("Ajukan 12 template");

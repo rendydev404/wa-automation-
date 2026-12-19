@@ -98,6 +98,9 @@ await cek("template: variabel tidak di awal/akhir, jumlah contoh & nilai cocok, 
     assert.equal(D.kodeDariMeta(t.metaNama), k);
   }
   assert.ok(D.FOOTER_TEMPLAT.length <= 60);
+  // Istilah utang di nama maupun isi membuat SendWia menolak template (ToS poin 4).
+  for (const t of Object.values(D.TEMPLAT_SEMUA)) assert.doesNotMatch(`${t.nama} ${t.metaNama.replaceAll("_", " ")} ${t.isi} ${D.contohTemplat(t).join(" ")}`, /gagal bayar|utang|tunggak|cicil|pinjam|jatuh tempo/i, t.metaNama);
+  assert.equal(new Set(Object.values(D.TEMPLAT_SEMUA).map((t) => t.metaNama)).size, 12);
 });
 
 await cek("template dinamis: layanan, masalah & keadaan mengikuti data akun di database", async () => {
@@ -162,10 +165,10 @@ await cek("template: belum diajukan -> ajukan 12 -> menunggu -> disetujui; ajuka
   const { setSetting } = await lib("src/lib/db.ts");
   await setSetting("crm_wa_templat", JSON.stringify({ trial: { id: 9, status: "APPROVED", kategori: null, alasan: null } }));
   assert.deepEqual(await W.petaTemplat(), {});
-  st.tolakTemplat = "gagal_bayar";
+  st.tolakTemplat = "pesanan_belum_selesai";
   const sebagian = await W.ajukanTemplat();
   assert.equal(sebagian.diajukan, 11);
-  assert.match(sebagian.gagal.join(), /^CRM gagal bayar v3: SendWia: Template tidak disimpan/);
+  assert.match(sebagian.gagal.join(), /^CRM pesanan belum selesai v1: SendWia: Template tidak disimpan/);
   assert.deepEqual([(await W.petaTemplat()).belum_bayar.status, (await W.petaTemplat()).gagal_bayar], ["PENDING", undefined], "yang lolos tetap tersimpan");
   st.tolakTemplat = null;
   assert.deepEqual(await W.ajukanTemplat(), { diajukan: 1, gagal: [] });
