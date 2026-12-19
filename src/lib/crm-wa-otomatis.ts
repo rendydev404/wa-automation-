@@ -1,5 +1,5 @@
 import "server-only";
-import { calonOtomatis, hitungCalon } from "./crm";
+import { calonOtomatis, hitungCalon, satuCrm } from "./crm";
 import { type KeadaanCrm, awalHariWib } from "./crm-def";
 import { kirimTemplat, pratinjauTemplat, resmiTersambung } from "./crm-wa";
 import { type SapaanAkun, type SetelanOtomatis, type StatusPesanCrm, uraiOtomatis } from "./crm-wa-def";
@@ -45,7 +45,11 @@ const m: Memori = (g.__crmWaOtomatis ??= { timer: null, jalan: false, bolehPada:
 
 export async function setelanOtomatis(): Promise<SetelanOtomatis> {
   try {
-    return uraiOtomatis(JSON.parse((await getSetting(KUNCI)) || "{}"));
+    const d = JSON.parse((await getSetting(KUNCI)) || "{}");
+    const s = uraiOtomatis(d);
+    // Setelan yang disimpan sebelum ada keadaan "Belum dibayar": ikut disapa bila gagal bayar juga disapa.
+    if (d.keadaan && !d.v && s.keadaan.includes("gagal_bayar")) s.keadaan = ["belum_bayar", ...s.keadaan];
+    return s;
   } catch {
     return uraiOtomatis(null);
   }
@@ -55,7 +59,7 @@ export async function simpanOtomatis(s: SetelanOtomatis): Promise<SetelanOtomati
   const baru = uraiOtomatis(s);
   if (baru.aktif && !baru.keadaan.length) throw new PenggunaError("Pilih minimal satu keadaan akun.");
   if (baru.aktif && !(await resmiTersambung())) throw new PenggunaError("Sambungkan nomor WhatsApp resmi dulu.");
-  await setSetting(KUNCI, JSON.stringify(baru));
+  await setSetting(KUNCI, JSON.stringify({ ...baru, v: 2 }));
   if (baru.aktif) await setSetting(KUNCI_REM, "");
   m.bolehPada = 0;
   m.tahan = null;
@@ -117,7 +121,7 @@ export async function putaranOtomatis(jam = jamWib()): Promise<boolean> {
     if (jam < s.jamMulai || jam >= s.jamAkhir) return tahan(`Di luar jam kirim (${s.jamMulai}.00–${s.jamAkhir}.00 WIB)`);
     const [h, rem] = await Promise.all([hariIni(), periksaRem()]);
     if (rem) {
-      await setSetting(KUNCI, JSON.stringify({ ...s, aktif: false }));
+      await setSetting(KUNCI, JSON.stringify({ ...s, aktif: false, v: 2 }));
       await setSetting(KUNCI_REM, JSON.stringify({ pada: sekarang(), alasan: rem }));
       await kirimNotifAdmin({
         jenis: "admin_crm",
@@ -139,6 +143,19 @@ export async function putaranOtomatis(jam = jamWib()): Promise<boolean> {
     if (!c) return tahan(null, 5 * 60_000);
 
     calon = c.id;
+    // Tagihan yang masih menunggu ditanyakan dulu ke providernya: orang yang baru saja membayar tidak ditagih.
+    if (c.keadaan === "belum_bayar" || c.keadaan === "gagal_bayar") {
+      const { tagihan } = (await satuCrm(c.id)) ?? {};
+      if (tagihan?.orderId && !["gagal", "kedaluwarsa"].includes(tagihan.status)) {
+        const { terapkanStatus } = await import("./langganan");
+        const st = await terapkanStatus(tagihan.orderId).catch(() => null);
+        if (!st) {
+          m.lewati.set(c.id, t + JAM_MS / 2);
+          return tahan("Status tagihan belum bisa dipastikan ke provider pembayaran");
+        }
+        if (st.status !== "menunggu") return tahan(null);
+      }
+    }
     const p = await pratinjauTemplat(c.id);
     // Keadaannya berubah di antara dua query (mis. baru saja bayar).
     if (!boleh.includes(p.keadaan)) return tahan(null);

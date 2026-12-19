@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { ORDER_SAH, transaksiMilik } from "@/lib/langganan";
 import { gambarQrGopay, konfigMidtrans } from "@/lib/midtrans";
 import { getUser } from "@/lib/session";
+import { pembeliTautan } from "@/lib/tautan-bayar";
 
 /**
  * Gambar QR GoPay untuk satu tagihan milik pengguna ini. Diambil server dari Midtrans (URL generate-qr-code yang
@@ -10,7 +11,9 @@ import { getUser } from "@/lib/session";
  */
 export async function GET(req: Request) {
   const tidakAda = () => new NextResponse(null, { status: 404, headers: { "Cache-Control": "no-store" } });
-  const user = await getUser();
+  // `k` = kode tautan bayar (/b/{kode}): pembeli tanpa login, hanya untuk tagihan akun dan paket di kode itu.
+  const kode = new URL(req.url).searchParams.get("k");
+  const user = kode ? (await pembeliTautan(kode))?.user : await getUser();
   if (!user) return new NextResponse(null, { status: 401 });
   const order = new URL(req.url).searchParams.get("order") ?? "";
   if (!ORDER_SAH.test(order)) return tidakAda();

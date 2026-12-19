@@ -29,6 +29,8 @@ export interface BarisPengguna {
   jumlah_nomor: number;
   login_terakhir: number | null;
   created_at: number;
+  /** Nomor WhatsApp yang diisi di halaman bayar. */
+  telepon: string | null;
   punya_password: boolean; // false = akun dibuat lewat Google dan belum pernah memasang password
   google: boolean; // tertaut ke akun Google
   ai_penyedia: PenyediaAkun | null; // dipaksa admin untuk akun ini; null = ikut pengaturan Mesin AI
@@ -172,7 +174,7 @@ export async function daftarPengguna(opsi: { cari?: string; filter?: FilterPengg
   const { cari, pola } = polaCari(opsi.cari);
   const f = opsi.filter ?? "semua";
   const baris = await sql<BarisPengguna[]>`
-    SELECT u.id, u.email, u.nama, u.peran, u.status, u.alasan_blokir, u.kuota_nomor, u.ai_penyedia, u.login_terakhir, u.created_at,
+    SELECT u.id, u.email, u.nama, u.peran, u.status, u.alasan_blokir, u.kuota_nomor, u.ai_penyedia, u.login_terakhir, u.created_at, u.telepon,
            u.password_hash NOT LIKE '!%' AS punya_password, u.google_sub IS NOT NULL AS google,
            COALESCE(n.jumlah, 0) AS jumlah_nomor, pk.paket_nama, pk.paket_kode, pk.paket_sampai,
            COALESCE(ord.jumlah_order, 0)::int AS jumlah_order
@@ -243,7 +245,7 @@ export async function hitungPaketPengguna(opsi: { cari?: string; filter?: Filter
 export async function penggunaById(id: number): Promise<BarisPengguna | undefined> {
   const sql = await db();
   const [u] = await sql<BarisPengguna[]>`
-    SELECT u.id, u.email, u.nama, u.peran, u.status, u.alasan_blokir, u.kuota_nomor, u.nomor_tambahan, u.nomor_tambahan_sampai, u.ai_penyedia, u.katalog_pintar, u.login_terakhir, u.created_at,
+    SELECT u.id, u.email, u.nama, u.peran, u.status, u.alasan_blokir, u.kuota_nomor, u.nomor_tambahan, u.nomor_tambahan_sampai, u.ai_penyedia, u.katalog_pintar, u.login_terakhir, u.created_at, u.telepon,
            u.password_hash NOT LIKE '!%' AS punya_password, u.google_sub IS NOT NULL AS google,
            (SELECT COUNT(*) FROM numbers WHERE user_id = u.id) AS jumlah_nomor, pk.paket_nama, pk.paket_kode, pk.paket_sampai,
            (SELECT COUNT(*)::int FROM transaksi WHERE user_id = u.id AND status = 'lunas' AND jumlah >= ${MIN_TUNAI}) AS jumlah_order

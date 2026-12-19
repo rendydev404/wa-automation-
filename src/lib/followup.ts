@@ -1,6 +1,8 @@
 import "server-only";
 import { createHmac } from "node:crypto";
 import { type Sql, db, getSetting, sekarang, setSetting } from "./db";
+import { batasTagihan, layananTagihan, masalahTagihan, metodeTagihan } from "./crm-def";
+import { urlBayar } from "./tautan-bayar";
 import { buangTandaSistem, catatPakai, tanyaAi } from "./ai";
 import { formatWa, kirimSapaan, pasangKaitCs } from "./bridge";
 import { TahanJalur, catatTerkirim, siapkanKiriman } from "./followup-jalur";
@@ -860,9 +862,14 @@ export async function pindai(): Promise<number> {
 export async function konteksAkun(userId: number): Promise<string | null> {
   const u = await akun(userId);
   if (!u) return null;
-  const [hak, sisa, pakai] = await Promise.all([hakAkun(u), sisaKuotaAi(u.id), pemakaianAkun(u.id)]);
+  const [hak, sisa, pakai, crm] = await Promise.all([hakAkun(u), sisaKuotaAi(u.id), pemakaianAkun(u.id), import("./crm").then((m) => m.satuCrm(u.id)).catch(() => null)]);
+  // Pembayaran yang belum selesai: AI tahu masalahnya dan bisa memberi tautan bayar langsung milik akun ini.
+  const tertunda = crm?.paketId && crm.tagihan && (crm.keadaan === "belum_bayar" || crm.keadaan === "gagal_bayar") ? crm : null;
+  const tagihan = tertunda
+    ? ` Pembayaran terakhirnya (${layananTagihan(tertunda)}) ${tertunda.keadaan === "belum_bayar" ? `masih menunggu dibayar lewat ${metodeTagihan(tertunda)} sampai ${batasTagihan(tertunda)}` : `belum berhasil karena ${masalahTagihan(tertunda)}`}. Bila ia mau membayar atau bertanya cara bayar, beri tautan bayar khusus akunnya ini apa adanya (tanpa login, paket aktif otomatis): ${urlBayar(u.id, tertunda.paketId!)}`
+    : "";
   const paket = hak.sampai === null ? `tanpa paket aktif${sisa === 0 ? " (kuota balasan AI HABIS atau belum berlangganan, jadi AI di WhatsApp-nya TIDAK membalas pelanggan)" : ` (sisa ${sisa ?? "∞"} balasan AI gratis)`}` : `paket ${hak.paket} yang masih aktif`;
-  return `Lawan bicara ini pemilik akun ${MEREK} "${u.nama || "-"}" (email login ${u.email}), ${paket}. Bot-nya sudah mengirim ${pakai.balasan} balasan AI ke ${pakai.pelanggan} pelanggan. Tugasmu menutup penjualan dengan jujur: jawab keberatannya dengan fakta, rekomendasikan SATU paket yang pas untuk pemakaiannya, lalu arahkan ke ${asal()}/langganan (login dengan email tadi). Ada jaminan uang kembali ${MASA_ID} untuk pembayaran pertama lewat GoPay, ShopeePay, atau QRIS. Bila ia menolak dengan jelas, hormati dan jangan memaksa.`;
+  return `Lawan bicara ini pemilik akun ${MEREK} "${u.nama || "-"}" (email login ${u.email}), ${paket}. Bot-nya sudah mengirim ${pakai.balasan} balasan AI ke ${pakai.pelanggan} pelanggan. Tugasmu menutup penjualan dengan jujur: jawab keberatannya dengan fakta, rekomendasikan SATU paket yang pas untuk pemakaiannya, lalu arahkan ke ${asal()}/langganan (login dengan email tadi). Ada jaminan uang kembali ${MASA_ID} untuk pembayaran pertama lewat GoPay, ShopeePay, atau QRIS. Bila ia menolak dengan jelas, hormati dan jangan memaksa.${tagihan}`;
 }
 
 async function pesanMasuk(d: { numberId: number; kunci: string; teks: string; telepon: string | null }): Promise<string | null> {

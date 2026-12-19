@@ -6,7 +6,7 @@ import { angka, uang, UMUR_HISTORI_HARI } from "@/lib/format";
 import { labelKanal } from "@/lib/harga";
 import { teksHalaman } from "@/lib/bahasa-halaman";
 import { kursUsd } from "@/lib/kurs";
-import { hakAkun, paketById, tagihanMenunggu } from "@/lib/langganan";
+import { hakAkun, paketById, tagihanMenunggu, teleponPembeli } from "@/lib/langganan";
 import { penyediaKanal } from "@/lib/gateway";
 import type { KanalBayar } from "@/lib/harga";
 import { MEREK } from "@/lib/merek";
@@ -68,7 +68,7 @@ async function Isi({ params }: { params: Promise<{ paket: string }> }) {
   }
   const kanal = Object.keys(penyedia) as KanalBayar[];
   const k = kanal.length > 0;
-  const [hak, lama, pernahBayar] = await Promise.all([hakAkun(user), tagihanMenunggu(user.id, p.id), sudahPernahBayar(user.id)]);
+  const [hak, lama, pernahBayar, pembeli] = await Promise.all([hakAkun(user), tagihanMenunggu(user.id, p.id), sudahPernahBayar(user.id), teleponPembeli(user.id)]);
   const perpanjang = hak.paket === p.nama;
   return (
     <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
@@ -135,7 +135,7 @@ async function Isi({ params }: { params: Promise<{ paket: string }> }) {
           </Link>
         )}
         {k ? (
-          <PilihMetode paketId={p.id} harga={p.harga} kanal={kanal} kurs={kurs} jaminan={!pernahBayar && !staf(user.peran)} penyedia={penyedia} />
+          <PilihMetode paketId={p.id} harga={p.harga} kanal={kanal} kurs={kurs} jaminan={!pernahBayar && !staf(user.peran)} penyedia={penyedia} telepon={pembeli.telepon} />
         ) : (
           <p className="text-[13.5px] text-warning">{t("Pembayaran online belum diaktifkan admin.", "Online payment has not been enabled by the admin yet.")}</p>
         )}

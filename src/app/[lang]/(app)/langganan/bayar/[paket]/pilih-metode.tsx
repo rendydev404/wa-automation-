@@ -1,14 +1,14 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { Building2, Check, Loader2, QrCode, ShieldCheck, Wallet } from "lucide-react";
-import { bayarPaketAction } from "@/app/actions";
+import { bayarPaketAction, bayarTautanAction } from "@/app/actions";
 import { bayarApiAction } from "@/app/actions-developer";
 import { LogoKanal } from "@/components/logo-kanal";
 import { lacakMetaEvent } from "@/components/meta-pixel";
 import { Pesan } from "@/components/ui";
 import { useBahasa, useRouterBahasa } from "@/components/bahasa";
-import { angka, uang } from "@/lib/format";
+import { angka, rapikanTeleponPembeli, uang } from "@/lib/format";
 import { KANAL_BAYAR, type KanalBayar, grupKanal, infoKanal, labelKanal } from "@/lib/harga";
 import { GATEWAY, type Gateway } from "@/lib/gateway-def";
 import { kanalBisaRefund, MASA_ID, MASA_EN_ADJ } from "@/lib/jaminan-def";
@@ -27,6 +27,9 @@ export function PilihMetode({
   jaminan = false,
   penyedia = {},
   aplikasiApi,
+  telepon = null,
+  tanyaTelepon = true,
+  kode,
 }: {
   paketId: number;
   harga: number;
@@ -38,6 +41,12 @@ export function PilihMetode({
   penyedia?: Partial<Record<KanalBayar, Gateway>>;
   /** Diisi = tagihan Developer API untuk aplikasi ini (developer-api.ts mulaiBayarApi), bukan paket. */
   aplikasiApi?: number;
+  /** Nomor WhatsApp pembeli yang diisi lebih dulu (digit, 62…). */
+  telepon?: string | null;
+  /** false = akun sudah punya nomor, tidak ditanya lagi (tautan bayar). */
+  tanyaTelepon?: boolean;
+  /** Kode tautan bayar (/b/{kode}): pembeli tanpa login. */
+  kode?: string;
 }) {
   const router = useRouterBahasa();
   const { b, t } = useBahasa();
@@ -46,6 +55,13 @@ export function PilihMetode({
   // Nama provider di catatan bawah: provider metode yang dipilih (mode hybrid bisa berbeda per metode).
   const namaPenyedia = GATEWAY[(pilih && penyedia[pilih]) || "midtrans"].label;
   const [galat, setGalat] = useState("");
+  const [tel, setTel] = useState(() => telepon?.replace(/^62/, "0") ?? "");
+  const [telSalah, setTelSalah] = useState(false);
+  const refTel = useRef<HTMLInputElement>(null);
+  const tolakTel = () => {
+    setTelSalah(true);
+    refTel.current?.focus();
+  };
   const [tunggu, mulai] = useTransition();
   const grup = new Map<keyof typeof IKON_GRUP, KanalBayar[]>();
   for (const x of kanal) grup.set(KANAL_BAYAR[x].grup, [...(grup.get(KANAL_BAYAR[x].grup) ?? []), x]);
@@ -54,10 +70,16 @@ export function PilihMetode({
     mulai(async () => {
       if (!pilih) return;
       setGalat("");
-      const h = aplikasiApi ? await bayarApiAction(aplikasiApi, pilih) : await bayarPaketAction(paketId, pilih);
+      if (tanyaTelepon && !rapikanTeleponPembeli(tel)) return tolakTel();
+      const h = kode ? await bayarTautanAction(kode, pilih, tel) : aplikasiApi ? await bayarApiAction(aplikasiApi, pilih, tel) : await bayarPaketAction(paketId, pilih, tel);
       if (h.ok && h.orderId) {
         if (!aplikasiApi) lacakMetaEvent("initiate_checkout", { num_items: 1, currency: "IDR", value: harga }, `ic_${h.orderId}`);
-        router.push(`/langganan/tagihan/${encodeURIComponent(h.orderId)}`);
+        if (kode) {
+          router.push(`/b/${kode}`);
+          router.refresh();
+        } else router.push(`/langganan/tagihan/${encodeURIComponent(h.orderId)}`);
+      } else if (h.teleponSalah) {
+        tolakTel();
       } else {
         setGalat(h.pesan ?? t("Gagal membuat tagihan.", "Could not create the invoice."));
         if (h.kanalMati) {
@@ -73,6 +95,37 @@ export function PilihMetode({
 
   return (
     <div className="space-y-5">
+      {tanyaTelepon && (
+        <div>
+          <label htmlFor="telepon-bayar" className="label">
+            {t("Nomor WhatsApp Anda", "Your WhatsApp number")}
+          </label>
+          <input
+            ref={refTel}
+            id="telepon-bayar"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            required
+            maxLength={24}
+            placeholder="081234567890"
+            value={tel}
+            disabled={tunggu}
+            onChange={(e) => {
+              setTel(e.target.value);
+              setTelSalah(false);
+            }}
+            aria-invalid={telSalah}
+            aria-describedby="telepon-bayar-ket"
+            className={`field ${telSalah ? "border-danger" : ""}`}
+          />
+          <p id="telepon-bayar-ket" role={telSalah ? "alert" : undefined} className={`mt-1.5 text-[12.5px] ${telSalah ? "font-medium text-danger" : "text-muted"}`}>
+            {telSalah
+              ? t("Isi nomor WhatsApp yang aktif, contoh 081234567890.", "Enter an active WhatsApp number, for example 081234567890.")
+              : t("Info tagihan dan pengingat paket kami kirim ke nomor ini lewat WhatsApp. Balas STOP kapan saja untuk berhenti.", "We send invoice updates and plan reminders to this number on WhatsApp. Reply STOP at any time to opt out.")}
+          </p>
+        </div>
+      )}
       <fieldset className="space-y-5" disabled={tunggu}>
         <legend className="sr-only">{t("Metode pembayaran", "Payment method")}</legend>
         {[...grup].map(([nama, daftar]) => {

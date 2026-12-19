@@ -28,6 +28,8 @@ import {
   ubahProfilAfiliator,
 } from "@/lib/afiliasi";
 import { bolehLihatChat, nomorUntuk } from "@/lib/akses";
+import { catatJejak } from "@/lib/jejak-akun";
+import { pembeliTautan } from "@/lib/tautan-bayar";
 import { kunciAnthropic, kursUsd, perkiraanPerBalasan } from "@/lib/ai";
 import { catatFitur } from "@/lib/analitik";
 import { KANAL_BAYAR, type KanalBayar, MAKS_HARGA_PAKET, METODE_BAYAR, kanalSah, labelKanal } from "@/lib/harga";
@@ -50,12 +52,12 @@ import {
 import { konteksMetaPermintaan } from "@/lib/meta-pixel-konteks";
 import { notifPendaftarBaru } from "@/lib/notifikasi";
 import { ATURAN_ANGKA, MAKS_ATURAN_GLOBAL } from "@/lib/aturan";
-import { type IsiKhusus, METODE_MANUAL, type MetodeManual, batalkanBayar, berikanPaketManual, cekSyaratBot, hapusPaket, hentikanLangganan, mulaiBayar, ORDER_SAH, paketById, segarkanKuota, simpanPaket, terapkanSimulasi } from "@/lib/langganan";
+import { type IsiKhusus, METODE_MANUAL, type MetodeManual, batalkanBayar, berikanPaketManual, cekSyaratBot, hapusPaket, hentikanLangganan, mulaiBayar, ORDER_SAH, paketById, segarkanKuota, simpanPaket, simpanTeleponPembeli, terapkanSimulasi } from "@/lib/langganan";
 import { GATEWAY, GatewayError, adapter, gatewaySah, kanalMati, lupakanStatusKanal, modeGateway, modeGatewaySah, penyediaKanal, rencanaKanal, setKanalMati, setModeGateway, setPenyediaHybrid, terpasang } from "@/lib/gateway";
 import { MODE_GATEWAY } from "@/lib/gateway-def";
 import { ajukanJaminan, selesaikanManual, setModeRefund, tolakPengembalian, ulangiPengembalian } from "@/lib/jaminan";
 import { teksProsesRefund } from "@/lib/jaminan-def";
-import { tanggal, uang } from "@/lib/format";
+import { rapikanTeleponPembeli, tanggal, uang } from "@/lib/format";
 import { GalatCustom, customTampil, periksaCustom, ringkasCustom, simpanPaketCustom } from "@/lib/paket-custom";
 import { KnowledgeError, hapusDokumen, pratinjauDokumen, tambahDokumen } from "@/lib/knowledge";
 import { geserProduk, hapusProduk, katalogBoleh, setTersedia } from "@/lib/katalog";
@@ -1308,9 +1310,27 @@ export async function selesaiTurAction(nama: string): Promise<void> {
  * masih berlaku = order_id yang sama (tanpa charge baru).
  */
 /** `kanalMati`: kanal yang baru ketahuan belum aktif; browser menghapusnya dari pilihan. */
-export async function bayarPaketAction(paketId: number, kanal: string): Promise<Hasil & { orderId?: string; kanalMati?: KanalBayar }> {
-  const user = await requireUser();
+export async function bayarPaketAction(paketId: number, kanal: string, telepon: string): Promise<HasilTagihan> {
+  return buatTagihanPaket(await requireUser(), paketId, kanal, telepon);
+}
+
+/**
+ * Sama dengan bayarPaketAction, tetapi pembelinya dikenali dari kode tautan bayar (/b/{kode} di follow-up), tanpa login.
+ * Nomor WhatsApp hanya diminta bila akunnya belum punya.
+ */
+export async function bayarTautanAction(kode: string, kanal: string, telepon: string): Promise<HasilTagihan> {
+  const p = await pembeliTautan(kode);
+  if (!p) return { ok: false, pesan: (await teksPermintaan()).t("Tautan bayar ini sudah tidak berlaku. Masuk ke akun Anda untuk membayar.", "This payment link is no longer valid. Sign in to your account to pay.") };
+  return buatTagihanPaket(p.user, p.paketId, kanal, p.user.telepon ?? telepon, `/b/${kode}`);
+}
+
+type HasilTagihan = Hasil & { orderId?: string; kanalMati?: KanalBayar; teleponSalah?: boolean };
+
+async function buatTagihanPaket(user: { id: number; email: string; nama: string }, paketId: number, kanal: string, telepon: string, kembali?: string): Promise<HasilTagihan> {
   const { b, t } = await teksPermintaan();
+  // Disimpan lebih dulu: pembayaran yang lalu gagal atau ditinggalkan tetap bisa di-follow-up.
+  const tel = rapikanTeleponPembeli(telepon);
+  if (!tel) return { ok: false, teleponSalah: true, pesan: t("Isi nomor WhatsApp yang aktif, contoh 081234567890.", "Enter an active WhatsApp number, for example 081234567890.") };
   if (terlaluSering(`bayar:${user.id}`, 10, 10 * 60_000)) return terlaluBanyak(t);
   const tidakTersedia = t("Metode pembayaran ini sedang tidak tersedia. Pilih metode lain.", "This payment method isn't available right now. Please choose another one.");
   if (!kanalSah(kanal)) return { ok: false, pesan: tidakTersedia };
@@ -1320,9 +1340,10 @@ export async function bayarPaketAction(paketId: number, kanal: string): Promise<
   if (!g) return { ok: false, pesan: tidakTersedia, kanalMati: kanal };
   const paket = Number.isInteger(paketId) ? await paketById(paketId) : undefined;
   if (!paket || !paket.aktif || paket.harga < 1) return { ok: false, pesan: t("Paket tidak ditemukan.", "Plan not found.") };
+  await simpanTeleponPembeli(user.id, tel);
   try {
-    const konteks = await konteksMetaPermintaan();
-    const h = await mulaiBayar(g, user, paket, kanal, await asalAplikasi(), konteks);
+    const [konteks, asal] = await Promise.all([konteksMetaPermintaan(), asalAplikasi()]);
+    const h = await mulaiBayar(g, user, paket, kanal, asal, konteks, kembali ? `${asal}${kembali}` : undefined);
     if (h.baru) {
       void kirimCapiEvent({
         ...konteks,
@@ -1338,6 +1359,7 @@ export async function bayarPaketAction(paketId: number, kanal: string): Promise<
     return { ok: true, orderId: h.orderId };
   } catch (e) {
     console.error(`[bayar] gagal membuat tagihan user=${user.id} gateway=${g.nama} kanal=${kanal}: ${e instanceof Error ? e.message : e}`);
+    void catatJejak(user.id, "tagihan_ditolak", `${paket.nama} lewat ${labelKanal(kanal, "id", g.nama)}`);
     if (e instanceof GatewayError && e.kanalMati) {
       revalidatePath("/langganan", "layout");
       mintaSinkronCg(); // metode bayar yang disebut bot ChatGerCep ikut diperbarui

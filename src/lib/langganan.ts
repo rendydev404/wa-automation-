@@ -3,8 +3,10 @@ import { randomBytes } from "node:crypto";
 import { cache } from "react";
 import { type Tx, db, getSetting, sekarang, transaksi as transaksiDb } from "./db";
 import { MODEL_BAWAAN, type Penyedia, kunciAnthropic, kursUsd, pengaturanAi, perkiraanPerBalasan } from "./ai";
-import { type KanalBayar, METODE_BAYAR, type MetodeBayar, TAMBAHAN_BIAYA_BALASAN, hargaMinimal, hitungHarga, kuotaDariHarga, nomorDariKuota, sisaBersih } from "./harga";
+import { type KanalBayar, METODE_BAYAR, type MetodeBayar, TAMBAHAN_BIAYA_BALASAN, hargaMinimal, hitungHarga, kuotaDariHarga, labelKanal, nomorDariKuota, sisaBersih } from "./harga";
+import { rapikanTeleponPembeli } from "./format";
 import { hermesTerkonfigurasi } from "./hermes";
+import { catatJejak } from "./jejak-akun";
 import { type AdapterGateway, type StatusGateway, adapter } from "./gateway";
 import { type Gateway, GatewayError, type StatusBayar, labelGateway } from "./gateway-def";
 import type { InstruksiBayar } from "./midtrans";
@@ -417,6 +419,7 @@ export async function catatKuotaHabis(userId: number): Promise<boolean> {
   if (!u || staf(u.peran)) return false;
   const hak = await hakAkun({ id: userId, peran: u.peran });
   const gratis = hak.sampai === null;
+  void catatJejak(userId, "kuota_habis", hak.paket, 7 * 86400);
   const { kirimNotif } = await import("./notifikasi");
   if (gratis && hak.balasan === 0) {
     // Tanpa trial: akun yang belum (atau tidak lagi) berlangganan. Notifikasi in-app + pesan templat berlangganan SEKALI
@@ -576,6 +579,39 @@ export async function tagihanMenunggu(userId: number, paketId: number): Promise<
   return t;
 }
 
+/**
+ * Nomor WhatsApp untuk diisi lebih dulu di halaman bayar: yang pernah disimpan, lalu nomor chat CS, nomor "teruskan ke",
+ * dan nomor yang di-scan. tersimpan = sudah dikonfirmasi pemiliknya di halaman bayar.
+ */
+export async function teleponPembeli(userId: number): Promise<{ telepon: string | null; tersimpan: boolean }> {
+  const sql = await db();
+  const [u] = await sql<{ telepon: string | null; saran: string | null }[]>`
+    SELECT u.telepon, COALESCE(p.telepon, n.ke, n.wa) AS saran FROM users u
+      LEFT JOIN percakapan p ON p.kunci = u.cs_kunci
+      LEFT JOIN LATERAL (
+        SELECT min(x.teruskan_ke) FILTER (WHERE x.teruskan_ke ~ '^[0-9]+$') AS ke, min(x.wa_id) AS wa FROM numbers x WHERE x.user_id = u.id
+      ) n ON true
+     WHERE u.id = ${userId}`;
+  return { telepon: u?.telepon ?? rapikanTeleponPembeli(u?.saran), tersimpan: !!u?.telepon };
+}
+
+/** Simpan nomor WhatsApp pembeli. Dipanggil SEBELUM tagihan dibuat, jadi tetap tersimpan walau pembayarannya gagal. */
+export async function simpanTeleponPembeli(userId: number, telepon: string): Promise<void> {
+  const sql = await db();
+  const r = await sql`UPDATE users SET telepon = ${telepon}, telepon_pada = ${sekarang()} WHERE id = ${userId} AND telepon IS DISTINCT FROM ${telepon}`;
+  if (r.count) void catatJejak(userId, "isi_telepon", `+${telepon}`);
+}
+
+/** Tagihan terakhir akun untuk satu paket (halaman tautan bayar /b/{kode}). */
+export async function tagihanTerakhirPaket(userId: number, paketId: number): Promise<(Transaksi & { bayar: InstruksiBayar | null; gateway: Gateway }) | undefined> {
+  const sql = await db();
+  const [t] = await sql<(Transaksi & { bayar: InstruksiBayar | null; gateway: Gateway })[]>`
+    SELECT ${sql.unsafe(KOLOM_TRX)}, bayar, gateway FROM transaksi
+     WHERE user_id = ${userId} AND paket_id = ${paketId} AND order_id LIKE 'WA-%' AND kanal IS NOT NULL
+     ORDER BY dibuat DESC, id DESC LIMIT 1`;
+  return t;
+}
+
 /** Kunci advisory (berpasangan dengan id pengguna): satu pembuatan tagihan pada satu waktu per pengguna. */
 const KUNCI_BAYAR = 72727402;
 /** Tagihan menunggu dengan paket & kanal yang sama dipakai ulang selama sisa waktunya minimal segini (detik). */
@@ -605,7 +641,8 @@ export async function mulaiBayar(
   paket: Paket,
   kanal: KanalBayar,
   asalApp: string,
-  konteksMeta?: KonteksMeta
+  konteksMeta?: KonteksMeta,
+  kembaliUrl?: string
 ): Promise<{ orderId: string; baru: boolean }> {
   if (!paket.aktif || paket.harga < 1) throw new GatewayError("Paket ini tidak bisa dibeli."); // harga 0 = hanya diberikan admin
   let lama: string[] = [];
@@ -629,6 +666,7 @@ export async function mulaiBayar(
       item: { id: paket.kode, nama: `Paket ${paket.nama} (${paket.durasi_hari} hari)` },
       pelanggan: { nama: user.nama || user.email.split("@")[0], email: user.email },
       asalApp,
+      kembaliUrl,
     });
     // Baris ditulis setelah charge berhasil: charge yang ditolak tidak meninggalkan tagihan yatim. Notifikasi "pending"
     // yang tiba sebelum commit diabaikan webhook (order belum ada), dan memang tidak mengubah apa pun.
@@ -659,7 +697,8 @@ async function batalkan(orderId: string, asal?: { gateway: Gateway; gateway_ref:
   if (!t || !g) return null;
   if (await g.batalkan(orderId, t.gateway_ref).catch(() => false)) {
     const sql = await db();
-    await sql`UPDATE transaksi SET status = 'dibatalkan' WHERE order_id = ${orderId} AND status = 'menunggu'`;
+    const [b] = await sql<{ user_id: number; nama_paket: string }[]>`UPDATE transaksi SET status = 'dibatalkan' WHERE order_id = ${orderId} AND status = 'menunggu' RETURNING user_id, nama_paket`;
+    if (b) void catatJejak(b.user_id, "tagihan_dibatalkan", b.nama_paket);
     return "dibatalkan";
   }
   return (await terapkanStatus(orderId, { g, asal: t }).catch(() => null))?.status ?? null;
@@ -729,6 +768,7 @@ export async function terapkanStatus(
     await tx`
       UPDATE transaksi SET status = ${status}, metode = ${s.metode}, dibayar = ${status === "lunas" ? (t.dibayar ?? kini) : t.dibayar}
        WHERE id = ${t.id}`;
+    if (status === "gagal" && t.status !== "gagal") void catatJejak(t.user_id, "tagihan_gagal", `${t.nama_paket}${t.kanal ? ` lewat ${labelKanal(t.kanal)}` : ""}`);
     if (status === "dikembalikan") {
       infoRefund = await selesaikanRefund(tx, t, s, g.nama);
       return { status, baruAktif: false };

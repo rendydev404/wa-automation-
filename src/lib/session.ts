@@ -7,6 +7,7 @@ import { notFound } from "next/navigation";
 import { alihkanPermintaan } from "./bahasa-server";
 import { SESSION_COOKIE, SESSION_MAX_AGE, createSessionToken, passwordFingerprint, verifySessionToken } from "./auth";
 import { db, getSetting, sekarang } from "./db";
+import { catatJejak } from "./jejak-akun";
 import { hakAkun } from "./langganan";
 import { hashPassword } from "./password";
 import { COOKIE_PUSH, hapusLangganan } from "./push";
@@ -168,6 +169,7 @@ export async function catatLoginGagal(id: number): Promise<void> {
 export async function catatLoginBerhasil(id: number): Promise<void> {
   const sql = await db();
   await sql`UPDATE users SET gagal_login = 0, kunci_sampai = 0, login_terakhir = ${sekarang()} WHERE id = ${id}`;
+  void catatJejak(id, "masuk", null, 6 * 3600);
 }
 
 // ---------- Kuota nomor ----------

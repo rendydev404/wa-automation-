@@ -82,16 +82,56 @@ await cek("template: variabel tidak di awal/akhir, jumlah contoh & nilai cocok, 
   for (const k of KEADAAN_CRM) {
     const t = D.TEMPLAT_CRM[k];
     const n = new Set(t.isi.match(/\{\{var\d+\}\}/g)).size;
-    assert.equal(t.contoh.length, n, k);
-    const nilai = t.nilai({ keadaan: k, nama: "", paket: null, sampai: null, tagihanPada: null, daftarPada: KINI, nomorBot: null });
+    assert.equal(t.variabel.length, n, k);
+    const nilai = t.nilai({ keadaan: k, nama: "", paket: null, sampai: null, tagihanPada: null, daftarPada: KINI, nomorBot: null }, KINI);
     assert.equal(nilai.length, n, k);
     assert.ok(nilai.every((v) => v && !/[\n\t]| {4}/.test(v)), k);
     assert.ok(!/^\{\{|\}\}$/.test(t.isi.trim()), k);
+    // Meta menolak variabel bersebelahan dan template yang terlalu banyak variabel dibanding katanya.
+    assert.ok(!/\}\}\s*\{\{/.test(t.isi), k);
+    assert.ok(t.isi.replace(/\{\{var\d+\}\}/g, "").match(/[\p{L}\d-]+/gu).length >= n * 5, k);
+    assert.ok(D.contohTemplat(t).every((c) => c.length <= 120 && !c.includes("{{")), k);
+    assert.equal(D.potongTemplat(t).map((p) => p.teks).join(""), D.isiTemplat(t, D.contohTemplat(t)), k);
+    assert.equal(D.potongTemplat(t).filter((p) => p.label).length, n, k);
     assert.ok(t.isi.length <= 1024 && /^[a-z0-9_]+$/.test(t.metaNama), k);
     assert.ok(!D.isiTemplat(t, nilai).includes("{{"), k);
     assert.equal(D.keadaanDariMeta(t.metaNama), k);
   }
   assert.ok(D.FOOTER_TEMPLAT.length <= 60);
+});
+
+await cek("template dinamis: layanan, masalah & keadaan mengikuti data akun di database", async () => {
+  const HARI = 86400;
+  const [pk] = await sql`SELECT id FROM paket ORDER BY id LIMIT 1`;
+  const isi = async (u) => {
+    const b = await C.satuCrm(u.id);
+    const t = D.TEMPLAT_CRM[b.keadaan];
+    return D.isiTemplat(t, t.nilai(b, KINI));
+  };
+  const tagih = (u, nama, jumlah, status, kanal, gateway = "midtrans") =>
+    sql`INSERT INTO transaksi(order_id, user_id, paket_id, nama_paket, jumlah, status, kanal, gateway, dibuat) VALUES (${`WA-${u.id}-d${urut++}`}, ${u.id}, ${pk.id}, ${nama}, ${jumlah}, ${status}, ${kanal}, ${gateway}, ${KINI - 60 + urut})`;
+  const u = await calon("Dina", null);
+  assert.match(await isi(u), /^Halo Dina, .*nomor WhatsApp belum ditambahkan di dasbor, jadi AI/s);
+  await sql`INSERT INTO numbers(sesi, label, created_at, user_id) VALUES ('s-dina', 'Toko', ${KINI}, ${u.id})`;
+  assert.match(await isi(u), /Kami lihat QR WhatsApp di dasbor belum di-scan, jadi AI/);
+  await sql`UPDATE numbers SET wa_id = '6281200000099' WHERE sesi = 's-dina'`;
+  assert.match(await isi(u), /WhatsApp Anda sedang terputus sehingga AI belum bisa membalas/);
+  await sql`UPDATE users SET kuota_habis_diberitahu = ${KINI} WHERE id = ${u.id}`;
+  const habis = await isi(u);
+  if ((await C.satuCrm(u.id)).keadaan === "trial_habis") assert.match(habis, /karena kuota balasan AI gratisnya sudah terpakai semua, jadi AI di nomor \+6281200000099 berhenti/);
+  await tagih(u, "Starter", 99000, "kedaluwarsa", "qris");
+  assert.match(await isi(u), /Pembayaran paket Starter Rp99\.000 tanggal .* belum berhasil karena batas waktu bayar lewat QRIS sudah habis\./);
+  await tagih(u, "Bisnis", 249000, "gagal", "mandiri", "ipaymu");
+  assert.match(await isi(u), /Pembayaran paket Bisnis Rp249\.000 .* karena transaksi lewat Mandiri Virtual Account gagal diproses\./);
+  await tagih(u, "Bisnis", 249000, "gagal", null);
+  assert.match(await isi(u), /karena transaksi gagal diproses\./);
+  await tagih(u, "Bisnis", 249000, "lunas", "qris");
+  await sql`INSERT INTO langganan(user_id, nama_paket, mulai, sampai, kuota_nomor, kuota_balasan, sumber) VALUES (${u.id}, 'Bisnis', ${KINI - 27 * HARI}, ${KINI + 3 * HARI}, 1, 1000, 'midtrans')`;
+  assert.match(await isi(u), /Masa aktif paket Bisnis akan berakhir pada .* \(3 hari lagi\)\. Supaya AI di nomor \+6281200000099 tetap/);
+  await sql`UPDATE langganan SET sampai = ${KINI - HARI} WHERE user_id = ${u.id}`;
+  assert.match(await isi(u), /Masa aktif paket Bisnis sudah berakhir sejak /);
+  // Tidak ikut antrean uji-uji berikutnya.
+  await sql`UPDATE users SET status = 'diblokir' WHERE id = ${u.id}`;
 });
 
 await cek("sambungkan: key salah ditolak, Unofficial & Pembayaran Mandiri tidak dipakai, webhook terpasang, key terenkripsi", async () => {
@@ -116,15 +156,19 @@ await cek("sambungkan: key salah ditolak, Unofficial & Pembayaran Mandiri tidak 
   assert.deepEqual([s.terhubung, s.saldo, s.key], [true, 75000, "••••1234"]);
 });
 
-await cek("template: belum diajukan -> ajukan 7 -> menunggu -> disetujui; ajukan lagi tidak dobel; ditolak diajukan ulang", async () => {
+await cek("template: belum diajukan -> ajukan 8 -> menunggu -> disetujui; ajukan lagi tidak dobel; ditolak diajukan ulang", async () => {
   assert.match((await W.pratinjauTemplat(budi.id)).alasan, /belum diajukan/);
-  assert.deepEqual(await W.ajukanTemplat(), { diajukan: 7, gagal: [] });
+  // Sisa template versi lama di setelan tidak dipakai untuk mengirim isi versi baru.
+  const { setSetting } = await lib("src/lib/db.ts");
+  await setSetting("crm_wa_templat", JSON.stringify({ trial: { id: 9, status: "APPROVED", kategori: null, alasan: null } }));
+  assert.deepEqual(await W.petaTemplat(), {});
+  assert.deepEqual(await W.ajukanTemplat(), { diajukan: 8, gagal: [] });
   assert.deepEqual(await W.ajukanTemplat(), { diajukan: 0, gagal: [] });
   const p = await W.pratinjauTemplat(budi.id);
   assert.deepEqual([p.boleh, p.alasan], [false, "Template masih menunggu persetujuan Meta."]);
   st.templat[0].status = "REJECTED";
   assert.equal((await W.ajukanTemplat()).diajukan, 1);
-  assert.equal(st.templat.length, 7);
+  assert.equal(st.templat.length, 8);
   for (const t of st.templat) t.status = "APPROVED";
   assert.equal((await W.sinkronTemplat()).trial.status, "APPROVED");
 });
@@ -420,7 +464,7 @@ await cek("otomatis: balasan atas sapaan dijawab AI yang tahu isi sapaannya", as
   const n = st.kiriman.length;
   await masuk("oto1", "boleh, caranya gimana?", { from: "6281200000011" });
   await tunggu(() => st.kiriman.length > n, "jawaban atas sapaan");
-  assert.match(`${hermes.at(-1).sistem}${hermes.at(-1).pesan}`, /Gimana pengalaman pakai AI sejauh ini/);
+  assert.match(`${hermes.at(-1).sistem}${hermes.at(-1).pesan}`, /Free trial Anda masih berjalan/);
   assert.equal((await O.sapaanAkun([gita.id])).get(gita.id).dibalas, true);
 });
 

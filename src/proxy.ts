@@ -6,6 +6,7 @@ import { COOKIE_ASAL, UMUR_COOKIE_ASAL, asalDariUrl, asalHalaman, kodeAsal } fro
 import { type Bahasa, HEADER_BAHASA, bahasaSah, tautan, urai } from "@/lib/bahasa";
 import { jalurLanjut } from "@/lib/lanjut";
 import { modeMesin } from "@/lib/mode";
+import { KODE_TANPA_PAKET } from "@/lib/tautan-bayar-def";
 import { JALUR_LP_PUBLIK } from "@/lib/lp/def";
 import { COOKIE_VOUCHER, UMUR_COOKIE_VOUCHER, kodeVoucherSah, normalisasiKodeVoucher } from "@/lib/voucher-def";
 
@@ -31,7 +32,7 @@ const publikDeveloperApi = (p: string): boolean =>
   p === "/api/v1" || p.startsWith("/api/v1/") || p.startsWith("/api/lisensi/") || p === "/docs/api" || p.startsWith("/docs/api/") || p === "/developer-api";
 
 /** Mode mesin self-host: halaman khusus chatgercep.com (landing, langganan, afiliasi, portal developer) tidak ada. */
-const HALAMAN_PUSAT = ["/llms.txt", "/sitemap.xml", "/program-afiliasi", "/panduan", "/langganan", "/afiliasi", "/developer", "/developer-api", "/trial-habis"];
+const HALAMAN_PUSAT = ["/llms.txt", "/sitemap.xml", "/program-afiliasi", "/panduan", "/langganan", "/afiliasi", "/developer", "/developer-api", "/trial-habis", "/b"];
 const halamanPusat = (p: string): boolean => p === "/" || HALAMAN_PUSAT.some((h) => p === h || p.startsWith(`${h}/`));
 /** Menu panel khusus pusat (paket berbayar, transaksi, afiliasi, follow-up penjualan, pixel, Developer API, CRM) di mesin = ke Ringkasan. */
 const PANEL_PUSAT = ["/admin/paket", "/admin/transaksi", "/admin/afiliasi", "/admin/followup", "/admin/pixel", "/admin/developer-api", "/admin/crm"];
@@ -121,6 +122,10 @@ export async function proxy(request: NextRequest) {
   if (publikDeveloperApi(pathname)) return lanjut();
   // Webhook WhatsApp Cloud API (Meta) per nomor resmi: publik, keabsahan dari tanda tangan HMAC app secret (wa-resmi.ts).
   if (pathname.startsWith("/api/wa/meta/")) return lanjut();
+  // Tautan bayar dari follow-up (/b/{kode}) dan status/QR tagihannya (?k=kode): tanpa login, keabsahan dari HMAC (tautan-bayar.ts).
+  if (pathname === `/b/${KODE_TANPA_PAKET}`) return NextResponse.redirect(new URL(href("/langganan"), request.url));
+  if (pathname.startsWith("/b/") && !modeMesin()) return lanjut();
+  if ((pathname === "/api/langganan/tagihan" || pathname === "/api/langganan/qr") && searchParams.has("k")) return lanjut();
   // Webhook SendWia untuk WhatsApp resmi CRM: publik, keabsahan dari X-SendWia-Signature (crm-wa.ts).
   if (pathname.startsWith("/api/wa/sendwia/")) return lanjut();
   // Mesin self-host dengan DASHBOARD_MESIN=mati: murni API. Semua halaman ke /mode-api (status lisensi); route dashboard

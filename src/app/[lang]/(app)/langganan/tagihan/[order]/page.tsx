@@ -14,10 +14,10 @@ import { ORDER_TAMPIL, type Transaksi, langgananAktif, paketById, statusTagihan,
 import type { InstruksiBayar as DataMidtrans } from "@/lib/midtrans";
 import { labelGateway } from "@/lib/gateway-def";
 import { MEREK, PERUSAHAAN } from "@/lib/merek";
-import { type BitQr, kemasQr } from "@/lib/qr";
 import { requireUser } from "@/lib/session";
 import { aplikasiTransaksi } from "@/lib/developer-api";
-import { type DataBayar, InstruksiBayar, PantauStatus } from "./instruksi";
+import { dataBayar } from "./data-bayar";
+import { InstruksiBayar, PantauStatus } from "./instruksi";
 import { LangkahBayar } from "./langkah";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -91,21 +91,6 @@ async function Isi({ params }: { params: Promise<{ order: string }> }) {
   if (t.status === "lunas") return <Sukses t={t} userId={user.id} l={l} />;
   if (t.status === "menunggu") return t.kanal && t.bayar ? <Tagihan t={t} l={l} /> : <MenungguLama t={t} l={l} />;
   return <Gagal t={t} l={l} />;
-}
-
-async function dataBayar(b: DataMidtrans): Promise<DataBayar> {
-  let qr: BitQr | undefined;
-  let qrTautan: BitQr | undefined;
-  if (b.qr) {
-    const { encode } = await import("uqr");
-    qr = kemasQr(encode(b.qr, { ecc: "M", border: 3 }).data);
-  } else if (b.deeplink && !b.qrUrl) {
-    // E-wallet yang hanya memberi deeplink (DANA & ShopeePay lewat iPaymu): di komputer tombolnya tidak bisa dipakai
-    // membayar, jadi tautannya dijadikan QR untuk dipindai kamera HP (membuka aplikasi/kasir e-wallet di HP).
-    const { encode } = await import("uqr");
-    qrTautan = kemasQr(encode(b.deeplink, { ecc: "L", border: 3 }).data);
-  }
-  return { va: b.va, biller: b.biller, qrUrl: b.qrUrl, deeplink: b.deeplink, qr, qrTautan };
 }
 
 async function hrefBaru(t: Transaksi, api?: number | null): Promise<string | null> {

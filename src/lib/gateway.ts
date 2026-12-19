@@ -47,6 +47,8 @@ export interface DataCharge {
   pelanggan: { nama: string; email: string };
   /** Asal aplikasi (https://host), untuk alamat kembali & callback. */
   asalApp: string;
+  /** Halaman tujuan setelah membayar di aplikasi e-wallet; kosong = halaman tagihan (butuh login). */
+  kembaliUrl?: string;
 }
 
 /** Status satu transaksi menurut provider, sudah dipetakan ke status kita. */
@@ -363,7 +365,7 @@ async function adapterMidtrans(): Promise<AdapterGateway | null> {
     kanalTerpasang: kanalTerpasangMidtrans,
     async buatCharge(t) {
       try {
-        const c = await buatCharge(k, { ...t, kembaliUrl: `${t.asalApp}/langganan/tagihan/${encodeURIComponent(t.orderId)}` });
+        const c = await buatCharge(k, { ...t, kembaliUrl: t.kembaliUrl ?? `${t.asalApp}/langganan/tagihan/${encodeURIComponent(t.orderId)}` });
         return { ...c, ref: null };
       } catch (e) {
         if (e instanceof GatewayError && e.kanalMati) await sembunyikanOtomatis("midtrans", t.kanal, e.message.replace(/^Midtrans menolak tagihan \(kode (\w+)\)/, "kode $1"));
@@ -406,7 +408,7 @@ async function adapterIpaymu(): Promise<AdapterGateway | null> {
         return await buatChargeIpaymu(k, {
           ...t,
           notifyUrl: `${t.asalApp}/api/ipaymu/notifikasi`,
-          kembaliUrl: `${t.asalApp}/langganan/tagihan/${encodeURIComponent(t.orderId)}`,
+          kembaliUrl: t.kembaliUrl ?? `${t.asalApp}/langganan/tagihan/${encodeURIComponent(t.orderId)}`,
         });
       } catch (e) {
         if (e instanceof GatewayError && e.kanalMati) await sembunyikanOtomatis("ipaymu", t.kanal, e.message);

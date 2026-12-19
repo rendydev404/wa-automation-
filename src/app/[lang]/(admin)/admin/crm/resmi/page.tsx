@@ -1,10 +1,10 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { CircleAlert, CircleCheck } from "lucide-react";
+import { ChevronRight, CircleAlert, CircleCheck, ExternalLink } from "lucide-react";
 import { INFO_KEADAAN, KEADAAN_CRM } from "@/lib/crm-def";
 import { petaTemplat, statusAiCrm, statusCrmWa } from "@/lib/crm-wa";
 import { statusOtomatis } from "@/lib/crm-wa-otomatis";
-import { FOOTER_TEMPLAT, PERKIRAAN_TEMPLAT, TEMPLAT_CRM, isiTemplat } from "@/lib/crm-wa-def";
+import { FOOTER_TEMPLAT, PERKIRAAN_TEMPLAT, TEMPLAT_CRM, potongTemplat } from "@/lib/crm-wa-def";
 import { formatNomor, tanggal } from "@/lib/format";
 import { requireStaf } from "@/lib/session";
 import { KepalaCrm } from "../kepala-crm";
@@ -102,7 +102,9 @@ async function Isi() {
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line p-5 sm:px-6">
           <div className="max-w-xl min-w-0">
             <h2 className="text-[17px] font-semibold tracking-tight">Template pesan pertama</h2>
-            <p className="mt-0.5 text-[13px] text-muted">Satu template per keadaan akun. Meta harus menyetujuinya dulu sebelum bisa dikirim, dan Meta bisa mengubah kategorinya.</p>
+            <p className="mt-0.5 text-[13px] text-muted">Template dipilih dari keadaan akun. Bagian <span className="rounded bg-accent-soft px-1 font-medium text-accent">berwarna</span> diisi dari data tiap akun saat dikirim. Meta harus menyetujui
+              templatenya dulu, dan bisa mengubah kategorinya.
+            </p>
           </div>
           <TombolTemplat belum={belum} />
         </div>
@@ -121,8 +123,46 @@ async function Isi() {
                   </p>
                 </div>
                 <div className="min-w-0 text-[13px]">
-                  <p className="whitespace-pre-line text-fg">{isiTemplat(t, t.contoh)}</p>
+                  <p className="leading-relaxed whitespace-pre-line text-fg">
+                    {potongTemplat(t).map((p, i) =>
+                      p.label ? (
+                        <span key={i} title={p.label} className="rounded bg-accent-soft box-decoration-clone px-1 py-0.5 font-medium text-accent">
+                          {p.teks}
+                        </span>
+                      ) : (
+                        p.teks
+                      ),
+                    )}
+                  </p>
                   <p className="mt-1.5 text-[12px] text-muted">{FOOTER_TEMPLAT}</p>
+                  {t.tombol && (
+                    <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 font-semibold text-accent">
+                        <ExternalLink className="size-3.5" aria-hidden /> {t.tombol}
+                      </span>
+                      <span className="text-[12px] text-muted">Membuka halaman bayar akun itu, tanpa login.</span>
+                    </p>
+                  )}
+                  <details className="group mt-2.5 text-[12.5px]">
+                    <summary className="flex w-fit cursor-pointer list-none items-center gap-1 font-semibold text-muted hover:text-fg [&::-webkit-details-marker]:hidden">
+                      Contoh isi yang bisa muncul
+                      <ChevronRight className="size-3.5 transition-transform group-open:rotate-90" aria-hidden />
+                    </summary>
+                    <dl className="mt-2 grid gap-x-4 gap-y-1.5 sm:grid-cols-[150px_minmax(0,1fr)]">
+                      {t.variabel.map((v) => (
+                        <div key={v.label} className="contents">
+                          <dt className="text-muted">{v.label}</dt>
+                          <dd className="mb-1.5 text-fg sm:mb-0">
+                            {v.contoh.map((c) => (
+                              <span key={c} className="block">
+                                {c}
+                              </span>
+                            ))}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </details>
                   {ada?.alasan && <p className="mt-2 text-[12.5px] text-danger">Alasan Meta: {ada.alasan}</p>}
                 </div>
               </li>

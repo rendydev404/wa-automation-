@@ -30,6 +30,8 @@ import {
 import { adapter, penyediaKanal } from "@/lib/gateway";
 import { GatewayError } from "@/lib/gateway-def";
 import { type KanalBayar, kanalSah, labelKanal } from "@/lib/harga";
+import { rapikanTeleponPembeli } from "@/lib/format";
+import { simpanTeleponPembeli } from "@/lib/langganan";
 import { modeMesin } from "@/lib/mode";
 import { requireAksesApi, requireDeveloper } from "@/lib/session";
 
@@ -170,7 +172,7 @@ export async function mulaiNomorUjiAction(): Promise<Hasil & { kode?: string; sa
 }
 
 /** Tagihan 30 hari aplikasi berbayar; klien lalu dibawa ke /langganan/tagihan/{orderId}. Meniru bayarPaketAction. */
-export async function bayarApiAction(aplikasiId: number, kanal: string): Promise<Hasil & { orderId?: string; kanalMati?: KanalBayar }> {
+export async function bayarApiAction(aplikasiId: number, kanal: string, telepon: string): Promise<Hasil & { orderId?: string; kanalMati?: KanalBayar; teleponSalah?: boolean }> {
   const m = await tolakMesin();
   if (m) return m;
   const user = await requireAksesApi();
@@ -179,11 +181,14 @@ export async function bayarApiAction(aplikasiId: number, kanal: string): Promise
   const tidakTersedia = t("Metode pembayaran ini sedang tidak tersedia. Pilih metode lain.", "This payment method isn't available right now. Please choose another one.");
   const id = idSah(aplikasiId);
   if (!id) return { ok: false, pesan: t("Aplikasi tidak valid.", "Invalid application.") };
+  const tel = rapikanTeleponPembeli(telepon);
+  if (!tel) return { ok: false, teleponSalah: true, pesan: t("Isi nomor WhatsApp yang aktif, contoh 081234567890.", "Enter an active WhatsApp number, for example 081234567890.") };
   if (!kanalSah(kanal)) return { ok: false, pesan: tidakTersedia };
   const peta = await penyediaKanal();
   if (!Object.keys(peta).length) return { ok: false, pesan: t("Pembayaran belum diaktifkan admin.", "Payments haven't been enabled by the admin yet.") };
   const g = peta[kanal] ? await adapter(peta[kanal]) : null;
   if (!g) return { ok: false, pesan: tidakTersedia, kanalMati: kanal };
+  await simpanTeleponPembeli(user.id, tel);
   try {
     const h = await mulaiBayarApi(g, user, id, kanal, await asalAplikasi());
     revalidatePath(`/developer/${id}`);

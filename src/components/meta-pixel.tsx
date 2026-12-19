@@ -120,8 +120,13 @@ function pastikanCookieFbc() {
   document.cookie = `_fbc=fb.1.${Date.now()}.${fbclid}; Max-Age=7776000; path=/; SameSite=Lax`;
 }
 
+/** Alamat tautan bayar (/b/{kode}) berisi kode milik satu akun: pixel tidak dimuat di sana supaya kodenya tidak ikut ke Meta. */
 export function MetaPixelClient({ konfig }: { konfig: KonfigMetaPixelPublik }) {
   const jalur = usePathname();
+  return /^(\/eng)?\/b\//.test(jalur) ? null : <PixelAktif konfig={konfig} jalur={jalur} />;
+}
+
+function PixelAktif({ konfig, jalur }: { konfig: KonfigMetaPixelPublik; jalur: string }) {
   const inisialisasiId = useRef<string>("");
   const jalurTerakhir = useRef<string>("");
 

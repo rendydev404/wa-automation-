@@ -37,6 +37,9 @@ const { db, sekarang } = await lib("src/lib/db.ts");
 const S = await lib("src/lib/sapa-bayar.ts");
 const L = await lib("src/lib/langganan.ts");
 const P = await lib("src/lib/pengguna.ts");
+const TB = await lib("src/lib/tautan-bayar.ts");
+/** Tautan bayar langsung di email -> isi kodenya (tanda tangan diperiksa). */
+const tautan = (h) => TB.uraiKodeBayar(/href="https:\/\/app\.uji\/b\/([\w-]+)"/.exec(h)?.[1]);
 const sql = await db();
 
 let lolos = 0;
@@ -100,7 +103,7 @@ await cek("tahap 1: 3 percobaan e-wallet berdekatan = SATU email (menyebut semua
   assert.ok(kepala.includes(`List-Unsubscribe: <https://app.uji/api/sapa-bayar/berhenti?u=${ani.id}&t=${S.tokenBerhenti(ani.id)}>`), "header berhenti satu klik");
   assert.match(kepala, /List-Unsubscribe-Post: List-Unsubscribe=One-Click/);
   assert.match(h, /DANA, ShopeePay, GoPay/, "metode yang dicoba urut waktu");
-  assert.ok(h.includes(`href="https://app.uji/langganan/bayar/${starter.id}"`), "tombol bayar ulang ke paket yang sama");
+  assert.equal(tautan(h)?.paketId, starter.id, "tombol bayar langsung ke paket yang sama, tanpa login");
   assert.ok(h.includes(`https://app.uji/api/sapa-bayar/berhenti?u=${ani.id}&amp;t=${S.tokenBerhenti(ani.id)}`), "tautan berhenti bertanda tangan");
   assert.match(h, /jaminan uang kembali/, "belum pernah bayar -> jaminan disebut");
   const [s] = await sql`SELECT order_id, tahap FROM sapa_bayar WHERE user_id = ${ani.id}`;
@@ -124,7 +127,7 @@ await cek("tahap 2: 24 jam setelah tahap 1, sekali saja; lalu rangkaian selesai 
   assert.equal(await S.putaranSapaBayar(KINI + 86400 + 60), 1);
   await tungguEmail(2);
   assert.match(smtp.masuk[1].judul, /tinggal satu langkah lagi/);
-  assert.ok(html(smtp.masuk[1]).includes(`href="https://app.uji/langganan/bayar/${starter.id}"`));
+  assert.equal(tautan(html(smtp.masuk[1]))?.paketId, starter.id);
   assert.equal(await S.putaranSapaBayar(KINI + 2 * 86400), 0, "tahap 2 tidak diulang");
   // Gagal bayar lagi 3 hari kemudian: masih dalam 7 hari sejak tahap 1 -> tidak ada rangkaian baru.
   await sql`INSERT INTO transaksi(order_id, user_id, paket_id, nama_paket, jumlah, status, kanal, kedaluwarsa, dibuat)

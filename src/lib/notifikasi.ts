@@ -1,5 +1,6 @@
 import "server-only";
 import { db, sekarang } from "./db";
+import { catatJejak, hapusJejakLama } from "./jejak-akun";
 import { kirimPush } from "./push";
 
 /**
@@ -172,6 +173,7 @@ export async function notifNomorTerputus(sesi: string): Promise<void> {
     const { nomorBySesi } = await import("./numbers");
     const n = await nomorBySesi(sesi);
     if (!n?.user_id) return;
+    void catatJejak(n.user_id, "wa_terputus", n.label, 3600);
     await kirimNotif(n.user_id, {
       jenis: "nomor",
       judul: { id: `Nomor ${n.label} terputus dari WhatsApp`, en: `Number ${n.label} was disconnected from WhatsApp` },
@@ -273,6 +275,7 @@ export async function jalankanPengingat(): Promise<void> {
     });
   }
   await sql`DELETE FROM notifikasi WHERE dibuat < ${kini - UMUR_DTK}`;
+  await hapusJejakLama(kini);
   // Draf bot instan landing (demo-bot.ts) yang tidak pernah diklaim: dibuang setelah 30 hari.
   await sql`DELETE FROM draf_bot WHERE diklaim IS NULL AND diubah < ${kini - 30 * 86400}`;
 }

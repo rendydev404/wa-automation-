@@ -1,6 +1,7 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { catatAktivitas } from "./aktivitas";
+import { catatJejak } from "./jejak-akun";
 import { type Tx, db, getSetting, sekarang, transaksi } from "./db";
 
 export interface Nomor {
@@ -165,6 +166,9 @@ export async function tambahNomor(label: string, userId: number | null = null): 
 
 /** Dipanggil saat sesi WhatsApp sebuah jalur terhubung: catat nomor yang dipasangkan. */
 export async function catatTerhubung(id: number, waId: string, namaWa: string | null): Promise<void> {
+  // `id` tersambung ulang (restart, jaringan) tidak dicatat: hanya nomor WhatsApp yang baru ditautkan.
+  const lama = await nomorById(id);
+  if (lama?.user_id && lama.wa_id !== waId) void catatJejak(lama.user_id, "wa_tersambung", `+${waId}`);
   await transaksi(async (tx) => {
     // Nomor yang sama pindah jalur: lepaskan dari jalur lama (wa_id unik).
     await tx`UPDATE numbers SET wa_id = NULL WHERE wa_id = ${waId} AND id <> ${id}`;

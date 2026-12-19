@@ -7,6 +7,7 @@ import { KANAL_BAYAR, type KanalBayar, kanalSah, labelKanal, ringkasKanal } from
 import { MASA_ID } from "./jaminan-def";
 import { MEREK } from "./merek";
 import { kirimNotif, kirimNotifAdmin } from "./notifikasi";
+import { urlBayar as tautanBayar } from "./tautan-bayar";
 
 /**
  * Sapaan otomatis untuk pembayaran paket yang tidak selesai (tagihan kedaluwarsa, gagal, atau dibatalkan dan tidak
@@ -149,7 +150,8 @@ export function isiEmailSapa(
   o: { saran: readonly KanalBayar[]; chatCs: string | null },
 ): IsiSapa {
   const asal = asalApp();
-  const urlBayar = `${asal}${c.paket_aktif ? `/langganan/bayar/${c.paket_id}` : "/langganan"}`;
+  // Langsung ke halaman bayar akun ini tanpa login (tautan-bayar.ts).
+  const urlBayar = c.paket_aktif ? tautanBayar(c.user_id, c.paket_id) : `${asal}/langganan`;
   const nama = c.nama.trim() || "Kak";
   const paket = `paket ${c.nama_paket}`;
   const dicoba = labelDicoba(c.kanal_dicoba);

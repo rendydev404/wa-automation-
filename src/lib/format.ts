@@ -52,6 +52,12 @@ export function rapikanNomorWa(masukan: string): string | null {
   return /^[1-9][0-9]{7,14}$/.test(d) ? d : null;
 }
 
+/** Nomor WhatsApp pembeli di halaman bayar: seperti rapikanNomorWa, tetapi nomor Indonesia harus nomor HP (08…). */
+export function rapikanTeleponPembeli(masukan: unknown): string | null {
+  const d = typeof masukan === "string" ? rapikanNomorWa(masukan.slice(0, 40)) : null;
+  return d && d.startsWith("62") && !/^628\d{7,11}$/.test(d) ? null : d;
+}
+
 /**
  * ID grup WhatsApp (`120363041234567890@g.us` atau format lama `6281234567890-1589123456@g.us`);
  * null = bukan JID grup yang sah.

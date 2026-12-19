@@ -1,7 +1,9 @@
 import "server-only";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { batasPertama, satuCrm } from "./crm";
-import { type DataPesanCrm, type KeadaanCrm, JEDA_HUBUNGI_HARI, KEADAAN_CRM, awalHariWib, chatPertama, statusTombol, teleponSah } from "./crm-def";
+import { kodeBayar } from "./tautan-bayar";
+import { ALAMAT_BAYAR, KODE_TANPA_PAKET } from "./tautan-bayar-def";
+import { type KeadaanCrm, JEDA_HUBUNGI_HARI, KEADAAN_CRM, awalHariWib, chatPertama, statusTombol, teleponSah } from "./crm-def";
 import {
   type ChatCrm,
   type DataInbox,
@@ -13,6 +15,7 @@ import {
   MAKS_BIAYA_BALASAN,
   MAKS_BIAYA_TEMPLAT,
   TEMPLAT_CRM,
+  contohTemplat,
   isiTemplat,
   jendelaBuka,
   keadaanDariMeta,
@@ -73,6 +76,8 @@ export interface TemplatTersimpan {
   status: string;
   kategori: string | null;
   alasan: string | null;
+  /** Nama di Meta: template versi lama tidak dipakai mengirim isi versi baru. */
+  meta?: string | null;
 }
 type PetaTemplat = Partial<Record<KeadaanCrm, TemplatTersimpan>>;
 
@@ -259,7 +264,9 @@ export async function statusCrmWa(): Promise<StatusCrmWa | null> {
 
 export async function petaTemplat(): Promise<PetaTemplat> {
   try {
-    return JSON.parse((await getSetting(KUNCI_TEMPLAT)) || "{}") as PetaTemplat;
+    const peta = JSON.parse((await getSetting(KUNCI_TEMPLAT)) || "{}") as PetaTemplat;
+    for (const k of KEADAAN_CRM) if (peta[k] && peta[k].meta !== TEMPLAT_CRM[k].metaNama) delete peta[k];
+    return peta;
   } catch {
     return {};
   }
@@ -272,7 +279,7 @@ interface TemplatSendwia {
   category?: string | null;
   rejection_reason?: string | null;
 }
-const simpanBentuk = (t: TemplatSendwia): TemplatTersimpan => ({ id: t.id, status: t.status ?? "PENDING", kategori: t.category ?? null, alasan: t.rejection_reason ?? null });
+const simpanBentuk = (t: TemplatSendwia, meta: string): TemplatTersimpan => ({ meta, id: t.id, status: t.status ?? "PENDING", kategori: t.category ?? null, alasan: t.rejection_reason ?? null });
 
 export async function sinkronTemplat(): Promise<PetaTemplat> {
   const k = await wajibKred();
@@ -280,7 +287,7 @@ export async function sinkronTemplat(): Promise<PetaTemplat> {
   const peta: PetaTemplat = {};
   for (const t of r.data?.data ?? []) {
     const kd = keadaanDariMeta(t.meta_name);
-    if (kd && Number.isInteger(t.id)) peta[kd] = simpanBentuk(t);
+    if (kd && Number.isInteger(t.id)) peta[kd] = simpanBentuk(t, TEMPLAT_CRM[kd].metaNama);
   }
   await setSetting(KUNCI_TEMPLAT, JSON.stringify(peta));
   return peta;
@@ -311,11 +318,12 @@ export async function ajukanTemplat(): Promise<{ diajukan: number; gagal: string
               category: t.kategori,
               language: "id",
               body: t.isi,
-              examples: t.contoh,
+              examples: contohTemplat(t),
               footer: FOOTER_TEMPLAT,
+              ...(t.tombol ? { buttons: [{ type: "URL", text: t.tombol, url: `${ALAMAT_BAYAR}{{1}}`, example: "a1-3-fq9-contohkodebayar1" }] } : {}),
             },
           );
-      if (r.data && Number.isInteger(r.data.id)) peta[kd] = simpanBentuk(r.data);
+      if (r.data && Number.isInteger(r.data.id)) peta[kd] = simpanBentuk(r.data, t.metaNama);
       diajukan++;
     } catch (e) {
       gagal.push(`${t.nama}: ${e instanceof PenggunaError ? e.message : "gagal diajukan"}`);
@@ -339,20 +347,20 @@ async function siapkanTemplat(userId: number) {
   if (!b) throw new PenggunaError("Akun tidak ditemukan.");
   if (!b.telepon) throw new PenggunaError("Akun ini belum punya nomor WhatsApp.");
   if (b.telepon === m.nomor?.wa) throw new PenggunaError("Nomor akun ini sama dengan nomor WhatsApp resmi CRM.");
-  const d: DataPesanCrm = { keadaan: b.keadaan, nama: b.nama, paket: b.paket, sampai: b.sampai, tagihanPada: b.tagihanPada, daftarPada: b.daftarPada, nomorBot: b.nomorBot };
   const t = TEMPLAT_CRM[b.keadaan];
-  const nilai = t.nilai(d);
-  return { b, telepon: b.telepon, nilai, isi: isiTemplat(t, nilai), templat: (await petaTemplat())[b.keadaan] };
+  const nilai = t.nilai(b, sekarang());
+  const komponen = komponenTemplat(nilai, t.tombol && (b.paketId ? kodeBayar(b.id, b.paketId) : KODE_TANPA_PAKET));
+  return { b, telepon: b.telepon, komponen, tombol: t.tombol, isi: isiTemplat(t, nilai), templat: (await petaTemplat())[b.keadaan] };
 }
 
 /** Isi, harga, dan boleh-tidaknya sebelum staf menekan kirim (preflight SendWia: gratis, tidak mengirim apa pun). */
 export async function pratinjauTemplat(userId: number): Promise<PratinjauTemplat> {
   const k = await wajibKred();
-  const { b, telepon, nilai, isi, templat } = await siapkanTemplat(userId);
-  const dasar = { keadaan: b.keadaan, nama: b.nama || b.email, telepon, isi, footer: FOOTER_TEMPLAT, uji: k.uji };
+  const { b, telepon, komponen, tombol, isi, templat } = await siapkanTemplat(userId);
+  const dasar = { keadaan: b.keadaan, nama: b.nama || b.email, telepon, isi, footer: FOOTER_TEMPLAT, tombol, uji: k.uji };
   const kosong = { harga: null, gratis: false, saldo: null };
   if (!templat) return { ...dasar, ...kosong, boleh: false, kode: "template_missing", alasan: "Template untuk keadaan ini belum diajukan. Ajukan dulu di tab WhatsApp resmi." };
-  const r = await sendwia<{ data?: Preflight }>(k.apiKey, "POST", "/messages/preflight", { from: k.akun, to: telepon, type: "template", template_id: templat.id, components: komponenTemplat(nilai) });
+  const r = await sendwia<{ data?: Preflight }>(k.apiKey, "POST", "/messages/preflight", { from: k.akun, to: telepon, type: "template", template_id: templat.id, components: komponen });
   const p = r.data ?? {};
   const harga = Number.isFinite(Number(p.price?.total)) && p.price?.total != null ? Math.ceil(Number(p.price.total)) : null;
   const alasan = p.reasons?.[0];
@@ -378,7 +386,7 @@ const kunciSah = (v: string): boolean => /^[A-Za-z0-9-]{16,64}$/.test(v);
 export async function kirimTemplat(admin: { id: number } | null, userId: number, harga: number, kunci: string, isiDilihat: string): Promise<{ chatId: number }> {
   if (!kunciSah(kunci) || !Number.isInteger(harga) || harga < 0 || harga > MAKS_BIAYA_TEMPLAT) throw new PenggunaError("Data tidak valid.");
   const k = await wajibKred();
-  const { b, telepon, nilai, isi, templat } = await siapkanTemplat(userId);
+  const { b, telepon, komponen, tombol, isi, templat } = await siapkanTemplat(userId);
   if (!templat) throw new PenggunaError("Template untuk keadaan ini belum diajukan.");
   // Keadaan akun bisa berubah sejak dialog dibuka (mis. baru saja bayar): yang dikirim harus persis yang dilihat staf.
   if (isi !== isiDilihat) throw new PenggunaError("Keadaan akun ini baru berubah. Tutup lalu buka lagi untuk melihat pesan terbarunya.");
@@ -410,11 +418,11 @@ export async function kirimTemplat(admin: { id: number } | null, userId: number,
     const [hb] = await tx<{ id: number }[]>`INSERT INTO crm_hubungi(user_id, admin_id, keadaan, pertama, pada) VALUES (${userId}, ${admin?.id ?? null}, ${b.keadaan}, ${pertama}, ${kini}) RETURNING id`;
     const [p] = await tx<{ id: number }[]>`
       INSERT INTO crm_wa_pesan(chat_id, masuk, kunci, jenis, teks, status, otomatis, admin_id, hubungi_id, pada)
-      VALUES (${c.id}, false, ${kunci}, 'template', ${`${isi}\n\n${FOOTER_TEMPLAT}`}, 'mengirim', ${!admin}, ${admin?.id ?? null}, ${hb.id}, ${kini}) RETURNING id`;
+      VALUES (${c.id}, false, ${kunci}, 'template', ${`${isi}${tombol ? `\n\n[${tombol}]` : ""}\n\n${FOOTER_TEMPLAT}`}, 'mengirim', ${!admin}, ${admin?.id ?? null}, ${hb.id}, ${kini}) RETURNING id`;
     return { ulang: false as const, chatId: c.id, pesanId: p.id };
   });
   if (catat.ulang) return { chatId: catat.chatId };
-  const waId = await kirimDanCatat(k, catat.pesanId, kunci, { from: k.akun, to: telepon, type: "template", template_id: templat.id, components: komponenTemplat(nilai), max_charge_idr: harga });
+  const waId = await kirimDanCatat(k, catat.pesanId, kunci, { from: k.akun, to: telepon, type: "template", template_id: templat.id, components: komponen, max_charge_idr: harga });
   if (m.nomor && waId) {
     const { catatKirimanAwal } = await import("./bridge");
     catatKirimanAwal({ numberId: m.nomor.id, sesi: m.nomor.sesi, telepon, nama: b.nama || null, teks: isi, waId });
@@ -681,8 +689,11 @@ async function pesanMasuk(d: Record<string, unknown>): Promise<void> {
       SELECT ${tel}::text, COALESCE(NULLIF(a.nama, ''), ${nama}::text), a.id, 0
         FROM (SELECT 1) satu
         LEFT JOIN LATERAL (
-          SELECT u.id, u.nama FROM numbers n JOIN users u ON u.id = n.user_id
-           WHERE n.wa_id = ${tel} OR n.teruskan_ke = ${tel} ORDER BY n.id LIMIT 1
+          (SELECT u.id, u.nama, 0 AS urut FROM users u WHERE u.telepon = ${tel} ORDER BY u.telepon_pada DESC LIMIT 1)
+          UNION ALL
+          (SELECT u.id, u.nama, 1 FROM numbers n JOIN users u ON u.id = n.user_id
+            WHERE n.wa_id = ${tel} OR n.teruskan_ke = ${tel} ORDER BY n.id LIMIT 1)
+          ORDER BY urut LIMIT 1
         ) a ON true
       ON CONFLICT (telepon) DO UPDATE SET nama = COALESCE(crm_wa_chat.nama, EXCLUDED.nama)
       RETURNING id, nama`;

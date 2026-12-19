@@ -64,6 +64,7 @@ export const POLA_HALAMAN = [
   "/trial-habis",
   "/langganan",
   "/langganan/bayar/[paket]",
+  "/b/[kode]",
   "/langganan/tagihan/[order]",
   "/nomor/[id]",
   "/developer",
@@ -93,7 +94,7 @@ export const POLA_HALAMAN = [
 export type PolaHalaman = (typeof POLA_HALAMAN)[number];
 
 /** Halaman yang boleh dicatat untuk pengunjung yang belum login (selain ini diabaikan untuk anonim). */
-export const HALAMAN_PUBLIK: readonly PolaHalaman[] = ["/", "/login", "/daftar", "/lupa-password", "/program-afiliasi", "/panduan", "/docs/api", "/docs/api/mulai-cepat", "/docs/api/pasang-mesin", "/docs/api/autentikasi", "/docs/api/referensi", "/docs/api/webhook", "/docs/api/galat", "/docs/api/sandbox", "/docs/api/ui-sendiri", "/docs/api/lisensi"];
+export const HALAMAN_PUBLIK: readonly PolaHalaman[] = ["/", "/b/[kode]", "/login", "/daftar", "/lupa-password", "/program-afiliasi", "/panduan", "/docs/api", "/docs/api/mulai-cepat", "/docs/api/pasang-mesin", "/docs/api/autentikasi", "/docs/api/referensi", "/docs/api/webhook", "/docs/api/galat", "/docs/api/sandbox", "/docs/api/ui-sendiri", "/docs/api/lisensi"];
 
 const SEGMEN_POLA = POLA_HALAMAN.map((p) => (p === "/" ? [] : p.slice(1).split("/")));
 

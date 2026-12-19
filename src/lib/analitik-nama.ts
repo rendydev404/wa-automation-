@@ -29,6 +29,7 @@ export const NAMA_HALAMAN: Record<PolaHalaman, string> = {
   "/trial-habis": "Nyalakan AI lagi (kuota gratis habis)",
   "/langganan": "Langganan & paket",
   "/langganan/bayar/[paket]": "Pembayaran paket",
+  "/b/[kode]": "Tautan bayar follow-up",
   "/langganan/tagihan/[order]": "Tagihan pembayaran",
   "/nomor/[id]": "Kelola nomor WhatsApp",
   "/developer": "Developer API (portal)",

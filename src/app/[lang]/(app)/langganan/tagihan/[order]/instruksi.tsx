@@ -20,7 +20,7 @@ const jedaPoll = (dtk: number) => (dtk < 60 ? 3_000 : dtk < 300 ? 5_000 : dtk < 
  * dimuat ulang dari server), saat tab disembunyikan (lanjut begitu tab terlihat lagi), dan semenit setelah batas
  * waktu lewat. Satu permintaan ±20 bita.
  */
-function usePantau(orderId: string, sisaAwal: number | null) {
+function usePantau(orderId: string, sisaAwal: number | null, kode?: string) {
   const router = useRouter();
   const [aktif, setAktif] = useState(true);
   useEffect(() => {
@@ -33,7 +33,7 @@ function usePantau(orderId: string, sisaAwal: number | null) {
       jalan = true;
       clearTimeout(t);
       try {
-        const res = await fetch(`/api/langganan/tagihan?order=${encodeURIComponent(orderId)}`, { cache: "no-store" });
+        const res = await fetch(`/api/langganan/tagihan?order=${encodeURIComponent(orderId)}${kode ? `&k=${kode}` : ""}`, { cache: "no-store" });
         const d = res.ok ? ((await res.json()) as { s?: string }) : null;
         if (d?.s && d.s !== "menunggu") {
           berhenti = true;
@@ -63,7 +63,7 @@ function usePantau(orderId: string, sisaAwal: number | null) {
       clearTimeout(t);
       document.removeEventListener("visibilitychange", terlihat);
     };
-  }, [orderId, sisaAwal, router]);
+  }, [orderId, sisaAwal, kode, router]);
   return aktif;
 }
 
@@ -150,7 +150,7 @@ function GambarQr({ qr, nama }: { qr: BitQr; nama: string }) {
  * QR GoPay berupa gambar dari Midtrans, lewat server kita (/api/langganan/qr). Bila Midtrans tidak memberi gambar
  * (mis. QRIS dinamis GoPay belum aktif di akun), tampilkan cara lain alih-alih gambar rusak.
  */
-function QrGambar({ orderId, gantiHref }: { orderId: string; gantiHref: string | null }) {
+function QrGambar({ orderId, gantiHref, kode }: { orderId: string; gantiHref: string | null; kode?: string }) {
   const { b, t } = useBahasa();
   const [status, setStatus] = useState<"muat" | "ok" | "gagal">("muat");
   const img = useRef<HTMLImageElement>(null);
@@ -193,7 +193,7 @@ function QrGambar({ orderId, gantiHref }: { orderId: string; gantiHref: string |
         {/* eslint-disable-next-line @next/next/no-img-element -- gambar dinamis per tagihan dari route kita sendiri */}
         <img
           ref={img}
-          src={`/api/langganan/qr?order=${encodeURIComponent(orderId)}`}
+          src={`/api/langganan/qr?order=${encodeURIComponent(orderId)}${kode ? `&k=${kode}` : ""}`}
           alt={t("Kode QR GoPay", "GoPay QR code")}
           width={256}
           height={256}
@@ -265,6 +265,7 @@ export function InstruksiBayar({
   bayar,
   gantiHref,
   langkah,
+  kode,
 }: {
   orderId: string;
   kanal: KanalBayar;
@@ -280,10 +281,12 @@ export function InstruksiBayar({
   bayar: DataBayar;
   gantiHref: string | null;
   langkah: ReactNode;
+  /** Dibuka lewat tautan bayar (/b/{kode}) tanpa login. */
+  kode?: string;
 }) {
   const router = useRouter();
   const sisa = useSisa(sisaAwal);
-  const pantau = usePantau(orderId, sisaAwal);
+  const pantau = usePantau(orderId, sisaAwal, kode);
   const habis = sisa === 0;
   const { b, t } = useBahasa();
   const rupiah = b === "en" ? `Rp${angka(jumlah, b)}` : `Rp${jumlah.toLocaleString("id-ID")}`;
@@ -339,7 +342,7 @@ export function InstruksiBayar({
         ) : (
           <div className="space-y-3">
             {bayar.qr && <GambarQr qr={bayar.qr} nama={orderId} />}
-            {!bayar.qr && bayar.qrUrl && <QrGambar orderId={orderId} gantiHref={gantiHref} />}
+            {!bayar.qr && bayar.qrUrl && <QrGambar orderId={orderId} gantiHref={gantiHref} kode={kode} />}
             {bayar.biller && <Baris label={t("Kode perusahaan", "Company code")} nilai={bayar.biller} />}
             {bayar.va && (
               <Baris label={bayar.biller ? t("Kode bayar", "Payment code") : t("Nomor virtual account", "Virtual account number")} nilai={kelompok(bayar.va)} salin={bayar.va} />
@@ -379,7 +382,7 @@ export function InstruksiBayar({
                 {t("Ganti metode", "Change method")}
               </Link>
             )}
-            {!habis && (
+            {!habis && !kode && (
               <TombolKonfirmasi
                 label={t("Batalkan", "Cancel")}
                 tanya={t("Batalkan tagihan ini?", "Cancel this invoice?")}

@@ -1,9 +1,10 @@
 import "server-only";
-import { type KeadaanCrm, type SumberTelepon, BATAS_PERTAMA_AWAL, BATAS_PERTAMA_MAKS, JEDA_HUBUNGI_HARI, KEADAAN_CRM, awalHariWib, pesanCrm, teleponSah, urlChatWa } from "./crm-def";
+import { type DataPesanCrm, type KeadaanCrm, type SumberTelepon, BATAS_PERTAMA_AWAL, BATAS_PERTAMA_MAKS, JEDA_HUBUNGI_HARI, KEADAAN_CRM, awalHariWib, pesanCrm, teleponSah, urlChatWa } from "./crm-def";
 import { ULANG_KEADAAN_HARI } from "./crm-wa-def";
 import { db, getSetting, sekarang, setSetting } from "./db";
 import { type AturanPercobaan, aturanPercobaan, awalBulanWib } from "./langganan";
 import { PenggunaError } from "./pengguna";
+import { urlBayar } from "./tautan-bayar";
 import { infoSesi } from "./wa";
 
 /**
@@ -14,6 +15,7 @@ import { infoSesi } from "./wa";
  * Halaman memakai kursor id (tanpa OFFSET); hitungan per tab dikelompokkan di database.
  *
  * Nomor yang dihubungi, urutan prioritas:
+ *   0. nomor yang diisi pemiliknya di halaman bayar (users.telepon);
  *   1. chat CS yang ditautkan ke akun (users.cs_kunci -> percakapan.telepon): nomor pribadi yang pernah chat kita;
  *   2. nomor "teruskan ke" milik akun (nomor pribadi pemilik);
  *   3. nomor yang di-scan (nomor bisnis yang dipakai bot; AI di nomor itu bisa ikut membalas pesan staf).
@@ -22,6 +24,8 @@ import { infoSesi } from "./wa";
 const HARI = 86400;
 const TAGIHAN_HARI = 14;
 const MAU_HABIS_HARI = 7;
+/** Tagihan yang belum dibayar selama ini dianggap ditinggalkan; sebelum itu orangnya mungkin masih membayar. */
+const BELUM_BAYAR_DTK = 3600;
 
 type Sql = Awaited<ReturnType<typeof db>>;
 
@@ -38,6 +42,17 @@ interface BarisMentah {
   lalu_sampai: number | null;
   tagihan_paket: string | null;
   tagihan_pada: number | null;
+  tagihan_jumlah: number | null;
+  tagihan_kanal: string | null;
+  tagihan_gateway: string | null;
+  tagihan_status: string | null;
+  tagihan_order: string | null;
+  tagihan_kedaluwarsa: number | null;
+  tagihan_paket_id: number | null;
+  paket_id: number | null;
+  lalu_paket_id: number | null;
+  telepon_bayar: string | null;
+  kuota_habis: boolean;
   trial_sampai: number | null;
   sesi: string[] | null;
   wa_bot: string | null;
@@ -67,6 +82,13 @@ export interface BarisCrm {
   terhubung: boolean | null;
   /** Tagihan yang gagal (detik epoch), hanya relevan untuk gagal_bayar. */
   tagihanPada: number | null;
+  tagihan: DataPesanCrm["tagihan"];
+  kuotaHabis: boolean;
+  trialSampai: number | null;
+  punyaNomor: boolean;
+  terputus: boolean;
+  /** Paket untuk tautan bayar langsung (tagihan gagal / paket yang perlu diperpanjang); null = tidak ada. */
+  paketId: number | null;
   pesan: string;
   urlWa: string | null;
   hubungiPada: number | null;
@@ -81,11 +103,15 @@ function dasar(sql: Sql, kini: number, a: AturanPercobaan) {
     SELECT u.id, u.nama, u.email, u.created_at, u.login_terakhir,
            pk.nama_paket AS paket_nama, pk.sampai AS paket_sampai, lk.nama_paket AS lalu_paket, lk.sampai AS lalu_sampai,
            tg.nama_paket AS tagihan_paket, tg.dibuat AS tagihan_pada,
+           tg.jumlah AS tagihan_jumlah, tg.kanal AS tagihan_kanal, tg.gateway AS tagihan_gateway, tg.status AS tagihan_status,
+           tg.order_id AS tagihan_order, tg.kedaluwarsa AS tagihan_kedaluwarsa, tg.paket_id AS tagihan_paket_id, pk.paket_id, lk.paket_id AS lalu_paket_id,
+           COALESCE(${kuotaHabis}, false) AS kuota_habis,
            CASE WHEN ${trialDtk}::bigint > 0 AND u.percobaan_mulai IS NOT NULL THEN u.percobaan_mulai + ${trialDtk}::bigint END AS trial_sampai,
-           nm.sesi, nm.wa_bot, nm.pribadi, cs.telepon AS telepon_cs,
-           COALESCE(cs.telepon, nm.pribadi, nm.wa_bot) AS telepon,
+           nm.sesi, nm.wa_bot, nm.pribadi, cs.telepon AS telepon_cs, u.telepon AS telepon_bayar,
+           COALESCE(u.telepon, cs.telepon, nm.pribadi, nm.wa_bot) AS telepon,
            CASE
-             WHEN tg.status IN ('gagal', 'kedaluwarsa') THEN 'gagal_bayar'
+             WHEN tg.status IN ('gagal', 'kedaluwarsa') OR (tg.status = 'menunggu' AND tg.kedaluwarsa <= ${kini}) THEN 'gagal_bayar'
+             WHEN tg.status = 'menunggu' AND tg.dibuat <= ${kini - BELUM_BAYAR_DTK} THEN 'belum_bayar'
              WHEN pk.sampai IS NOT NULL AND pk.sampai <= ${kini + MAU_HABIS_HARI * HARI} THEN 'mau_habis'
              WHEN pk.sampai IS NOT NULL THEN 'berlangganan'
              WHEN lk.sampai IS NOT NULL THEN 'paket_habis'
@@ -95,18 +121,18 @@ function dasar(sql: Sql, kini: number, a: AturanPercobaan) {
            END AS keadaan
       FROM users u
       LEFT JOIN LATERAL (
-        SELECT l.nama_paket, l.sampai FROM langganan l
+        SELECT l.nama_paket, l.sampai, l.paket_id FROM langganan l
          WHERE l.user_id = u.id AND l.sampai > ${kini}
          ORDER BY l.sampai DESC, l.id DESC LIMIT 1
       ) pk ON true
       LEFT JOIN LATERAL (
-        SELECT l.nama_paket, l.sampai FROM langganan l
+        SELECT l.nama_paket, l.sampai, l.paket_id FROM langganan l
          WHERE l.user_id = u.id AND l.sampai <= ${kini}
          ORDER BY l.sampai DESC, l.id DESC LIMIT 1
       ) lk ON true
       LEFT JOIN LATERAL (
-        SELECT t.nama_paket, t.dibuat, t.status FROM transaksi t
-         WHERE t.user_id = u.id AND t.dibuat >= ${kini - TAGIHAN_HARI * HARI} AND t.status <> 'menunggu'
+        SELECT t.nama_paket, t.dibuat, t.status, t.jumlah, t.kanal, t.gateway, t.order_id, t.kedaluwarsa, t.paket_id FROM transaksi t
+         WHERE t.user_id = u.id AND t.dibuat >= ${kini - TAGIHAN_HARI * HARI} AND (t.status <> 'menunggu' OR t.kanal IS NOT NULL)
            AND t.order_id LIKE 'WA-%' AND t.paket_id IS NOT NULL AND t.api_aplikasi_id IS NULL
          ORDER BY t.dibuat DESC, t.id DESC LIMIT 1
       ) tg ON true
@@ -237,27 +263,51 @@ function olah(b: BarisMentah, kini: number): BarisCrm {
   const cs = teleponSah(b.telepon_cs);
   const pribadi = teleponSah(b.pribadi);
   const bot = teleponSah(b.wa_bot);
-  const telepon = cs ?? pribadi ?? bot;
-  const sumber: SumberTelepon | null = cs ? "chat_cs" : pribadi ? "pribadi" : bot ? "bot" : null;
+  const bayar = teleponSah(b.telepon_bayar);
+  const telepon = bayar ?? cs ?? pribadi ?? bot;
+  const sumber: SumberTelepon | null = bayar && bayar !== cs ? "bayar" : cs ? "chat_cs" : pribadi ? "pribadi" : bot ? "bot" : null;
   const paket =
-    b.keadaan === "gagal_bayar" ? b.tagihan_paket : b.keadaan === "paket_habis" ? b.lalu_paket : (b.paket_nama ?? null);
+    b.keadaan === "gagal_bayar" || b.keadaan === "belum_bayar" ? b.tagihan_paket : b.keadaan === "paket_habis" ? b.lalu_paket : (b.paket_nama ?? null);
   const sampai =
     b.keadaan === "mau_habis" || b.keadaan === "berlangganan" ? b.paket_sampai : b.keadaan === "paket_habis" ? b.lalu_sampai : b.keadaan === "trial" ? b.trial_sampai : null;
-  const pesan = pesanCrm({ keadaan: b.keadaan, nama: b.nama, paket, sampai, tagihanPada: b.tagihan_pada, daftarPada: b.created_at, nomorBot: bot }, kini);
-  return {
-    id: b.id,
-    nama: b.nama,
-    email: b.email,
-    daftarPada: b.created_at,
-    loginTerakhir: b.login_terakhir,
+  const status = (b.sesi ?? []).map((s) => infoSesi(s).status);
+  const data = {
     keadaan: b.keadaan,
+    nama: b.nama,
     paket,
     sampai,
+    tagihanPada: b.tagihan_pada,
+    daftarPada: b.created_at,
+    nomorBot: bot,
+    tagihan: b.tagihan_status
+      ? {
+          orderId: b.tagihan_order ?? "",
+          jumlah: b.tagihan_jumlah ?? 0,
+          kanal: b.tagihan_kanal,
+          gateway: b.tagihan_gateway,
+          // Webhook "expire" bisa terlambat: yang lewat batas sudah tidak bisa dibayar.
+          status: b.tagihan_status === "menunggu" && (b.tagihan_kedaluwarsa ?? kini + 1) <= kini ? "kedaluwarsa" : b.tagihan_status,
+          kedaluwarsa: b.tagihan_kedaluwarsa,
+        }
+      : null,
+    kuotaHabis: b.kuota_habis,
+    trialSampai: b.trial_sampai,
+    punyaNomor: status.length > 0,
+    terputus: !!bot && status.every((s) => s !== "WORKING" && s !== "STARTING"),
+  } satisfies DataPesanCrm;
+  const paketId = { belum_bayar: b.tagihan_paket_id, gagal_bayar: b.tagihan_paket_id, mau_habis: b.paket_id, paket_habis: b.lalu_paket_id, trial_habis: null, belum_scan: null, trial: null, berlangganan: null }[b.keadaan];
+  // Pembayaran yang belum selesai: tautan langsung ke tagihannya, tanpa login.
+  const langsung = paketId && (b.keadaan === "belum_bayar" || b.keadaan === "gagal_bayar") ? `\n\nBayar langsung di sini: ${urlBayar(b.id, paketId)}` : "";
+  const pesan = pesanCrm(data, kini) + langsung;
+  return {
+    ...data,
+    id: b.id,
+    email: b.email,
+    loginTerakhir: b.login_terakhir,
     telepon,
     sumber,
-    nomorBot: bot,
-    terhubung: bot ? (b.sesi ?? []).some((s) => infoSesi(s).status === "WORKING") : null,
-    tagihanPada: b.tagihan_pada,
+    paketId,
+    terhubung: bot ? status.includes("WORKING") : null,
     pesan,
     urlWa: telepon ? urlChatWa(telepon, pesan) : null,
     hubungiPada: b.hubungi_pada,
@@ -274,7 +324,7 @@ export async function catatHubungi(adminId: number, userId: number, keadaan: Kea
   const r = await sql`
     INSERT INTO crm_hubungi(user_id, admin_id, keadaan, pertama, pada)
     SELECT u.id, ${adminId}, ${keadaan},
-           NOT EXISTS (SELECT 1 FROM percakapan p WHERE p.kunci = u.cs_kunci AND p.telepon IS NOT NULL),
+           NOT EXISTS (SELECT 1 FROM percakapan p WHERE p.kunci = u.cs_kunci AND p.telepon IS NOT NULL AND p.telepon = COALESCE(u.telepon, p.telepon)),
            ${sekarang()}
       FROM users u WHERE u.id = ${userId} AND u.peran = 'user'`;
   return r.count > 0;

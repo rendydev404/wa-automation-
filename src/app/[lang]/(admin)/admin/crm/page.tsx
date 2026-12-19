@@ -10,6 +10,7 @@ import { TEMPLAT_CRM, isiTemplat } from "@/lib/crm-wa-def";
 import { sapaanAkun, setelanOtomatis } from "@/lib/crm-wa-otomatis";
 import { batasPertama, daftarCrm, hitungCrm, pertamaHariIni } from "@/lib/crm";
 import { sekarang } from "@/lib/db";
+import { JEJAK, type JenisJejak, jejakTerakhir } from "@/lib/jejak-akun";
 import { requireStaf } from "@/lib/session";
 import { KepalaCrm } from "./kepala-crm";
 import { StatusSapaan } from "./status-sapaan";
@@ -53,7 +54,8 @@ async function DaftarCrm({ searchParams }: { searchParams: Promise<Record<string
     resmiTersambung(),
     setelanOtomatis(),
   ]);
-  const sapaan = await sapaanAkun(daftar.map((u) => u.id));
+  const ids = daftar.map((u) => u.id);
+  const [sapaan, jejak] = await Promise.all([sapaanAkun(ids), jejakTerakhir(ids)]);
   const otomatis = resmi && oto.aktif;
   const kini = sekarang();
   const sisa = Math.max(0, batas - hariIni);
@@ -126,11 +128,12 @@ async function DaftarCrm({ searchParams }: { searchParams: Promise<Record<string
         {daftar.map((u) => {
           const info = INFO_KEADAAN[u.keadaan];
           const sapa = sapaan.get(u.id);
+          const akhir = jejak.get(u.id);
           const tombol = statusTombol(u, kini, sisa);
           // Yang ditampilkan = yang benar-benar dikirim: template untuk keadaan yang disapa otomatis, selain itu pesan wa.me.
           const pakaiTemplat = otomatis && oto.keadaan.includes(u.keadaan);
           const t = TEMPLAT_CRM[u.keadaan];
-          const pesan = pakaiTemplat ? isiTemplat(t, t.nilai(u)) : u.pesan;
+          const pesan = pakaiTemplat ? isiTemplat(t, t.nilai(u, kini)) : u.pesan;
           return (
             <li key={u.id} className="grid gap-3 px-4 py-4 sm:px-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.9fr)_minmax(0,1.6fr)_auto] lg:items-start lg:gap-5">
               {/* Akun + keadaan */}
@@ -150,6 +153,12 @@ async function DaftarCrm({ searchParams }: { searchParams: Promise<Record<string
                       </span>
                     )}
                   </span>
+                  {akhir && (
+                    <span className="mt-1.5 block text-[11.5px] text-muted">
+                      {JEJAK[akhir.jenis as JenisJejak]}
+                      {akhir.detail ? ` (${akhir.detail})` : ""}, {waktuSingkatWib(akhir.pada)}
+                    </span>
+                  )}
                 </span>
               </div>
 

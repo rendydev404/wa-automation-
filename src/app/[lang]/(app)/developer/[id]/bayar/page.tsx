@@ -11,6 +11,7 @@ import { penyediaKanal } from "@/lib/gateway";
 import type { KanalBayar } from "@/lib/harga";
 import { kursUsd } from "@/lib/kurs";
 import { MEREK } from "@/lib/merek";
+import { teleponPembeli } from "@/lib/langganan";
 import { modeMesin } from "@/lib/mode";
 import { requireAksesApi } from "@/lib/session";
 import { PilihMetode } from "../../../langganan/bayar/[paket]/pilih-metode";
@@ -51,7 +52,7 @@ export default async function HalamanBayarApi(props: { params: Promise<{ id: str
 async function Isi({ params }: { params: Promise<{ id: string }> }) {
   const [user, { b, t }] = await Promise.all([requireAksesApi(), teksHalaman()]);
   const id = Number((await params).id);
-  const [a, umum, penyedia, kurs] = await Promise.all([aplikasiMilikById(user.id, id), pengaturanApi(), penyediaKanal(), b === "en" ? kursUsd() : Promise.resolve(undefined)]);
+  const [pembeli, a, umum, penyedia, kurs] = await Promise.all([teleponPembeli(user.id), aplikasiMilikById(user.id, id), pengaturanApi(), penyediaKanal(), b === "en" ? kursUsd() : Promise.resolve(undefined)]);
   if (!a || a.mode === "sandbox") notFound(); // sandbox dikelola di kartu Sandbox / tab Sandbox
   const harga = hargaEfektif(a, umum);
   if (a.status !== "disetujui" || biayaEfektif(a, umum) !== "berbayar" || harga < 1000) {
@@ -101,7 +102,7 @@ async function Isi({ params }: { params: Promise<{ id: string }> }) {
           {t("Tagihan dibuat setelah kamu memilih. Lisensi diperpanjang otomatis begitu pembayaran diterima.", "The invoice is created once you choose. Your license is renewed automatically as soon as payment is received.")}
         </p>
         {kanal.length ? (
-          <PilihMetode paketId={0} aplikasiApi={a.id} harga={harga} kanal={kanal} kurs={kurs} penyedia={penyedia} />
+          <PilihMetode paketId={0} aplikasiApi={a.id} harga={harga} kanal={kanal} kurs={kurs} penyedia={penyedia} telepon={pembeli.telepon} />
         ) : (
           <p className="text-[13.5px] text-warning">{t("Pembayaran online belum diaktifkan admin.", "Online payment has not been enabled by the admin yet.")}</p>
         )}

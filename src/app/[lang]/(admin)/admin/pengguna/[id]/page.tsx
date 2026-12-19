@@ -4,7 +4,7 @@ import { tingkatPaket } from "@/lib/tingkat-paket";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Activity, ChevronRight, LayoutGrid, MessageCircle, Package, Receipt, Settings, ShieldAlert } from "lucide-react";
+import { Activity, ChevronRight, History, LayoutGrid, MessageCircle, Package, Receipt, Settings, ShieldAlert } from "lucide-react";
 import { formatNomor, tanggal, waktuSingkatWib } from "@/lib/format";
 import { nomorMilik } from "@/lib/numbers";
 import { penggunaById } from "@/lib/pengguna";
@@ -13,6 +13,8 @@ import { infoSesi } from "@/lib/wa";
 import { AksiAkun, FormAiAkun, FormFunnel, FormKatalogPintar, FormBonusKuota, FormBlokir, FormKuota, FormNomorTambahan, HapusAkun, HentikanLangganan, PutuskanWa } from "../../form-admin";
 import { BerikanPaket } from "../../berikan-paket";
 import { sekarang } from "@/lib/db";
+import { garisWaktu } from "@/lib/jejak-akun";
+import { sebutKejadian } from "@/lib/jejak-akun-teks";
 import { kursUsd } from "@/lib/kurs";
 import { paketCustom } from "@/lib/paket-custom";
 import { angka } from "@/lib/format";
@@ -275,6 +277,18 @@ async function Isi({ params }: { params: Promise<{ id: string }> }) {
   });
   if (!staf(u.peran)) {
     tab.push({
+      id: "aktivitas",
+      label: { id: "Aktivitas", en: "Activity" },
+      ikon: <History />,
+      isi: (
+        <div className="max-w-2xl">
+          <Suspense fallback={<div aria-hidden className="card h-56 animate-denyut" />}>
+            <AktivitasAkun id={u.id} />
+          </Suspense>
+        </div>
+      ),
+    });
+    tab.push({
       id: "followup",
       label: { id: "Follow-up WA", en: "WA follow-up" },
       ikon: <MessageCircle />,
@@ -346,6 +360,11 @@ async function Isi({ params }: { params: Promise<{ id: string }> }) {
             <Suspense fallback={null}>
               <AsalDaftar id={u.id} />
             </Suspense>
+            {u.telepon && (
+              <span data-analitik-privat>
+                WhatsApp <span className="font-semibold text-fg tabular-nums">{formatNomor(u.telepon)}</span>
+              </span>
+            )}
             <Link href={`/admin/transaksi?q=${u.id}`} className="inline-flex items-center gap-1 font-semibold text-accent hover:underline">
               <Receipt className="size-3.5" aria-hidden /> Transaksi
             </Link>
@@ -383,6 +402,29 @@ async function Isi({ params }: { params: Promise<{ id: string }> }) {
 
       <TabNomor tab={tab} />
     </div>
+  );
+}
+
+async function AktivitasAkun({ id }: { id: number }) {
+  const daftar = await garisWaktu(id);
+  return (
+    <Kartu judul="Aktivitas" keterangan={`${daftar.length} kejadian terbaru: pembayaran, WhatsApp, kuota, dan follow-up.`} rapat>
+      <ol data-analitik-privat className="divide-y divide-line">
+        {daftar.map((k, i) => {
+          const { teks, rinci, nada } = sebutKejadian(k);
+          return (
+            <li key={i} className="flex items-start gap-3 px-5 py-3 text-[13px]">
+              <span aria-hidden className={`mt-1.5 size-2 shrink-0 rounded-full ${nada}`} />
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold">{teks}</span>
+                {rinci && <span className="line-clamp-2 block break-words text-muted">{rinci}</span>}
+              </span>
+              <time className="shrink-0 text-[12px] text-faint tabular-nums">{waktuSingkatWib(k.pada)}</time>
+            </li>
+          );
+        })}
+      </ol>
+    </Kartu>
   );
 }
 

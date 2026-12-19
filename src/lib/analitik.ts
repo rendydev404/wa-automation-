@@ -15,6 +15,7 @@ import {
 } from "./analitik-def";
 import { type Sql, db, sekarang } from "./db";
 import { kunciHariWib } from "./format";
+import { catatJejak } from "./jejak-akun";
 
 /**
  * Analitik perilaku pengguna: kunjungan halaman & klik (dikirim browser ke /api/analitik) dan pemakaian fitur (dicatat
@@ -361,6 +362,18 @@ function bolehKunci(k: Keadaan, userId: number, tanggal: string, s: number): boo
   return true;
 }
 
+/** Halaman bayar dibuka = niat beli paling jelas: dicatat di jejak akun (bahan follow-up), sekali per 30 menit per paket. */
+function jejakBukaBayar(userId: number, jalur: string): void {
+  const id = Number(/\/langganan\/bayar\/(\d{1,9})/.exec(jalur)?.[1]);
+  if (!id) return;
+  void db()
+    .then(async (sql) => {
+      const [p] = await sql<{ nama: string }[]>`SELECT nama FROM paket WHERE id = ${id}`;
+      if (p) await catatJejak(userId, "buka_bayar", p.nama, 1800);
+    })
+    .catch(() => {});
+}
+
 /**
  * Kiriman browser `{"e":[[jenis, jalur, label?], ...]}`. 413 = lebih dari MAKS_BYTE_KIRIM byte; 400 = JSON rusak, bukan
  * bentuk itu, atau lebih dari MAKS_EVENT_PER_KIRIM event; 429 = melewati batas laju (akun 240/menit, anonim 60/menit per
@@ -407,6 +420,7 @@ export function terimaKiriman(a: { teks: string; userId: number | null; ip: stri
       const lbl = jenis === JENIS.klik ? labelAman(typeof label === "string" ? label.slice(0, MAKS_PANJANG_LABEL * 4) : "") || TANPA_LABEL : "";
       if (!bolehKunci(k, userId, tanggal, sidik(`${jenis}|${pola}|${lbl}`))) continue;
       if (tambah(k, userId, jenis, pola, lbl, kini)) diterima += 1;
+      if (jenis === JENIS.halaman && userId !== ANONIM && pola === "/langganan/bayar/[paket]") jejakBukaBayar(userId, jalur);
     }
     return { status: 204, diterima };
   } catch {
